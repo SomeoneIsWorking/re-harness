@@ -96,7 +96,7 @@ FOREIGN_PATH_PATTERNS = [
     # windows drive path: drive letter not preceded by an alnum/%/$ (avoids
     # "%d:\n", "first:\n" etc.), one or two backslashes, and the char after must
     # NOT be a C/shell escape letter (n t r b f v a 0 x) — kills format-string
-    # false positives like "%d:\n"[quote removed]"C:\Users\...".
+    # false positives like "%d:\n" while still matching real "C:\Users\...".
     (r"(?<![A-Za-z0-9%$])[A-Za-z]:\\{1,2}(?![ntrbfva0xNTRBFVA0X])[A-Za-z_.]",
      "windows path", "critical"),
 ]
@@ -453,7 +453,7 @@ def report(findings, scope, commits):
                                        if f.get("severity") == "critical"])
     soft = n - hard
     # STATE THE SCAN'S REACH, ALWAYS. This walks git HISTORY, so a repo with no commits has nothing
-    # to walk — and "found nothing"[quote removed]"nothing is there", producing a
+    # to walk — and "found nothing" printed identically to "nothing is there", producing a
     # `clean ✓ — ready to publish` on a repo whose very next scan, after one commit, reported real
     # findings. A publication gate that can green-light by looking at nothing is worse than no gate.
     # `commits` is computed by the CALLER, where cwd is in scope; an earlier version recomputed it
@@ -528,7 +528,7 @@ def gen_rules(cwd):
         #
         # The capture above rstrips trailing punctuation, which can shrink a literal down to
         # something catastrophic as a global text replacement. Real case: the string ~/... inside a
-        # CODE COMMENT captured as "~/..."[quote removed]"/."[quote removed]"~", which was then
+        # CODE COMMENT captured as "~/..." and rstripped of "/." down to a bare "~", which was then
         # emitted as `~==><HOME>`. Fed to filter-repo that rewrites EVERY tilde in EVERY blob of the
         # whole history — every C++ destructor (~Class()), every bitwise NOT (~mask) — silently
         # corrupting the entire codebase to "fix" a comment. It was caught by eye, one command short
@@ -559,8 +559,8 @@ def gen_rules(cwd):
     # default. Uncomment deliberately, after checking what the token actually matches.
     lines.append("# also consider bare usernames (uncomment ONLY after checking what they match:")
     lines.append("#   git grep -I -n <name> $(git rev-list --all) -- | head)")
-    lines.append(f"# {USERNAME}==>user")
-    lines.append(f"# {USERNAME_ALT}==>user")
+    for name in HUNT_NAMES:
+        lines.append(f"# {name}==>user")
     return "\n".join(lines)
 
 
