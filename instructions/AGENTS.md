@@ -64,6 +64,22 @@ USER 2026-08-30: "[quote removed]"
   canonical update needed to land safely. “Thorough” is not permission to burn the user's time or
   token budget without increasing confidence proportionally.
 
+## Broad project `/goal` requests mean the complete goals list
+
+USER 2026-08-30: "[quote removed]"work on the project goals\"[quote removed]"continue working on the game\"[quote removed]"
+
+- **Interpret a broad project `/goal` as the complete canonical project-goals objective.** Phrases
+  such as "[quote removed]" "[quote removed]" or "[quote removed]"
+mean to achieve every success condition in the project's goals list, not merely finish
+  the current focus, next issue, one milestone, or one turn's implementation.
+- **Resolve the scope from project authorities before working.** Consult the canonical project goals
+  for the completion condition and the independent project-state inventory for verified, partial,
+  blocked, and missing capabilities. Keep the `/goal` active until all goal success conditions are
+  genuinely satisfied and verified, or the goal is explicitly changed by the USER.
+- **Specific goals remain specific.** Do not expand an explicitly bounded `/goal` into the entire
+  project merely because the project has a goals list; this convention applies to broad wording
+  that refers to continuing or completing the project as a whole.
+
 ## Communication
 
 - **Be brutally honest. No sycophancy, no flattery, no validating a bad idea to be agreeable.**
