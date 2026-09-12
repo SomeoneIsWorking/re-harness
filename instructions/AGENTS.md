@@ -1,13 +1,6 @@
 # Global working principles
 
-**Unlabeled content is machine convention, revisable by any session. USER lines are dated user
-instructions and only those.**
-
 ## Canonical shared configuration
-
-USER 2026-08-26: ~/.codex, ~/.claude and the like point at these skills, so everything converges in one portable place.
-
-USER 2026-08-30: all global skills, instructions and tools live in one repo; ~/.claude, ~/.codex and the like only reference it.
 
 - **`shared/re-harness` is the only editable authority for user-maintained global instructions,
   skills, and tools.** It categorizes
@@ -21,10 +14,6 @@ USER 2026-08-30: all global skills, instructions and tools live in one repo; ~/.
 
 ## Browser automation with WebLua
 
-USER 2026-09-08: WebLua is SomeoneIsWorking/weblua (private, reachable with gh) and belongs in \~/repo/weblua.
-
-USER 2026-09-08: every agent knows how to use it.
-
 - **Use WebLua for browser automation and browser verification when the user requests it.**
   Consult the discoverable `weblua` skill (`skills/global/weblua/SKILL.md` in this repository).
   Before declaring browser verification unavailable because Chromium or a browser tool is missing,
@@ -36,8 +25,6 @@ USER 2026-09-08: every agent knows how to use it.
   WebGPU or WASM gameplay. Do not copy WebLua's stale temporary-path or personal-path examples.
 
 ## Godot tool discovery
-
-USER 2026-09-08: Godot is in `~/dev/Godot_v4.6.2-stable_mono_linux_x86_64/`; this is recorded globally.
 
 - **On this host, check the user-provided Godot installation before declaring Godot unavailable.**
   Prefer `GODOT_BIN` when set, then the executable in
@@ -82,8 +69,6 @@ USER 2026-09-08: Godot is in `~/dev/Godot_v4.6.2-stable_mono_linux_x86_64/`; thi
 
 ## Work must dominate process — prevent churn
 
-USER 2026-08-30: every agent churns; global guard rails against excessive churn are needed because it takes most of the token budget.
-
 - **Spend the turn on the product, not on proving that work happened.** Investigation, implementation,
   and real output must dominate. After two consecutive process-only actions (plans, status, registry
   edits, doc mirroring, or re-running unchanged checks), stop and either advance the product or land
@@ -119,14 +104,6 @@ USER 2026-08-30: every agent churns; global guard rails against excessive churn 
 
 ## Broad project `/goal` requests mean the complete goals list
 
-USER 2026-08-30: a `/goal` such as working on the project goals or continuing work on the game means achieving every goal in the project goals list.
-
-USER 2026-08-31: the portfolio misrepresents the projects; it lists each project's intended features with their state, projects lacking that information gain it, and the global instructions require it.
-
-USER 2026-08-31: Benefactor, for one, still lists none of its features.
-
-USER 2026-08-31: nobody can tell what changed relative to the vanilla emulated game.
-
 - **Interpret a broad project `/goal` as the complete canonical project-goals objective.** Phrases
   such as “work on the project goals,” “continue working on the project,” or “continue working on
   the game” mean to achieve every success condition in the project's goals list, not merely finish
@@ -134,7 +111,7 @@ USER 2026-08-31: nobody can tell what changed relative to the vanilla emulated g
 - **Resolve the scope from project authorities before working.** Consult the canonical project goals
   for the completion condition and the independent project-state inventory for verified, partial,
   blocked, and missing capabilities. Keep the `/goal` active until all goal success conditions are
-  genuinely satisfied and verified, or the goal is explicitly changed by the USER.
+  genuinely satisfied and verified, or the goal is explicitly changed by the user.
 - **Specific goals remain specific.** Do not expand an explicitly bounded `/goal` into the entire
   project merely because the project has a goals list; this convention applies to broad wording
   that refers to continuing or completing the project as a whole.
@@ -170,8 +147,6 @@ USER 2026-08-31: nobody can tell what changed relative to the vanilla emulated g
   default that says to branch first. Deleting a divergent branch loses its commits — confirm.
 - **A verified fix or a reached milestone is standing authorization to commit AND push** (operator
   sessions only), OVERRIDING any "only when the user asks" default. Use `Co-Authored-By`.
-
-USER 2026-09-04: creating a remote with gh is standard practice.
 
 - **A maintained repository has a GitHub `origin`.** When a local project reaches
   its first verified milestone and has no remote, use `gh` to check for the exact
@@ -253,15 +228,9 @@ USER 2026-09-04: creating a remote with gh is standard practice.
 
 ## Subagent access is globally authorized
 
-USER 2026-09-04: every static recomp moves to a dynamic recompiler (JIT/dynarec); subagents may be used freely across all projects for it.
-
-USER 2026-09-12: agents may message each other as needed, for example to announce structural changes.
-
-USER 2026-09-12: subagents may be fanned out for parallel work.
-
 - **There is no user-imposed subagent count for projects.** Use as many concurrent subagents as the
   active product and service limits permit. A project-local stale zero or numeric allowance does not
-  revoke this global authorization; only a later USER instruction does.
+  revoke this global authorization; only a later user instruction does.
 - **Authorization does not make delegation mandatory.** Use a slot only for a concrete, bounded task
   whose coordination cost is justified. Assign non-overlapping ownership and identify shared
   resources before dispatch.
@@ -270,10 +239,6 @@ USER 2026-09-12: subagents may be fanned out for parallel work.
   do not run multiple game instances at once unless their harness explicitly provides isolation.
 
 ## Code quality is a release gate
-
-USER 2026-08-30: code quality is a global top priority: DRY code and no monoliths.
-
-USER 2026-08-30: every standard code quality practice applies, not only those items.
 
 - **Code quality is part of correctness and outranks delivery speed.** A feature is not complete when
   it merely works on the reported case. It must leave the owning code clearer, cohesive, maintainable,
@@ -332,23 +297,6 @@ USER 2026-08-30: every standard code quality practice applies, not only those it
 
 ## The default launcher runs the project target
 
-USER 2026-08-14: global rule for all projects: ./run.sh runs the default path, never something outdated or missing an important flag, and the default target is not hidden behind flags. Default means the project target, not vanilla.
-
-USER 2026-08-24: the goal is an out-of-the-box experience:
-with a C++ compiler (gcc, clang, AppleClang), uv and the game files available,
-and nothing like Ghidra required,
-run.sh works.
-
-USER 2026-08-24: the compiler and dependencies such as SDL must be installed.
-
-USER 2026-08-24: this applies to every project in ~/repo.
-
-USER 2026-08-24: global rule: run.sh is a slim shim calling Python initializers and works out of the box when uv and the C++ dependencies exist; it may ask for brew dependencies on macOS or a sudo apt/dnf install on Linux.
-
-USER 2026-08-24: Windows has no answer yet.
-
-USER 2026-09-08: run.sh opens the intended path and is for the user; agents needing other paths make another tool.
-
 - **`./run.sh` is the one user launcher for the project's intended target.** It has one zero-argument
   product path and must not expose alternate products, legacy implementations, diagnostics, tests,
   verification, or maintainer-only selectors as subcommands or flags. The project instructions and
@@ -394,14 +342,6 @@ USER 2026-09-08: run.sh opens the intended path and is for the user; agents need
 
 ## Clean and DRY code is a correctness requirement
 
-USER 2026-08-14: global rule: write clean code, DRY above all.
-
-USER 2026-09-12: DRY too: common patterns become Lucent helpers.
-
-USER 2026-09-12: for example, something like LINQ for common vector operations.
-
-USER 2026-09-12: or something that replaces vectors outright.
-
 - **Keep one authoritative implementation of each rule, formula, parser, state transition, and data
   mapping.** Call or extend that implementation everywhere it is needed; do not copy it into a new
   helper, test, diagnostic, platform path, or game-specific path and let the copies drift.
@@ -433,24 +373,6 @@ USER 2026-09-12: or something that replaces vectors outright.
   consumer evidence and performance tests before making it the project default.
 
 ## Agents use Clang; projects do not require it
-
-USER 2026-08-20: global rule: C++ is always built with Clang.
-
-USER 2026-08-20: besides Clang, C++ projects use clang-format and a linter.
-
-USER 2026-08-24: the Clang rule means agents build with Clang; projects must not reject other compilers, which agents had wrongly enforced.
-
-USER 2026-09-12: every C++ project uses the clang-tidy defaults, plus:
-
-USER 2026-09-12: no extern, no function-local statics or consts; declarations go in headers.
-
-USER 2026-09-12: object-oriented code in classes and namespaces.
-
-USER 2026-09-12: one statement per line and every body braced, single-statement ifs and closures included.
-
-USER 2026-09-12: global functions such as xmen2's x2_* family, common across projects, are not acceptable.
-
-USER 2026-09-12: the global instructions are updated and the Clang rules hardened.
 
 - **Every agent/maintainer verification build compiles C++ translation units with Clang (`clang++`).**
   Configure new CMake build trees with `CXX=clang++` or
@@ -524,8 +446,6 @@ USER 2026-09-12: the global instructions are updated and the Clang rules hardene
 
 ## Ask the user for DNF installs
 
-USER 2026-08-20: global rule: dnf installs are asked of the user.
-
 - **When a required packaged tool or library is missing on a DNF-based system, stop and ask the user
   to install it with DNF.** Identify the exact package names and provide the complete
   `sudo dnf install ...` command. Do not download or extract RPMs, install an alternate package
@@ -534,8 +454,6 @@ USER 2026-08-20: global rule: dnf installs are asked of the user.
   Resume the blocked work after the user confirms the installation is complete.
 
 ## Use Lucent for HTTP servers in C++ projects
-
-USER 2026-08-20: the global instructions say HTTP servers use Lucent.
 
 - **C++ projects use Lucent's `lucent::http::Server` for local HTTP servers and control channels.**
   Do not reimplement socket setup, bounded request parsing, concurrent dispatch, response framing, or
@@ -546,10 +464,6 @@ USER 2026-08-20: the global instructions say HTTP servers use Lucent.
   project rather than moving domain logic into Lucent.
 
 ## Project tooling is Python, except the launcher
-
-USER 2026-08-21: scripts such as re_xref.sh are written in Python.
-
-USER 2026-09-04: every script is modular, DRY Python.
 
 - **Write project automation, verification, RE, maintenance, and migration tools in Python, not
   shell.** A shell wrapper around a Python tool is still a second interface and should be removed;
@@ -568,12 +482,6 @@ USER 2026-09-04: every script is modular, DRY Python.
   parallel implementations.
 
 ## Scratch output & diagnostics
-
-USER 2026-08-14: global rule: no raw rm -rf, which Codex blocks; cleanup scripts are used instead.
-
-USER 2026-09-04: no cleanup script is needed; one was asked for only because Claude Code blocks some rm -rf calls.
-
-USER 2026-08-31: global rule: scratch replaces /tmp; builds go in the build dir, never in scratch.
 
 - **Cleanup does not require a one-off script.** Resolve and validate every target first, keep the
   command explicitly scoped to those exact paths, and never target a workspace root, home directory,
@@ -613,8 +521,6 @@ USER 2026-08-31: global rule: scratch replaces /tmp; builds go in the build dir,
   and passes the relevant slice to each owner. Environment names, defaults, precedence, persistence,
   CLI overrides, and validation have one source of truth; a new environment read elsewhere is an
   architecture violation, not a convenience.
-
-USER 2026-08-30: agents overused scratch directories without regard for disk size, leaving stale files that take much space; they are cleaned up and rules added.
 
 - **`scratch/` is disposable working space with a size budget, not an archive.** Write only what the
   current task needs, at the smallest fidelity that answers the question (sampled frames, not every
@@ -661,22 +567,6 @@ skill is the entry point (`info.py brief <words>` — one query across every reg
 `issue-catalog` answers "tried before?" and `codemap` answers "where does this belong?" (update it in the SAME
 change that moves, adds or re-owns anything; a stale map is worse than none). If consulting is hard,
 that is a workflow defect and it outranks the task in hand. Keep these authorities distinct:
-
-USER 2026-08-26: a better structure: done and missing are tracked apart from the goals; goals are like epics, done/missing like milestones, and issues are the lowest level.
-USER 2026-08-26: milestones is the wrong term; something like current-state fits better.
-USER 2026-08-26: the agent may choose a better name.
-
-USER 2026-08-30: a `/goal` such as working on the project goals or continuing work on the game means achieving every goal in the project goals list.
-
-- **Project-wide `/goal` language means the whole project-goals list.** When an active goal says to
-  work on the project goals, continue the project/game, finish the project, or equivalent broad
-  language, its completion condition is every durable goal and success condition in the project's
-  `docs/project-goals.md`, not merely the current focus, one state item, or the next milestone.
-- **Intermediate milestones do not complete a project-wide goal.** Use `docs/project-state.md` and
-  the registries to select and verify the next unmet capability, land coherent verified milestones,
-  and continue within the same active goal until the complete project-goals list is achieved or a
-  genuine blocker requires user action. A specifically scoped `/goal` remains limited to its stated
-  scope.
 
 - **Goals are epic-level intent in `docs/project-goals.md`.** Each stable goal ID states a durable
   outcome, why it matters, success conditions, constraints, and non-goals. Goals do not carry
@@ -730,20 +620,6 @@ USER 2026-08-30: a `/goal` such as working on the project goals or continuing wo
 you need, extend it — and a tool without a doc update is unfinished.
 
 ## Guest code executes at runtime; generated-source recomps are retired
-
-USER 2026-09-04: no more code-generating static recomps; everything about that method is removed.
-
-USER 2026-09-04: no interpreter runs when a game is played; interpreters are for testing only.
-
-USER 2026-09-04: doing what DuckStation does is allowed.
-
-USER 2026-09-04: this covers every project, not only PSX.
-
-USER 2026-09-04: weaker systems such as NES, GBA and Amiga may use an interpreter.
-
-USER 2026-09-04: the static recomp is deleted first (break-first).
-
-USER 2026-09-04: arm64 should work too, on arm64 Macs and Android.
 
 - **Ports are native/dynarec hybrids.** Hand-written native overrides own recovered behavior; every
   remaining guest function executes through an on-demand dynamic recompiler/JIT. Do not translate
@@ -807,10 +683,6 @@ USER 2026-09-04: arm64 should work too, on arm64 Macs and Android.
 
 ## Engine migrations preserve the existing game source
 
-USER 2026-08-31: a request to reimplement a game under a different engine never means rewriting its entire source code.
-
-USER 2026-08-31: where that is impossible a tool may transpile, though here it should not be needed.
-
 - **Changing engines is a source-preserving port, not a gameplay rewrite.** Start from the existing
   game source and retain its domain logic, content, data, progression, state transitions, and tests.
   Replace or adapt only the APIs and owners coupled to the old engine: lifecycle, rendering, input,
@@ -818,7 +690,7 @@ USER 2026-08-31: where that is impossible a tool may transpile, though here it s
 - **Port before translating; translate before rewriting.** Prefer direct compilation and narrow
   adapters. If the source language or runtime genuinely cannot target the new engine, use a
   deterministic transpiler or source-to-source migration tool and keep the generated relationship
-  reviewable. A manual gameplay rewrite is a last resort and requires explicit USER authorization;
+  reviewable. A manual gameplay rewrite is a last resort and requires explicit user authorization;
   “reimplement under another engine” alone never grants it.
 - **Prove impossibility rather than assuming it.** Before replacing existing game code, identify the
   exact incompatible boundary and demonstrate why adapters, refactoring, direct compilation, or
@@ -910,15 +782,11 @@ and a product links only the adapter for its guest platform. `x86port` and
 title rather than submodules owned by Alchemy, so Alchemy never pulls both
 execution frameworks into an unrelated consumer.
 
-USER 2026-08-26: ~/.codex, ~/.claude and the like point at these skills, so everything converges in one portable place.
-
 `shared/re-harness/tools/install_skills.py` is the only global-surface installer. It creates relative
 instruction, skill, and tool links for `.agents`, `.codex`, `.claude`, and the `~/repo` instruction
 scope; those locations are not independent sources. Vendor-owned system files remain untouched.
 
 ## Fork dependencies; do not carry patch files
-
-USER 2026-08-24: agents fork repos and commit changes there instead of making .patch files.
 
 - **Third-party changes live as commits in a maintained fork, never as tracked
   `.patch` files.** Create or reuse the fork, make the change in its source
@@ -977,9 +845,7 @@ A thing is not checked until it is checked as the user will meet it.
 
 ## An agent must be able to DRIVE its work, not just launch it
 
-USER 2026-08-18: an agent must be able to work with its product
-interactively — press inputs, read state, take screenshots, measure, WHILE it
-runs.
+An agent must be able to press inputs, read state, take screenshots, and measure while its work runs.
 
 - **Build a control channel into the artefact**, opt-in and off by default (a
   local port, a socket, a REPL), never a wrapper around logs. Client in the
@@ -987,27 +853,14 @@ runs.
 - **A launch-and-read-logs loop forces pre-baked scripts, and a pre-baked
   script that drifts is worse than no evidence** — it produces a run that looks
   like a measurement and never reached the thing under test.
-- **Play-through runs OBSERVE; they never gate.** USER: play-the-game scripts are only for testing
-  scenarios, never something to build gates on.
+- **Play-through runs OBSERVE; they never gate.** Use them only for testing scenarios.
   Gate on unit tests, runtime invariants, counters with denominators. Before
   reading the ABSENCE of a symptom as a fix, prove the run reached the code.
 - **An automated or windowless run must not seize the machine** — no audio out
   of a run nobody is watching, no stealing focus. Where silence would change
   behaviour, use a silent device whose cursors still advance, not no device.
 
-## Persistent broad project goals
-
-USER 2026-08-30: a `/goal` such as working on the project goals or continuing work on the game means achieving every goal in the project goals list.
-
-- **A broad `/goal` that refers to the project, the game, or the project goals scopes completion to
-  every goal recorded in `docs/project-goals.md`.** The current focus and intermediate milestones
-  only order the work; completing one focus item or making the project incrementally better does not
-  complete or narrow that persistent goal. Audit every recorded goal and its success conditions
-  before marking it achieved.
-
 ## Single-title completion discipline
-
-USER 2026-08-31: rule: one game is finished before work moves to another.
 
 - **Finish one title before starting another.** In a multi-title game-port project, choose one
   active title/revision as the conformance target. Do not begin title-specific reverse engineering,
@@ -1027,13 +880,7 @@ USER 2026-08-31: rule: one game is finished before work moves to another.
   current-state authority before changing focus; a probe of another game does not change that
   active-title requirement.
 
-## Launcher verification and packaged releases
-
-USER 2026-08-24: run.sh runs no tests; agents have their own test commands.
-
 ## Runtime-execution verification and release inputs
-
-USER 2026-09-04: every project gets Windows/Linux/macOS/Android CI where applicable.
 
 - **Every maintained project has hosted CI for every applicable shipping platform.** Linux,
   Windows, and macOS jobs are required for portable desktop libraries, tools, and products that
@@ -1156,11 +1003,3 @@ USER 2026-09-04: every project gets Windows/Linux/macOS/Android CI where applica
   an AppImage mount, the current working directory, or scratch output; an explicit portable/diagnostic
   override is allowed. Share this resolver across ports or extend Lucent when it owns the relevant
   runtime boundary instead of copying platform path logic.
-
-## Preserve verified behavior across ownership changes
-
-- **Before coupling configuration, persistence, rendering, input, timing, or UI
-  owners, search history and the project registries for the existing contract.**
-  Add a regression that exercises that production boundary first, and require it
-  to preserve the old behavior as well as prove the new path. A test written only
-  for the new coupling can certify the regression it introduced.
