@@ -11,6 +11,7 @@ one shared headless WebLua session for the rest.
 | Task | Route |
 |---|---|
 | Upload a bundle to a track, with release notes | `play_api.py upload` |
+| Put an already uploaded version code on another track (internal to closed testing) | `play_api.py release` |
 | Read tracks and releases, a store listing, one-time products | `play_api.py tracks`, `listing`, `products` |
 | A store listing's text in one language (add a translation, fix a description) | `play_api.py set-listing` |
 | Create a non-consumable one-time product and activate it | `play_api.py product`; console form on an unreviewed app |
@@ -60,9 +61,9 @@ play_console.py start                       # headless; status / stop
 play_console.py import-cookies <firefox profile dir>   # when the console asks to sign in
 play_console.py open <package> app-content/overview
 play_console.py text                        # the page as one line, to find what to click
-play_console.py click "[quote removed]"    # visible button, link, tab or menu item, exact text
-play_console.py click "[quote removed]" --dialog   # the confirm inside the dialog
-play_console.py check "[quote removed]"
+play_console.py click "Save and publish"    # visible button, link, tab or menu item, exact text
+play_console.py click "Save and publish" --dialog   # the confirm inside the dialog
+play_console.py check "Manage store presence"
 play_console.py ctl type 'textarea' '...'   # any weblua-ctl command against the session
 ```
 
@@ -72,13 +73,13 @@ play_console.py ctl type 'textarea' '...'   # any weblua-ctl command against the
   `android-developer-verification`, `policy-center`.
 - Read the page (`text`, or a screenshot through `ctl screenshot`) before every click, and again
   after it: the console reports success and errors in the page, not in exit codes.
-- Many saves open a second "[quote removed]" or "Send" confirm in a dialog. A change is not saved
+- Many saves open a second "Save and publish" or "Send" confirm in a dialog. A change is not saved
   until that confirm is clicked; check the page afterwards.
 - Material checkboxes hide their input; `check` clicks the visible box and confirms it took. A
   checkbox another permission implies is disabled and stays ticked.
-- Store listing saves ask for an AI-content declaration: choose "[quote removed]", then Save.
+- Store listing saves ask for an AI-content declaration: choose "Don't label assets", then Save.
 - Google refuses sign-in inside an automated browser. When a page lands on accounts.google.com
-  ("[quote removed]", "Signed out"), copy the user's session in from their own Firefox-family
+  ("Choose an account", "Signed out"), copy the user's session in from their own Firefox-family
   browser with `import-cookies <profile dir>` (the directory holding `cookies.sqlite`; for Zen under
   Flatpak, `~/.var/app/app.zen_browser.zen/.zen/<profile>/`). It reads a private copy, imports only
   Google's cookies and deletes its files; never print cookie values. If the user is signed out there
@@ -96,10 +97,10 @@ play_console.py ctl type 'textarea' '...'   # any weblua-ctl command against the
 - A draft app (its dashboard says "Draft app") can only be sent for its first review with a release
   on a reviewed track: closed testing, open testing or production. An internal-testing release does
   not count, and `review` reports `locked` although the dashboard lists nothing left. Fix: on the
-  closed track (`closed-testing`, "Manage track"[quote removed]"Add countries /
-  regions", "[quote removed]", save; put an uploaded version code on track `alpha` with status
+  closed track (`closed-testing`, "Manage track") tick the testers list and save, "Add countries /
+  regions", "Select all rows", save; put an uploaded version code on track `alpha` with status
   `draft` (the API refuses any other status on a draft app); "Edit release", Next, Save; the
-  publishing page then offers "[quote removed]".
+  publishing page then offers "Submit N changes for review".
 - A track's testers are either email lists or Google Groups, never both. A group anyone can join
   (groups.google.com; its creation asks the user for a captcha) lets testers sign themselves up;
   the closed test's join link is `https://play.google.com/apps/testing/<package>`.
