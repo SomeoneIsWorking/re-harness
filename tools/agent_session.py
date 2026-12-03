@@ -57,9 +57,6 @@ def sessions(ended: bool = False) -> list[dict]:
     return json.loads(reply.stdout or "[]")
 
 
-# States `claude agents --json --all` gives a background session that is no longer running.
-ENDED_STATES = ("done", "stopped")
-
 
 CONFIG = Path.home() / ".claude.json"
 # The user's own repos; the tool accepts the trust prompt only under here.
@@ -166,8 +163,9 @@ def revive(args: argparse.Namespace) -> int:
     known = sessions(ended=True)
     failed = []
     for wanted in args.sessions:
+        # A session's state can read blocked or failed after its process died (a power loss).
         running = [s for s in known if wanted in (s.get("name"), s.get("id"))
-                   and s.get("state") not in ENDED_STATES]
+                   and running_version(s.get("pid")) != "stopped"]
         if running:
             print("%s is already running (id %s)" % (wanted, running[0].get("id")))
             continue
