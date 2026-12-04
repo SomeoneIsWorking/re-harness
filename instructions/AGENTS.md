@@ -229,6 +229,11 @@ name the proper fix and the stopgap's risk, and let the user decide; an approved
   files live in `~/ROM/<System>/` there, laid out like `/mnt/Boy/ROM/<System>/` here: use them,
   and add missing ones from here under the same name; they stay. Runs there use hidden
   windows only, and may close the user's apps there to free RAM, never the desktop session.
+- Since 2026-12-05 the Ally is reserved for astrobot-linux game runs, in the user's words: "instead
+  of other agents working on Ally, maybe you can make your runs there with everything else closed so
+  nothing will affect the game ... relay this to the other agents to leave Ally alone for your
+  work". Until the user lifts it, other agents run, build and install nothing there (Ally shortcuts
+  included) and keep their runs on this machine.
 - Every project that produces a runnable executable (a game port, a desktop app) also gets a desktop
   shortcut from its maintainer tools: a `.desktop` entry in `~/.local/share/applications` and one on
   the user's Desktop, with the product's own icon, running the launcher on the newest build already
