@@ -13,7 +13,10 @@ description: "This machine and the second one (the Ally): the Ally reservation, 
   needed". There is one container there, `my-distrobox`, on the same Fedora release as this machine,
   shared by every agent; an agent that needs a package installs it there and never creates another
   container (the user, 2026-12-06: "There should be only one container on Ally / Settle on a
-  container among agents / And delete the other"). Agents working there take no lock files; the projects
+  container among agents / And delete the other"; "I said just one container, look, make one container among
+  yourselves (you, zelda, paint) and work on it"). A second container is never built beside it, not even to swap in:
+  it is changed in place. While it is being changed, agents do static work (reading, RE, writing code) and build
+  once it is back (the user, 2026-12-06: "Keep doing static work on the games while container is being built"). Agents working there take no lock files; the projects
   on it agree their share by message (the user, 2026-12-06: "Look, you, painted-wall and psx are
   working on Ally right now, coordinate among yourselves, delete the stupid locks"). No job
   waits behind another: no per-project job caps or queues (the user, 2026-12-06: "I don't want you to
