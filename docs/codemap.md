@@ -12,7 +12,8 @@ links all three into agent homes. Nothing in `tools/` reads this repo's docs.
 | `skills/re/` | Ghidra headless decompile/xrefs/loaders, RE frontier, UE3 native passes |
 | `skills/dynarec/` | dynarec port method, bring-up and oracle compare, JIT runtime, native overrides |
 | `tools/codemap.py` | codemap find: definitions by name, value and comment across linked checkouts; duplicate groups |
-| `tools/catalog.py` | issue catalog: add, search, resolve `docs/issues/` entries |
+| `tools/catalog.py` | issue catalog: add, search, resolve `docs/issues/` entries; `check` validates issue and plan statuses and the goals and state docs |
+| `tools/record_hook.py` | Claude Code PreToolUse hook on `git commit`: refuses records without a valid status, reminds when a fix or feature records nothing |
 | `tools/re_frontier.py` | RE frontier: ordered RE steps, hack debt, preserving in-place edits of `docs/re-frontier.md` |
 | `tools/cpp_policy.py` | C++ ownership scan: global functions, extern, block statics, stray main, retired calls; config audit |
 | `tools/libclang_ast.py` | libclang ctypes binding: parse a unit, first-party declarations, qualified watched references |

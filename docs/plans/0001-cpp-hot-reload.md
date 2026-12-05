@@ -1,7 +1,7 @@
 ---
 id: 0001
 title: Hot reload for C++ projects
-status: planned (not started)
+status: planned
 created: 2026-11-12
 ---
 

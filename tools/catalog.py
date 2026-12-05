@@ -54,6 +54,8 @@ def _default_dir():
 
 DEFAULT_DIR = _default_dir()
 STATUSES = ("open", "investigating", "resolved", "wontfix", "dead-end")
+PLAN_STATUSES = ("planned", "in-progress", "done", "dropped")
+RECORD_DOCS = ("docs/project-goals.md", "docs/project-state.md")
 FM_RE = re.compile(r"^---\n(.*?)\n---\n(.*)$", re.DOTALL)
 
 
@@ -265,6 +267,54 @@ def cmd_show(args):
 
 
 
+def record_kind(relpath):
+    """'issue' or 'plan' for a record file path relative to its repo, else None."""
+    parts = relpath.replace(os.sep, "/").split("/")
+    if len(parts) == 3 and parts[0] == "docs" and parts[2].endswith(".md"):
+        return {"issues": "issue", "plans": "plan"}.get(parts[1])
+    return None
+
+
+def record_problems(path, kind):
+    """What keeps a record from stating its own progress; empty when it does."""
+    with open(path, encoding="utf-8") as f:
+        raw = f.read()
+    if not FM_RE.match(raw):
+        return ["no frontmatter: add id, title, status, created"]
+    meta = _parse(path)
+    allowed = STATUSES if kind == "issue" else PLAN_STATUSES
+    problems = [f"missing {k}" for k in ("id", "title", "status") if not meta.get(k)]
+    status = meta.get("status")
+    if status and status not in allowed:
+        problems.append(f"status {status!r} is not one of {', '.join(allowed)}")
+    return problems
+
+
+def cmd_check(args):
+    top = os.path.dirname(os.path.dirname(os.path.abspath(args.dir)))
+    if args.files:
+        paths = [os.path.relpath(os.path.abspath(f), top) for f in args.files]
+    else:
+        paths = [f"docs/{d}/{n}" for d in ("issues", "plans")
+                 if os.path.isdir(os.path.join(top, "docs", d))
+                 for n in sorted(os.listdir(os.path.join(top, "docs", d)))]
+        paths += [f"{d} is missing" for d in RECORD_DOCS if not os.path.isfile(os.path.join(top, d))]
+    bad = 0
+    for rel in paths:
+        if rel.endswith(" is missing"):
+            print(rel)
+            bad += 1
+            continue
+        kind = record_kind(rel)
+        if kind is None or not os.path.isfile(os.path.join(top, rel)):
+            continue
+        for problem in record_problems(os.path.join(top, rel), kind):
+            print(f"{rel}: {problem}")
+            bad += 1
+    print(f"{bad} problem{'' if bad == 1 else 's'} in {top}")
+    sys.exit(1 if bad else 0)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description="tiny atomic-work and issue catalog")
     p.add_argument("--dir", default=DEFAULT_DIR,
@@ -317,6 +367,11 @@ def main(argv=None):
     n.add_argument("note")
     n.add_argument("--status", choices=STATUSES)
     n.set_defaults(func=cmd_note)
+
+    c = sub.add_parser("check", help="check every issue and plan states its status, and the "
+                       "goals and state docs exist; exit 1 on a problem")
+    c.add_argument("files", nargs="*", help="only these record files")
+    c.set_defaults(func=cmd_check)
 
     args = p.parse_args(argv)
     args.func(args)

@@ -2,6 +2,7 @@
 """Link this repository's global instructions, skills, and tools into agent homes."""
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -32,6 +33,7 @@ TOOL_NAMES = (
     "play_api.py",
     "play_console.py",
     "re_frontier.py",
+    "record_hook.py",
     "scratch_gc.py",
 )
 TOOL_DESTINATIONS = (
@@ -148,6 +150,39 @@ def safe_replace(target, expected_name, allowed_parents):
     raise ValueError(f"refusing unknown filesystem object: {target}")
 
 
+CLAUDE_SETTINGS = Path(".claude/settings.json")
+HOOK_TOOLS = ("record_hook.py",)
+
+
+def hook_command(home, name):
+    return f"uv run --no-project python {home / '.claude/bin' / name}"
+
+
+def missing_hooks(home):
+    """The hook tools not yet registered as Bash PreToolUse hooks in the Claude settings."""
+    path = home / CLAUDE_SETTINGS
+    settings = json.loads(path.read_text()) if path.exists() else {}
+    entries = settings.get("hooks", {}).get("PreToolUse", [])
+    commands = [h.get("command", "") for e in entries for h in e.get("hooks", [])]
+    return [n for n in HOOK_TOOLS if not any(n in c for c in commands)]
+
+
+def install_hooks(home):
+    missing = missing_hooks(home)
+    if not missing:
+        return 0
+    path = home / CLAUDE_SETTINGS
+    settings = json.loads(path.read_text()) if path.exists() else {}
+    entries = settings.setdefault("hooks", {}).setdefault("PreToolUse", [])
+    for name in missing:
+        entries.append({"matcher": "Bash", "hooks": [
+            {"type": "command", "command": hook_command(home, name), "timeout": 15}]})
+        print(f"HOOK {name} in {path}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(settings, indent=2) + "\n")
+    return len(missing)
+
+
 def install(home, replace):
     skills = discover()
     roots = skill_destinations(home)
@@ -187,6 +222,8 @@ def install(home, replace):
         for name in TOOL_NAMES:
             changed += link_file(root / name, (REPO / "tools" / name).resolve(), replace, set(tool_roots))
 
+    changed += install_hooks(home)
+
     print(
         f"install-global: {len(skills)} skill(s), {len(instruction_targets)} instruction link(s), "
         f"and {len(TOOL_NAMES)} tool(s) across {len(tool_roots)} bin root(s); "
@@ -224,6 +261,8 @@ def check(home):
             if not points_to(target, source):
                 state = "missing" if not (target.exists() or target.is_symlink()) else "not canonical"
                 problems.append(f"{target}: {state}; expected {source}")
+    for name in missing_hooks(home):
+        problems.append(f"{home / CLAUDE_SETTINGS}: {name} is not a Bash PreToolUse hook")
     print(
         f"install-global check: {len(skills) * len(roots)} skill link(s), "
         f"{len(instruction_targets)} instruction link(s), and "
