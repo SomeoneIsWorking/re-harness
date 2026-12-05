@@ -8,6 +8,8 @@ description: Structure or refactor a game-port project around cohesive responsib
 There is no reference game whose tree defines the architecture. Start from the target's verified
 behavior, platform/runtime boundaries, language, lifecycle, and product requirements. The target's
 codemap is the placement authority; the principles below define the reusable structure standard.
+On top of the decomp of its exact build (`decomp-split`) we build a permissive port with
+interpolation.
 
 Choose boundaries where invariants, lifetime, dependency direction, platform coupling, test seams,
 or rates of change differ. Reusing a proven shared library is encouraged when it owns the exact
@@ -56,9 +58,17 @@ in `project-state.md`'s comparison baseline.
 
 ## Product shape
 
+- A renderer emulating a guest framebuffer that blends, mask-tests or otherwise reads the pixel it
+  overwrites reads it in-pass wherever the backend can (Metal framebuffer fetch, Vulkan input
+  attachments with rasterization-order access or fragment-shader interlock, D3D12
+  rasterizer-ordered views), and device selection prefers the backend that offers it on that host.
+  A snapshot copy, and the pass split it forces, is only the fallback for a device that offers
+  none; new rendering work adds no copy the in-pass path would not need. Where SDL3 or another
+  dependency does not expose the read, add it to our fork of that dependency.
+
 - A control channel is built in and always open on loopback (an env var may move the port, never
-  close it) so agents can drive input, read state and capture frames. Automated runs are headless,
-  silent and never steal focus.
+  close it) so agents can drive input, read state and capture frames. Automated runs use the product's
+  hidden-window mode (global instructions, Tooling): silent, and they never steal focus.
 - Engine migrations preserve the game source: adapt only engine-coupled APIs; prefer direct
   compilation, then a deterministic transpiler; a manual gameplay rewrite needs proof neither works
   and the user's authorization.
@@ -95,7 +105,7 @@ private copy.
 
 ## README and release-facing documentation
 
-A port is named for its title with ": Revamped" ("[quote removed]"); its repository is
+A port is named for its title with ": Revamped" ("Little Fighter 2: Revamped"); its repository is
 `<short-title>-revamped` (`zelda3d-revamped`). Every game-port project maintains a useful root
 `README.md` for a new player or contributor. Keep these concerns explicit and separate:
 

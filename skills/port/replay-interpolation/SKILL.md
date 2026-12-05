@@ -99,7 +99,8 @@ cuts missed, is named as such, and never stands in for finding the declaration.
 - The logic rate is measured unchanged with interpolation on, in ticks per second with denominators.
 - The fraction comes from the flip time. Plan in-between counts that divide the refresh evenly.
 - Each in-between the presenter keeps alive gets its own output buffer.
-- Measure the cost of each pass, and shed passes over the frame budget.
+- Count each pass's cost in load-independent units against the run-to-run spread (`perf-units`), and
+  remove the needless work; never a frame budget.
 
 ## 6. Proof
 
@@ -107,7 +108,7 @@ cuts missed, is named as such, and never stands in for finding the declaration.
   between its neighbours, judged as the player sees them.
 - The t = 1 probe, only when §1 calls for it.
 - One paced real-time run on a quiet host shows about 0.5 tick per vblank at 60 Hz.
-- A "[quote removed]" count is not proof: it reads the same with the defect present.
+- A "pixels changed between presents" count is not proof: it reads the same with the defect present.
 
 ## Reference implementations
 
