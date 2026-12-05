@@ -57,6 +57,8 @@ import claude_rc
 import session_activity
 
 
+TOP_LEVEL_REFUSED_MODELS = ("sonnet", "haiku")
+
 def sessions(ended: bool = False) -> list[dict]:
     """Live sessions; with `ended`, background sessions that finished or were stopped too."""
     argv = ["claude", "agents", "--json"] + (["--all"] if ended else [])
@@ -110,6 +112,9 @@ def start(args: argparse.Namespace) -> int:
         prompt = args.prompt or ""
     if not prompt.strip():
         refuse("the prompt is empty")
+    if args.model and any(m in args.model.lower() for m in TOP_LEVEL_REFUSED_MODELS):
+        refuse("a top-level session never runs on Sonnet or Haiku (AGENTS.md, Tooling): %r"
+               % args.model)
     for live in sessions():
         if live.get("name") == args.name:
             refuse("a session named %r is already running (id %s, %s)" %
