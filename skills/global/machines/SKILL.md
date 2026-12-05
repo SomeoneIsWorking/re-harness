@@ -13,9 +13,9 @@ description: "This machine and the second one (the Ally): the Ally reservation, 
   whatever is needed. There is one container there, `my-distrobox`, on the same Fedora release as this machine,
   shared by every agent; an agent that needs a package installs it there and never creates another
   container (the user, 2026-12-06). Agents working there take no lock files; the projects
-  on it agree their share by message (the user, 2026-12-06). Agreed
-  2026-12-06 between psx and z3d-mods (painted-wall asked): at most 2 heavy jobs (a build or a game
-  run) per project at once, painted-wall 1; builds at most `-j6`; no waiting on or gating by free memory on the Ally: the OS manages it there (the user,
+  on it agree their share by message (the user, 2026-12-06). No job
+  waits behind another: no per-project job caps or queues (the user, 2026-12-06); builds at most
+  `-j6`; no waiting on or gating by free memory on the Ally: the OS manages it there (the user,
   2026-12-06). This machine runs the agent sessions themselves, so here memory still decides
   how much to build or run at once; never touch another
   project's processes; ask the others by message before a whole-machine step. A project's checkout and build trees live in `~/agents/<project>/` there. Game files live
