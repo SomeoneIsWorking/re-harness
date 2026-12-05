@@ -15,9 +15,10 @@ description: "This machine and the second one (the Ally): the Ally reservation, 
   container (the user, 2026-12-06: "There should be only one container on Ally / Settle on a
   container among agents / And delete the other"). Agents working there take no lock files; the projects
   on it agree their share by message (the user, 2026-12-06: "Look, you, painted-wall and psx are
-  working on Ally right now, coordinate among yourselves, delete the stupid locks"). Agreed
-  2026-12-06 between psx and z3d-mods (painted-wall asked): at most 2 heavy jobs (a build or a game
-  run) per project at once, painted-wall 1; builds at most `-j6`; no waiting on or gating by free memory on the Ally: the OS manages it there (the user,
+  working on Ally right now, coordinate among yourselves, delete the stupid locks"). No job
+  waits behind another: no per-project job caps or queues (the user, 2026-12-06: "I don't want you to
+  queue your builds behind one another, that's why I asked you to remove the lock"); builds at most
+  `-j6`; no waiting on or gating by free memory on the Ally: the OS manages it there (the user,
   2026-12-06: "You don't need to wait for memory imo", "Let the OS manage the memory", "I mean that is
   only for Ally because you are working on this machine so a crashed Ally can't stop you, it can only stop
   your runs or builds"). This machine runs the agent sessions themselves, so here memory still decides
