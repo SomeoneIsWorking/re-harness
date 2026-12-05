@@ -13,7 +13,10 @@ description: "[quote removed]"
 . There is one container there, `my-distrobox`, on the same Fedora release as this machine,
   shared by every agent; an agent that needs a package installs it there and never creates another
   container (the user, 2026-12-06: "[quote removed]"
-). Agents working there take no lock files; the projects
+; "I said just one container, look, make one container among
+  yourselves (you, zelda, paint) and work on it"). A second container is never built beside it, not even to swap in:
+  it is changed in place. While it is being changed, agents do static work (reading, RE, writing code) and build
+  once it is back (the user, 2026-12-06: "[quote removed]"). Agents working there take no lock files; the projects
   on it agree their share by message (the user, 2026-12-06: "[quote removed]"
 ). No job
   waits behind another: no per-project job caps or queues (the user, 2026-12-06: "[quote removed]"
