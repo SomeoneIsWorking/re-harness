@@ -198,6 +198,9 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
   Ghidra projects and decompiler output) live in gitignored `env-assets/` (a project with an
   established `assets/` keeps it).
 - Clean with `scratch_gc.py` or `cleanup-files`, never raw `rm` of broad paths.
+- Nothing unneeded keeps disk space (the user, 2026-12-05: "Anything we don't need shouldn't take
+  disk space"): a tool that makes a run folder, copy or build tree removes it when its result has
+  been kept, and finished work's worktrees, build trees and scratch go when the work lands.
 - Large CMake builds use Ninja; an unchanged rebuild compiles nothing.
 - One build tree per purpose (`build/agent`, `build/player`), never one per task.
 - Third-party dependencies are built once per revision and toolchain into a shared prefix outside
