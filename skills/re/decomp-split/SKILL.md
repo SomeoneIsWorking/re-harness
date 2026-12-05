@@ -5,17 +5,34 @@ description: "Move a port's RE knowledge and code into the decomp repository of 
 
 # Decomp split
 
-The rule lives in the global instructions (Docs): RE knowledge and code belong to the decomp repository,
-the port reads guest addresses from its symbol map. The split is the one-time move that makes a title
-obey it, and it comes before any other work on that title.
+- A port stands on a decomp of its exact build, pinned as a git submodule by revision.
+- RE knowledge and the code that belongs with it live in the decomp repository, not the port:
+  decompiled source, the symbol map (named addresses, structure sizes and field offsets),
+  `docs/re-frontier.md`, behaviour notes and `docs/prior-art.md`. Where the decomp is someone
+  else's, our findings go in our fork of it.
+- The port holds its code and its own goals, state, issues and plans, and reads guest addresses
+  from the decomp's symbol map as generated constants, never a hand copy.
+- A decomp tracks only matched or hand-written source, configs, the symbol map and notes in our own
+  words.
+
+The split is the one-time move that makes a title obey this: existing ports move their notes over
+when their decomp repository is created or added, and it comes before any other work on the title.
+
+## 0. Prior art
+
+Every RE project's decomp repository keeps `docs/prior-art.md`: community decomps, symbol maps,
+native ports and RE notes for the exact target build, each with its licence, its build match proven
+by cross-checked addresses, and what we take from it. Check it before any RE begins and again before
+a new title or subsystem.
 
 ## 1. The decomp repository
 
 - Check `docs/prior-art.md` and search for a decomp of the exact build (serial, executable hash).
   A README's claim counts only when its files hold matched code or a symbol map for our build.
 - **One exists:** fork it under the project's GitHub owner, disable Actions on the fork, and pin
-  the fork as a submodule. Its licence stays; a fork of an unlicensed or copyleft decomp is evidence
-  and naming only, its code is never copied into the port.
+  the fork as a submodule. Its licence stays and decides what the port may take from it (global
+  instructions, Licences and third-party code); the names in an unlicensed or copyleft one may still
+  be used. A permissive one is extended in our fork, our port's needs first.
 - **None exists:** create our own public repository (`<title>-decomp`, MIT unless the source
   material forces another permissive licence) with a splat config per executable and overlay. The
   README says bring your own disc and carries the AI-assistance line. Split the user's own files
@@ -45,8 +62,12 @@ obey it, and it comes before any other work on that title.
 
 ## 3. Commits
 
-- In a fork: findings (names, notes) and port-only changes (our layout, docs only we need) are
-  separate commits. Upstream PRs are optional and carry findings only.
+- In a fork, a port-only change (a preprocessor block, a build hook, our own layout, docs only we
+  need) is its own commit, never mixed with a finding (names, notes).
+- Contributing back is optional and never blocks our work. A PR is opened only for findings that fit
+  upstream's style (names, types, matched code, their doc format), on a branch from upstream with
+  those commits cherry-picked from the fork. Port-only commits never go upstream, and no patch
+  files.
 - The port change bumps the submodule and moves the docs in one commit; the plan is the next.
 - From then on a change that needs a new finding commits it to the decomp first and bumps the
   submodule in the port change that uses it.
@@ -60,7 +81,7 @@ the symbol map first.
 
 ## Done when
 
-The fork or new repository is public and pinned; the split is verified against the user's build;
+The fork or new repository is public (after the `go-public` audit) and pinned; the split is verified against the user's build;
 the port holds no RE notes, only pointers; the symbol map holds every name the port uses (or lists
 the conflict); the plan exists; `project-state.md` names the decomp.
 

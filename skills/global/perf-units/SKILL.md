@@ -80,6 +80,11 @@ on the wall clock and moves managed counts between runs.
 ## Rules
 
 - Never ms budgets, wall-clock tests, frame-time thresholds or generated host load.
+- New work is efficient when it first lands, not after the user reports lag: written the cheap way
+  from the start, following the project's documented drawing and update patterns (batched draws,
+  geometry built once, nothing redone per frame that hasn't changed, nothing processed off screen).
+- Before showing a new screen, effect, boss or system, count its cost on the weakest target's screen
+  against a peer, and fix any rise past the run-to-run spread first.
 - Nothing on the CPU scales with internal resolution or sink: run the recipe at two resolutions; GPU
   pixel counts scale with the square, CPU phases must not. A CPU phase that grows is a defect to file.
 - Measure the meter's own overhead (whole-process `perf stat -e instructions:u` with the channel on and

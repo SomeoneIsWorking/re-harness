@@ -1,7 +1,7 @@
 ---
 id: 0004
 title: Global instructions reorganized, shorter, with each rule's check named
-status: in-progress
+status: done
 created: 2026-12-05
 ---
 
@@ -35,3 +35,13 @@ the instructions" and "And trim them".
 ## Progress
 
 - 2026-12-05: recorded.
+- 2026-12-05: a workflow inventoried 200 rules, rewrote the file into categories with each enforced
+  rule naming its tool, moved domain rules into their skills, and two independent checks (nothing
+  lost; fresh reader) found 13 problems, all repaired and re-checked. Then the Ally, installs and
+  shortcuts moved to a new `machines` skill, cross-machine messaging to a new `agent-team` skill,
+  and the framebuffer read rule to `game-port-structure`; the global file keeps a short "Machines
+  and other agents" section of what applies to every session. 305 lines / 3926 words to 224 /
+  2483.
+- Unenforced rules a hook could check, for the user to pick: `type(scope): subject` and no AI
+  author on commit; `pkill`/`killall` refused; agents running `./run.sh` refused; a bare `python3`
+  in project tooling; writes under `/tmp`; raw `rm -rf` of broad paths; `.patch` files committed.

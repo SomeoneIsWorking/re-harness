@@ -1,6 +1,6 @@
 ---
 name: project-state
-description: "A project's docs of purpose and work: goals (docs/project-goals.md: why it exists, success conditions, non-goals), state (docs/project-state.md: each intended capability as verified, partial, blocked or missing, one current focus, the comparison baseline), issues (docs/issues/: one problem per file: a bug, a balance or performance problem, a dead end), plans (docs/plans/: one feature that will be built per file) and ideas (docs/ideas.md: maybes not yet asked for). Use for project purpose, scope, status, done/missing, gaps, blockers, current focus, what is planned, before re-deriving a symptom, and in every commit that lands a fix or feature (its records move with it)."
+description: "A project's docs of purpose and work: goals (docs/project-goals.md: why it exists, success conditions, non-goals), state (docs/project-state.md: each intended capability as verified, partial, blocked or missing, one current focus, the comparison baseline), issues (docs/issues/: one problem per file: a bug, a balance or performance problem, a dead end), plans (docs/plans/: one feature that will be built per file) and ideas (docs/ideas.md: maybes the agent raises itself). Use for project purpose, scope, status, done/missing, gaps, blockers, current focus, what is planned, before re-deriving a symptom, and in every commit that lands a fix or feature (its records move with it)."
 ---
 
 # Project goals, state, issues, plans and ideas
@@ -48,28 +48,41 @@ A feature to build is a plan, not an issue. Frontmatter: `id`, `title`, `status`
 One feature or change the user has decided will be built, per file: the request in the user's own
 words, then the design, its phases and progress. Frontmatter: `id`, `title`, `status`
 (`planned|in-progress|done|dropped`), `created`. Plans share the issues' ID sequence so a reference
-never changes meaning when an item moves between them. Set `done` (or delete the file) in the change
-that shows its last element working.
+never changes meaning when an item moves between them. Set `done` in the change that shows its last
+element working.
 
 ## Keeping them true
 
 - A status lives in frontmatter, never only in prose: a fix described in the body of an `open` issue
   still reads as open to every later agent.
-- The commit that lands a fix or a plan's element moves its issue, plan and state row with it.
-- Before reporting progress or starting work, read the statuses and the state table, not session task
-  lists, summaries or memory. When the user says something is done or active, the records change to
-  match before anything else.
+- The commit that lands a fix or a plan's element moves its records with it: the issue's `status`
+  with its root cause and fix, or the plan's progress and, once every element is shown, `done`; and
+  the state row to what the product now shows.
+- Summaries, session task lists and memory are not records: progress is what the statuses and the
+  state table say, and nothing else. Read them before reporting progress or starting work. Correct a
+  record that disagrees with the product or the user; when the user says something is done or
+  active, the records change to match before anything else.
 - `catalog.py check` reports issues and plans without a valid status and missing goals or state
   docs (`--dir` takes the repo root or its `docs/issues`). `record_hook.py` refuses a commit that
-  carries an invalid record or a `fix`/`feat` commit that moves none, refuses a push whose commits
-  touch an invalid record, and names the repo's older problems on every push. A repo whose old records
-  predate this converts them in one commit, not piecemeal.
+  carries a record without frontmatter holding a valid `id`, `title` and `status`, and a `fix`/`feat`
+  commit in a repo with records that carries no issue, plan or `project-state.md` change; it refuses
+  a push whose commits touch an invalid record, and names the repo's older problems on every push. A
+  repo whose old records predate this converts them in one commit, not piecemeal.
+
+## Recording the user's words
+
+- A problem the user reports goes to `docs/issues/`, a feature or design they describe to
+  `docs/plans/`.
+- Feedback the user files (a remark, a wish, "not a bug, just…") is an issue or a plan and gets
+  worked, never parked in ideas. Something the user says we will do or need ("we can make", "we need
+  tools for") is a plan even when it is not scheduled yet. A maybe the user floats ("don't start this
+  yet", "just a thought") is a plan with status `planned`. "Maybe" says nothing either way: the user
+  uses it for plans and dreams alike; when the wording leaves open whether it is wanted, ask in one
+  line.
+- In-product reports (bug-report folders): `feedback_inbox.py list` shows only unrecorded ones;
+  `feedback_inbox.py mark … --record <issue>` marks each once its record is pushed.
 
 ## Ideas: `docs/ideas.md`
 
-Maybes and brainstorming the user floats without asking for them ("don't start this yet", "just a
-thought"), one short entry each with the user's words and date. Nothing here is built and none
+Maybes the agent raises itself, one short entry each with the date. Nothing here is built and none
 needs a deferral notice; an idea becomes a plan when the user asks for it, and leaves this file then.
-Something the user says we will do or need ("we can make", "we need tools for") is a plan even when it
-is not scheduled yet. "Maybe" says nothing either way: the user uses it for plans and dreams alike;
-when the wording leaves it open, ask in one line which it is.
