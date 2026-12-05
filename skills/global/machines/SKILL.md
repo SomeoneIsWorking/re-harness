@@ -5,11 +5,9 @@ description: "This machine and the second one (the Ally): the Ally reservation, 
 
 # Machines
 
-- Since 2026-12-05 the second machine, the Ally (`ssh ally`), is reserved for astrobot-linux game
-  runs, as the user set it: other agents leave the Ally alone, and astrobot's runs
-  go there with everything else closed so nothing affects the game. Until the user lifts it, other agents run, build and
-  install nothing there (Ally shortcuts included) and keep their runs on this machine.
-- While the reservation above allows, the Ally (same Fedora and glibc) takes runs when this machine
+- The Ally's reservation for astrobot-linux (2026-12-05) is lifted, by the user the same
+  day: astrobot no longer uses the Ally, and other agents may work there.
+- The Ally (same Fedora and glibc) takes runs when this machine
   is loaded, whenever it answers (`ssh -o ConnectTimeout=5 ally true`). Builds stay here; binaries
   and their libraries are copied to `~/agents/<project>/` there, about 10 GB each. Game files live
   in `~/ROM/<System>/` there, laid out like `/mnt/Boy/ROM/<System>/` here: use them, add missing
