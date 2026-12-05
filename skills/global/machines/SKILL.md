@@ -13,7 +13,9 @@ description: "This machine and the second one (the Ally): the Ally reservation, 
   needed". There is one container there, `my-distrobox`, on the same Fedora release as this machine,
   shared by every agent; an agent that needs a package installs it there and never creates another
   container (the user, 2026-12-06: "There should be only one container on Ally / Settle on a
-  container among agents / And delete the other"). A project's checkout and build trees live in `~/agents/<project>/` there. Game files live
+  container among agents / And delete the other"). Agents working there take no lock files; the projects
+  on it agree their share by message (the user, 2026-12-06: "Look, you, painted-wall and psx are
+  working on Ally right now, coordinate among yourselves, delete the stupid locks"). A project's checkout and build trees live in `~/agents/<project>/` there. Game files live
   in `~/ROM/<System>/` there, laid out like `/mnt/Boy/ROM/<System>/` here: use them, add missing
   ones from here under the same name, and leave them. Runs there use hidden windows only, and may
   close the user's apps there to free RAM, never the desktop session.
