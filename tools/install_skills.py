@@ -16,7 +16,6 @@ SKILL_DESTINATIONS = (Path(".agents/skills"), Path(".codex/skills"), Path(".clau
 INSTRUCTION_DESTINATIONS = (
     Path(".agents/AGENTS.md"),
     Path(".codex/AGENTS.md"),
-    Path(".claude/CLAUDE.md"),
     Path("repo/AGENTS.md"),
 )
 TOOL_NAMES = (
@@ -96,12 +95,12 @@ PLUGIN_MANIFEST = {"name": "re-harness",
 def project_layout(project):
     """Claude only, inside one folder: for a machine whose home's Claude files belong to others.
 
-    The instructions are <project>/.claude/CLAUDE.md, which Claude Code reads in every session
-    below the folder. Skills and hooks form a plugin at <project>/.claude/re-harness, loaded per
+    The instructions are <project>/AGENTS.md, which Claude Code reads in every session below the
+    folder. Skills and hooks form a plugin at <project>/.claude/re-harness, loaded per
     session with `claude --plugin-dir` (agent_session.py passes it for repos below the folder).
     """
     plugin = project / PLUGIN_DIR
-    return Layout([plugin / "skills"], [project / ".claude/CLAUDE.md"], [plugin / "bin"],
+    return Layout([plugin / "skills"], [project / "AGENTS.md"], [plugin / "bin"],
                   plugin / "hooks/hooks.json", plugin / "bin", f"install-project {project}", plugin)
 
 
@@ -324,7 +323,7 @@ def main(argv=None):
                         help="home directory to populate (default: current user's home)")
     target.add_argument("--project", type=Path,
                         help="install for Claude only inside this folder, leaving the home alone: "
-                        "<folder>/.claude/CLAUDE.md and a plugin at <folder>/.claude/re-harness "
+                        "<folder>/AGENTS.md and a plugin at <folder>/.claude/re-harness "
                         "(skills, tools, hooks) that sessions load with --plugin-dir")
     sub = parser.add_subparsers(dest="command", required=True)
     install_parser = sub.add_parser("install")
