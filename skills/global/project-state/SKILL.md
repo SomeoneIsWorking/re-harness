@@ -1,6 +1,6 @@
 ---
 name: project-state
-description: "A project's docs of purpose and work: goals (docs/project-goals.md: why it exists, success conditions, non-goals), state (docs/project-state.md: each intended capability as verified, partial, blocked or missing, one current focus, the comparison baseline), issues (docs/issues/: one problem per file: a bug, a balance or performance problem, a dead end), plans (docs/plans/: one feature that will be built per file) and ideas (docs/ideas.md: maybes not yet asked for). Use for project purpose, scope, status, done/missing, gaps, blockers, current focus, what is planned, or before re-deriving a symptom."
+description: "A project's docs of purpose and work: goals (docs/project-goals.md: why it exists, success conditions, non-goals), state (docs/project-state.md: each intended capability as verified, partial, blocked or missing, one current focus, the comparison baseline), issues (docs/issues/: one problem per file: a bug, a balance or performance problem, a dead end), plans (docs/plans/: one feature that will be built per file) and ideas (docs/ideas.md: maybes not yet asked for). Use for project purpose, scope, status, done/missing, gaps, blockers, current focus, what is planned, before re-deriving a symptom, and in every commit that lands a fix or feature (its records move with it)."
 ---
 
 # Project goals, state, issues, plans and ideas
@@ -46,9 +46,22 @@ A feature to build is a plan, not an issue. Frontmatter: `id`, `title`, `status`
 ## Plans: `docs/plans/NNNN-slug.md`
 
 One feature or change the user has decided will be built, per file: the request in the user's own
-words, then the design, its phases and progress. Plans share the issues' ID sequence so a reference
-never changes meaning when an item moves between them. Delete or resolve the file in the change that
-ships it.
+words, then the design, its phases and progress. Frontmatter: `id`, `title`, `status`
+(`planned|in-progress|done|dropped`), `created`. Plans share the issues' ID sequence so a reference
+never changes meaning when an item moves between them. Set `done` (or delete the file) in the change
+that shows its last element working.
+
+## Keeping them true
+
+- A status lives in frontmatter, never only in prose: a fix described in the body of an `open` issue
+  still reads as open to every later agent.
+- The commit that lands a fix or a plan's element moves its issue, plan and state row with it.
+- Before reporting progress or starting work, read the statuses and the state table, not session task
+  lists, summaries or memory. When the user says something is done or active, the records change to
+  match before anything else.
+- `catalog.py check` reports issues and plans without a valid status and missing goals or state
+  docs; the `record_hook.py` commit hook runs the same check on the records a commit touches.
+  A repo whose old records predate this converts them in one commit, not piecemeal.
 
 ## Ideas: `docs/ideas.md`
 
