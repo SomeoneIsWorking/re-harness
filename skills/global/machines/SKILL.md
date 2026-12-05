@@ -13,7 +13,11 @@ description: "This machine and the second one (the Ally): the Ally reservation, 
   whatever is needed. There is one container there, `my-distrobox`, on the same Fedora release as this machine,
   shared by every agent; an agent that needs a package installs it there and never creates another
   container (the user, 2026-12-06). Agents working there take no lock files; the projects
-  on it agree their share by message (the user, 2026-12-06). A project's checkout and build trees live in `~/agents/<project>/` there. Game files live
+  on it agree their share by message (the user, 2026-12-06). Agreed
+  2026-12-06 between psx and z3d-mods (painted-wall asked): at most 2 heavy jobs (a build or a game
+  run) per project at once, painted-wall 1; builds at most `-j6`; before starting one, check
+  `free -g` and wait for one of your own jobs when under 2 GB is available; never touch another
+  project's processes; ask the others by message before a whole-machine step. A project's checkout and build trees live in `~/agents/<project>/` there. Game files live
   in `~/ROM/<System>/` there, laid out like `/mnt/Boy/ROM/<System>/` here: use them, add missing
   ones from here under the same name, and leave them. Runs there use hidden windows only, and may
   close the user's apps there to free RAM, never the desktop session.
