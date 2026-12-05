@@ -17,8 +17,8 @@ description: "[quote removed]"
   on it agree their share by message (the user, 2026-12-06: "[quote removed]"
 ). Agreed
   2026-12-06 between psx and z3d-mods (painted-wall asked): at most 2 heavy jobs (a build or a game
-  run) per project at once, painted-wall 1; builds at most `-j6`; no waiting on free memory (the user, 2026-12-06: "[quote removed]"
-); never touch another
+  run) per project at once, painted-wall 1; builds at most `-j6`; no waiting on or gating by free memory on either machine: the OS manages it (the user,
+  2026-12-06: "[quote removed]", "[quote removed]"); never touch another
   project's processes; ask the others by message before a whole-machine step. A project's checkout and build trees live in `~/agents/<project>/` there. Game files live
   in `~/ROM/<System>/` there, laid out like `/mnt/Boy/ROM/<System>/` here: use them, add missing
   ones from here under the same name, and leave them. Runs there use hidden windows only, and may
