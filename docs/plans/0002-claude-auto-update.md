@@ -1,7 +1,7 @@
 ---
 id: 0002
 title: Auto-update Claude Code and the agents on it
-status: in progress
+status: done
 created: 2026-12-05
 ---
 
