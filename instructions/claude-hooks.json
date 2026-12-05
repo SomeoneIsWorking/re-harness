@@ -33,6 +33,16 @@
           "timeout": 15
         }
       ]
+    },
+    {
+      "matcher": "Agent|Workflow",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "uv run --no-project python {claude_bin}/model_hook.py",
+          "timeout": 15
+        }
+      ]
     }
   ],
   "PostToolUse": [
