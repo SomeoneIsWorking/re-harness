@@ -1,0 +1,104 @@
+{
+  "PreToolUse": [
+    {
+      "matcher": "Bash",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "jq -e '(.tool_input.command // \"\") | test(\"(^|[;&|(`\\\\n]|\\\\$\\\\()\\\\s*(cd|pushd)(\\\\s|$)\")' >/dev/null && echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"cd/pushd is blocked: it makes the user approve the command. Re-run it without cd: absolute paths, git -C <dir>, cmake --build/ctest --test-dir, make -C, or the tool'\"'\"'s own directory flag.\"}}' || true",
+          "timeout": 5
+        },
+        {
+          "type": "command",
+          "command": "jq -e '(.tool_input.command // \"\") | test(\"\\\\$\\\\{\\\\([^)]*\\\\)\")' >/dev/null && echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"zsh parameter-expansion flags like ${(M)...} or ${(f)...} are blocked: Claude Code cannot parse them and makes the user approve the command. Rewrite with plain POSIX/bash syntax: grep, a for loop, xargs, or $(...).\"}}' || true",
+          "timeout": 5
+        }
+      ]
+    },
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "jq -r '\"\\(.session_id)/\\(.tool_use_id)\"' | { IFS= read -r p; mkdir -p \"$HOME/.claude/state/tool-activity/${p%/*}\" && : > \"$HOME/.claude/state/tool-activity/$p\"; }",
+          "timeout": 5
+        }
+      ]
+    },
+    {
+      "matcher": "Bash",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "uv run --no-project python {claude_bin}/record_hook.py",
+          "timeout": 15
+        }
+      ]
+    }
+  ],
+  "PostToolUse": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "jq -r '\"\\(.session_id)/\\(.tool_use_id)\"' | { IFS= read -r p; rm -f \"$HOME/.claude/state/tool-activity/$p\"; }",
+          "timeout": 5
+        }
+      ]
+    }
+  ],
+  "PostToolUseFailure": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "jq -r '\"\\(.session_id)/\\(.tool_use_id)\"' | { IFS= read -r p; rm -f \"$HOME/.claude/state/tool-activity/$p\"; }",
+          "timeout": 5
+        }
+      ]
+    }
+  ],
+  "PermissionDenied": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "jq -r '\"\\(.session_id)/\\(.tool_use_id)\"' | { IFS= read -r p; rm -f \"$HOME/.claude/state/tool-activity/$p\"; }",
+          "timeout": 5
+        }
+      ]
+    }
+  ],
+  "Stop": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "jq -r .session_id | { IFS= read -r s; find \"$HOME/.claude/state/tool-activity/$s\" -mindepth 1 -delete 2>/dev/null; true; }",
+          "timeout": 5
+        }
+      ]
+    }
+  ],
+  "StopFailure": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "jq -r .session_id | { IFS= read -r s; find \"$HOME/.claude/state/tool-activity/$s\" -mindepth 1 -delete 2>/dev/null; true; }",
+          "timeout": 5
+        }
+      ]
+    }
+  ],
+  "SessionStart": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "jq -r .session_id | { IFS= read -r s; find \"$HOME/.claude/state/tool-activity/$s\" -mindepth 1 -delete 2>/dev/null; true; }",
+          "timeout": 5
+        }
+      ]
+    }
+  ]
+}

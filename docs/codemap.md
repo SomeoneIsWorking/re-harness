@@ -29,7 +29,7 @@ links all three into agent homes. Nothing in `tools/` reads this repo's docs.
 | `tools/adb_pair.py` | Android wireless debugging: pair and connect a phone to adb by QR code over mDNS |
 | `tools/steam_shortcut.py` | non-Steam shortcuts through a running Steam client's own API, locally or on `--host` |
 | `tools/play_api.py`, `tools/play_console.py` | Google Play publishing: API tracks and uploads, console web UI through WebLua |
-| `tools/install_skills.py` | installer: instruction, skill and tool links into agent homes, retired-link removal |
+| `tools/install_skills.py` | installer: instruction, skill and tool links into agent homes, retired-link removal, the Claude Code hooks from `instructions/claude-hooks.json` merged into settings |
 
 ## Where does new work go?
 
