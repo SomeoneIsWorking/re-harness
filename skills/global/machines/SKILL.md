@@ -13,6 +13,8 @@ description: "[quote removed]"
 . There is one container there, `my-distrobox`, on the same Fedora release as this machine,
   shared by every agent; an agent that needs a package installs it there and never creates another
   container (the user, 2026-12-06: "[quote removed]"
+). Agents working there take no lock files; the projects
+  on it agree their share by message (the user, 2026-12-06: "[quote removed]"
 ). A project's checkout and build trees live in `~/agents/<project>/` there. Game files live
   in `~/ROM/<System>/` there, laid out like `/mnt/Boy/ROM/<System>/` here: use them, add missing
   ones from here under the same name, and leave them. Runs there use hidden windows only, and may
