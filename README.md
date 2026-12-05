@@ -17,12 +17,13 @@ uv run --no-project python tools/install_skills.py check
 ```
 
 The installer links the instructions, every skill and every tool in `TOOL_NAMES` into `.agents`,
-`.codex`, `.claude`, `~/.local/bin` and `~/repo/AGENTS.md` as relative symlinks, and removes links
+`.codex` and `~/repo/AGENTS.md` (Claude Code reads that one; it is not also linked as `CLAUDE.md`,
+which would load it twice), the skills into `.claude` too, the tools into `~/.local/bin`, as relative symlinks, and removes links
 to skills and tools that no longer exist. It leaves unrelated entries, including Codex's `.system`
 skills, untouched; `--replace` swaps only known targets. `--home <dir>`, before the subcommand, installs into another home.
 A machine whose `~/.claude` belongs to other sessions (a work PC whose work sessions share the home)
 installs into one personal folder instead: `--project ~/repo` (before the subcommand) links the
-instructions as `~/repo/.claude/CLAUDE.md`, which Claude Code reads in every session below
+instructions as `~/repo/AGENTS.md`, which Claude Code reads in every session below
 `~/repo`, and builds a plugin at `~/repo/.claude/re-harness` with the skills, the tools and the
 hooks. Claude Code reads a folder's own skills and settings only where a session starts, so the
 plugin is loaded per session: `agent_session.py start` passes `--plugin-dir` for any repo below
