@@ -221,7 +221,7 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
   Astro has the top priority"). When memory runs short, every other agent stops or shrinks its
   builds and runs first; astrobot is never asked to cut back. "Anything that an agent isn't working
   on can be closed" (the user): leftover processes on this PC as well as agents' own.
-- The Ally takes runs when this machine is loaded; builds stay here (`machines`).
+- The Ally takes runs and builds (`machines`).
 - Kill by PID, never `pkill` a shared name (`safe-kill`).
 - Agreed work runs to the end: build, test, commit, push and report the commit without asking for a
   go between steps (never end on "When you say go: build, commit…"). Wait only for a decision that

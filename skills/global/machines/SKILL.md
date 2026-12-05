@@ -7,9 +7,10 @@ description: "This machine and the second one (the Ally): the Ally reservation, 
 
 - The Ally's reservation for astrobot-linux (2026-12-05) is lifted, in the user's words the same
   day: "Astro is no longer using Ally, you can take a few agents and work there".
-- The Ally (same Fedora and glibc) takes runs when this machine
-  is loaded, whenever it answers (`ssh -o ConnectTimeout=5 ally true`). Builds stay here; binaries
-  and their libraries are copied to `~/agents/<project>/` there, about 10 GB each. Game files live
+- The Ally (same Fedora and glibc) takes runs and builds whenever it answers
+  (`ssh -o ConnectTimeout=5 ally true`); its system is read-only, so tools go in podman or a
+  distrobox in the home folder. The user, 2026-12-06: "Build on ally please, install whatever
+  needed". A project's checkout and build trees live in `~/agents/<project>/` there. Game files live
   in `~/ROM/<System>/` there, laid out like `/mnt/Boy/ROM/<System>/` here: use them, add missing
   ones from here under the same name, and leave them. Runs there use hidden windows only, and may
   close the user's apps there to free RAM, never the desktop session.
