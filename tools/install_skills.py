@@ -151,33 +151,37 @@ def safe_replace(target, expected_name, allowed_parents):
 
 
 CLAUDE_SETTINGS = Path(".claude/settings.json")
-HOOK_TOOLS = ("record_hook.py",)
+CLAUDE_HOOKS = REPO / "instructions" / "claude-hooks.json"
 
 
-def hook_command(home, name):
-    return f"uv run --no-project python {home / '.claude/bin' / name}"
+def managed_hooks(home):
+    """instructions/claude-hooks.json with its tool paths in this home: {event: [entry, ...]}."""
+    text = CLAUDE_HOOKS.read_text().replace("{claude_bin}", str(home / ".claude/bin"))
+    return json.loads(text)
+
+
+def read_settings(home):
+    path = home / CLAUDE_SETTINGS
+    return json.loads(path.read_text()) if path.exists() else {}
 
 
 def missing_hooks(home):
-    """The hook tools not yet registered as Bash PreToolUse hooks in the Claude settings."""
-    path = home / CLAUDE_SETTINGS
-    settings = json.loads(path.read_text()) if path.exists() else {}
-    entries = settings.get("hooks", {}).get("PreToolUse", [])
-    commands = [h.get("command", "") for e in entries for h in e.get("hooks", [])]
-    return [n for n in HOOK_TOOLS if not any(n in c for c in commands)]
+    """(event, entry) pairs of the managed hooks absent from the Claude settings."""
+    present = read_settings(home).get("hooks", {})
+    return [(event, entry) for event, entries in managed_hooks(home).items()
+            for entry in entries if entry not in present.get(event, [])]
 
 
 def install_hooks(home):
     missing = missing_hooks(home)
     if not missing:
         return 0
+    settings = read_settings(home)
+    hooks = settings.setdefault("hooks", {})
+    for event, entry in missing:
+        hooks.setdefault(event, []).append(entry)
+        print(f"HOOK {event}: {entry['hooks'][0]['command'][:60]}")
     path = home / CLAUDE_SETTINGS
-    settings = json.loads(path.read_text()) if path.exists() else {}
-    entries = settings.setdefault("hooks", {}).setdefault("PreToolUse", [])
-    for name in missing:
-        entries.append({"matcher": "Bash", "hooks": [
-            {"type": "command", "command": hook_command(home, name), "timeout": 15}]})
-        print(f"HOOK {name} in {path}")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(settings, indent=2) + "\n")
     return len(missing)
@@ -261,8 +265,9 @@ def check(home):
             if not points_to(target, source):
                 state = "missing" if not (target.exists() or target.is_symlink()) else "not canonical"
                 problems.append(f"{target}: {state}; expected {source}")
-    for name in missing_hooks(home):
-        problems.append(f"{home / CLAUDE_SETTINGS}: {name} is not a Bash PreToolUse hook")
+    for event, entry in missing_hooks(home):
+        problems.append(f"{home / CLAUDE_SETTINGS}: {event} hook missing: "
+                        f"{entry['hooks'][0]['command'][:60]}")
     print(
         f"install-global check: {len(skills) * len(roots)} skill link(s), "
         f"{len(instruction_targets)} instruction link(s), and "
