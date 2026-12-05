@@ -67,41 +67,33 @@ def discover():
     return found
 
 
-def skill_destinations(home):
-    return tuple((home / relative).resolve() for relative in SKILL_DESTINATIONS)
+class Layout:
+    """Where one install puts the instructions, skills, tools and Claude hooks."""
+
+    def __init__(self, skill_roots, instruction_targets, tool_roots, claude_dir, label):
+        self.skill_roots = tuple(p.resolve() for p in skill_roots)
+        self.instruction_targets = tuple(instruction_targets)
+        self.tool_roots = tuple(p.resolve() for p in tool_roots)
+        self.settings = claude_dir / "settings.json"
+        self.claude_bin = claude_dir / "bin"
+        self.label = label
 
 
-MACHINE_CHOICES = Path(".config/re-harness/install.json")
+def home_layout(home):
+    """Every agent home under `home`, the user-wide install."""
+    return Layout([home / r for r in SKILL_DESTINATIONS], [home / r for r in INSTRUCTION_DESTINATIONS],
+                  [home / r for r in TOOL_DESTINATIONS], home / ".claude", "install-global")
 
 
-def machine_choices(home):
-    """This home's lasting choices: instruction targets it keeps as its own, and whether hooks go in."""
-    path = home / MACHINE_CHOICES
-    choices = json.loads(path.read_text()) if path.exists() else {}
-    return {"keep": choices.get("keep", []), "hooks": choices.get("hooks", True)}
+def project_layout(project):
+    """Claude only, inside one folder: for a machine whose home's Claude files belong to others.
 
-
-def save_machine_choices(home, keep, hooks):
-    choices = machine_choices(home)
-    if keep is not None:
-        unknown = [k for k in keep if Path(k) not in INSTRUCTION_DESTINATIONS]
-        if unknown:
-            raise ValueError(f"--keep takes an instruction target ({', '.join(map(str, INSTRUCTION_DESTINATIONS))}): {unknown}")
-        choices["keep"] = sorted(set(keep))
-    if hooks is not None:
-        choices["hooks"] = hooks
-    path = home / MACHINE_CHOICES
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(choices, indent=2) + "\n")
-
-
-def instruction_destinations(home):
-    keep = {Path(k) for k in machine_choices(home)["keep"]}
-    return tuple(home / relative for relative in INSTRUCTION_DESTINATIONS if relative not in keep)
-
-
-def tool_destinations(home):
-    return tuple((home / relative).resolve() for relative in TOOL_DESTINATIONS)
+    Claude Code reads a CLAUDE.md in a session's folder or any folder above it; settings.json and
+    skills only from the folder the session starts in.
+    """
+    claude = project / ".claude"
+    return Layout([claude / "skills"], [claude / "CLAUDE.md"], [claude / "bin"], claude,
+                  f"install-project {project}")
 
 
 def points_to(target, source):
@@ -176,48 +168,42 @@ def safe_replace(target, expected_name, allowed_parents):
     raise ValueError(f"refusing unknown filesystem object: {target}")
 
 
-CLAUDE_SETTINGS = Path(".claude/settings.json")
 CLAUDE_HOOKS = REPO / "instructions" / "claude-hooks.json"
 
 
-def managed_hooks(home):
-    """instructions/claude-hooks.json with its tool paths in this home: {event: [entry, ...]}."""
-    text = CLAUDE_HOOKS.read_text().replace("{claude_bin}", str(home / ".claude/bin"))
-    return json.loads(text)
+def managed_hooks(layout):
+    """instructions/claude-hooks.json with its tool paths in this layout: {event: [entry, ...]}."""
+    return json.loads(CLAUDE_HOOKS.read_text().replace("{claude_bin}", str(layout.claude_bin)))
 
 
-def read_settings(home):
-    path = home / CLAUDE_SETTINGS
-    return json.loads(path.read_text()) if path.exists() else {}
+def read_settings(layout):
+    return json.loads(layout.settings.read_text()) if layout.settings.exists() else {}
 
 
-def missing_hooks(home):
-    """(event, entry) pairs of the managed hooks absent from the Claude settings."""
-    if not machine_choices(home)["hooks"]:
-        return []
-    present = read_settings(home).get("hooks", {})
-    return [(event, entry) for event, entries in managed_hooks(home).items()
+def missing_hooks(layout):
+    """(event, entry) pairs of the managed hooks absent from the layout's Claude settings."""
+    present = read_settings(layout).get("hooks", {})
+    return [(event, entry) for event, entries in managed_hooks(layout).items()
             for entry in entries if entry not in present.get(event, [])]
 
 
-def install_hooks(home):
-    missing = missing_hooks(home)
+def install_hooks(layout):
+    missing = missing_hooks(layout)
     if not missing:
         return 0
-    settings = read_settings(home)
+    settings = read_settings(layout)
     hooks = settings.setdefault("hooks", {})
     for event, entry in missing:
         hooks.setdefault(event, []).append(entry)
         print(f"HOOK {event}: {entry['hooks'][0]['command'][:60]}")
-    path = home / CLAUDE_SETTINGS
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(settings, indent=2) + "\n")
+    layout.settings.parent.mkdir(parents=True, exist_ok=True)
+    layout.settings.write_text(json.dumps(settings, indent=2) + "\n")
     return len(missing)
 
 
-def install(home, replace):
+def install(layout, replace):
     skills = discover()
-    roots = skill_destinations(home)
+    roots = layout.skill_roots
     changed = 0
     for root in roots:
         root.mkdir(parents=True, exist_ok=True)
@@ -239,12 +225,12 @@ def install(home, replace):
             print(f"LINK {target} -> {relative}")
             changed += 1
 
-    instruction_targets = instruction_destinations(home)
+    instruction_targets = layout.instruction_targets
     instruction_parents = {target.parent.resolve() for target in instruction_targets}
     for target in instruction_targets:
         changed += link_file(target, INSTRUCTIONS.resolve(), replace, instruction_parents)
 
-    tool_roots = tool_destinations(home)
+    tool_roots = layout.tool_roots
     for root in tool_roots:
         root.mkdir(parents=True, exist_ok=True)
         for target in stale_tool_links(root):
@@ -254,19 +240,19 @@ def install(home, replace):
         for name in TOOL_NAMES:
             changed += link_file(root / name, (REPO / "tools" / name).resolve(), replace, set(tool_roots))
 
-    changed += install_hooks(home)
+    changed += install_hooks(layout)
 
     print(
-        f"install-global: {len(skills)} skill(s), {len(instruction_targets)} instruction link(s), "
+        f"{layout.label}: {len(skills)} skill(s), {len(instruction_targets)} instruction link(s), "
         f"and {len(TOOL_NAMES)} tool(s) across {len(tool_roots)} bin root(s); "
         f"{changed} link(s) changed"
     )
-    return check(home)
+    return check(layout)
 
 
-def check(home):
+def check(layout):
     skills = discover()
-    roots = skill_destinations(home)
+    roots = layout.skill_roots
     problems = []
     for root in roots:
         for target in stale_skill_links(root, skills):
@@ -277,13 +263,13 @@ def check(home):
                 state = "missing" if not (target.exists() or target.is_symlink()) else "not canonical"
                 problems.append(f"{target}: {state}; expected {source}")
 
-    instruction_targets = instruction_destinations(home)
+    instruction_targets = layout.instruction_targets
     for target in instruction_targets:
         if not points_to(target, INSTRUCTIONS.resolve()):
             state = "missing" if not (target.exists() or target.is_symlink()) else "not canonical"
             problems.append(f"{target}: {state}; expected {INSTRUCTIONS.resolve()}")
 
-    tool_roots = tool_destinations(home)
+    tool_roots = layout.tool_roots
     for root in tool_roots:
         for target in stale_tool_links(root):
             problems.append(f"{target}: retired tool link")
@@ -293,11 +279,11 @@ def check(home):
             if not points_to(target, source):
                 state = "missing" if not (target.exists() or target.is_symlink()) else "not canonical"
                 problems.append(f"{target}: {state}; expected {source}")
-    for event, entry in missing_hooks(home):
-        problems.append(f"{home / CLAUDE_SETTINGS}: {event} hook missing: "
+    for event, entry in missing_hooks(layout):
+        problems.append(f"{layout.settings}: {event} hook missing: "
                         f"{entry['hooks'][0]['command'][:60]}")
     print(
-        f"install-global check: {len(skills) * len(roots)} skill link(s), "
+        f"{layout.label} check: {len(skills) * len(roots)} skill link(s), "
         f"{len(instruction_targets)} instruction link(s), and "
         f"{len(TOOL_NAMES) * len(tool_roots)} tool link(s); {len(problems)} problem(s)"
     )
@@ -308,33 +294,29 @@ def check(home):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="link global instructions, skills, and tools into agent homes")
-    parser.add_argument("--home", type=Path, default=Path.home(),
+    target = parser.add_mutually_exclusive_group()
+    target.add_argument("--home", type=Path, default=Path.home(),
                         help="home directory to populate (default: current user's home)")
+    target.add_argument("--project", type=Path,
+                        help="install for Claude only inside this folder (its .claude/), leaving "
+                        "the home alone: for a machine whose ~/.claude belongs to other sessions")
     sub = parser.add_subparsers(dest="command", required=True)
     install_parser = sub.add_parser("install")
     install_parser.add_argument("--replace", action="store_true",
                                 help="replace only known instruction, skill, and tool targets")
-    install_parser.add_argument("--keep", action="append", metavar="TARGET",
-                                help="leave this instruction target (such as .claude/CLAUDE.md) as the "
-                                "machine's own file; repeatable; saved in ~/.config/re-harness/install.json")
-    hooks = install_parser.add_mutually_exclusive_group()
-    hooks.add_argument("--no-hooks", dest="hooks", action="store_false", default=None,
-                       help="leave the Claude settings' hooks alone on this machine (saved)")
-    hooks.add_argument("--hooks", dest="hooks", action="store_true",
-                       help="install the hooks again (saved)")
     sub.add_parser("check")
     args = parser.parse_args(argv)
-    home = args.home.expanduser().resolve()
+    if args.project:
+        layout = project_layout(args.project.expanduser().resolve())
+    else:
+        layout = home_layout(args.home.expanduser().resolve())
     try:
         if args.command == "install":
-            if args.keep is not None or args.hooks is not None:
-                save_machine_choices(home, args.keep, args.hooks)
-            return install(home, args.replace)
-        return check(home)
+            return install(layout, args.replace)
+        return check(layout)
     except ValueError as exc:
         print(f"install-skills: {exc}", file=sys.stderr)
         return 2
-
 
 if __name__ == "__main__":
     sys.exit(main())

@@ -20,11 +20,12 @@ The installer links the instructions, every skill and every tool in `TOOL_NAMES`
 `.codex`, `.claude`, `~/.local/bin` and `~/repo/AGENTS.md` as relative symlinks, and removes links
 to skills and tools that no longer exist. It leaves unrelated entries, including Codex's `.system`
 skills, untouched; `--replace` swaps only known targets. `--home <dir>`, before the subcommand, installs into another home.
-A machine whose `~/.claude/CLAUDE.md` must stay its own (a work PC whose work sessions share the
-home) installs with `--keep .claude/CLAUDE.md`; its personal sessions then read the instructions
-through `~/repo/AGENTS.md`, or a `~/repo/CLAUDE.md` that imports it with `@AGENTS.md`. `--no-hooks`
-leaves the settings' hooks alone. Both choices are saved in `~/.config/re-harness/install.json`,
-and `check` follows them.
+A machine whose `~/.claude` belongs to other sessions (a work PC whose work sessions share the home)
+installs into one personal folder instead: `--project ~/repo` (before the subcommand) links the
+instructions as `~/repo/.claude/CLAUDE.md`, the skills into `~/repo/.claude/skills`, the tools
+into `~/repo/.claude/bin` and the hooks into `~/repo/.claude/settings.json`, and touches nothing
+in the home. Claude Code reads that CLAUDE.md from sessions in any folder under `~/repo`; it reads
+the settings and skills only for sessions started in `~/repo` itself.
 
 ## Tools
 
