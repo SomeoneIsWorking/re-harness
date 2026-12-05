@@ -38,6 +38,11 @@ Every bug, regression or feature follows these steps in order. Skipping one is h
    with the defect present. A filed issue, a trace or a decision is not a fix. Run only the focused
    tests for what the change touches; a repo's full verifier or check suite runs only when the user
    asks.
+   Static work comes first: read, reason, build and pass the focused tests, then run the product once
+   to prove the finished change (the user, 2026-12-05: "[quote removed]"
+). The running product is not a debugger: no run per hypothesis, no rerun without a
+   code change between runs; when a question needs runtime data, take it once with all the counters
+   the question needs.
 6. **Record it.** In the same commit: the owner's doc where its contract or behaviour changed, and
    the project's records moved to what the product now shows (`project-state`; `record_hook.py`
    refuses a commit without them). A change that lands without its records is not done. The agent
