@@ -19,6 +19,7 @@ none
 | S004 | Dynamic guest-execution skills replace the removed generated-source methodology | verified | S001 | G002 |
 | S005 | Reusable CLIs have one implementation under `tools/`, linked from skill packages | verified | S001 | G003 |
 | S006 | Codex, Claude, and generic agent homes converge instructions, skills, and tools through relative links | verified | S001–S005 | G001, G002, G003 |
+| S007 | Project records state their own progress and a commit hook checks them | partial | S005, S006 | G003 |
 
 ## Evidence
 
@@ -27,3 +28,5 @@ none
 - S005: skill packages hold relative links into `tools/` (`codemap.py`, `go_public.py`,
   `re_frontier.py`).
 - S006: `uv run --no-project python tools/install_skills.py check` reports 0 problems.
+- S007: plan 0003; `record_hook.py` is installed and checked by `install_skills.py`; the
+  hand-written settings hooks are not versioned yet.

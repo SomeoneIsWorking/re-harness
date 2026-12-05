@@ -27,7 +27,10 @@ Every bug, regression or feature follows these steps in order. Skipping one is h
    is not proof, and neither is a number that would read the same with the defect present: look at the
    frames as the player would. A filed issue, a trace or a decision is not a fix. Alongside it, run only the focused tests for what the change touches; a repo's full
    verifier or check suite runs when the user asks, never per change.
-6. **Record it.** Update the owner's doc where the contract or behaviour changed.
+6. **Record it.** In the same commit: the owner's doc where the contract or behaviour changed; the
+   issue's `status` with its root cause and fix, or the plan's progress and, once every element is
+   shown, its `done` status; the `docs/project-state.md` row moved to what the product now shows
+   (project-state skill). A change that lands without its records is not done.
 
 If a fix does not work, revert it and go back to step 3; never stack a second guess on the first.
 These are bandaids, not fixes: a magic offset, a branch or flag for the failing input, a swallowed
@@ -94,7 +97,9 @@ name the proper fix and the stopgap's risk, and let the user decide; an approved
   "[quote removed]") is an issue or a plan and gets worked, never parked in ideas; an idea is a maybe
   you raise yourself. In-product reports (bug-report folders) are found with `tools/feedback_inbox.py list`,
   which shows only unrecorded ones, and marked with `feedback_inbox.py mark … --record <issue>` once their
-  record is pushed. Summaries, task lists and memory are not records. Build the design as
+  record is pushed. Summaries, task lists and memory are not records: progress is what the issue and
+  plan statuses and `docs/project-state.md` say, and nothing else; read them before reporting or
+  picking up work, and correct a record that disagrees with the product or the user. Build the design as
   recorded, every element of it; never drop parts or substitute a simpler one. After a compaction,
   check the user's messages against the docs for anything missing.
 - Be brutally honest. No flattery or affirmation openers; if the user is wrong on fact or logic, say

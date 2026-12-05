@@ -38,3 +38,11 @@ tooling (such as preferring building hooks instead of adhoc scripts)".
 ## Progress
 
 - 2026-12-05: recorded.
+- 2026-12-05: step 6 and the records rule in `instructions/AGENTS.md`, the project-state skill's
+  plan statuses and "[quote removed]"; `catalog.py check`; `record_hook.py`, installed by
+  `install_skills.py` into `~/.claude/settings.json` and reported by `check`. Tried on a scratch
+  repo: a new record without a status is refused, a valid one passes, a `feat` commit with no
+  record and an edit of an old record without frontmatter get reminders, other commands pass.
+- Left: the hooks hand-written in this machine's settings (the `cd` and zsh-flag blocks, the
+  tool-activity markers) are not versioned here yet; move them under `install_skills.py` the same
+  way so the Mac gets them too.
