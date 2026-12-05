@@ -22,10 +22,11 @@ to skills and tools that no longer exist. It leaves unrelated entries, including
 skills, untouched; `--replace` swaps only known targets. `--home <dir>`, before the subcommand, installs into another home.
 A machine whose `~/.claude` belongs to other sessions (a work PC whose work sessions share the home)
 installs into one personal folder instead: `--project ~/repo` (before the subcommand) links the
-instructions as `~/repo/.claude/CLAUDE.md`, the skills into `~/repo/.claude/skills`, the tools
-into `~/repo/.claude/bin` and the hooks into `~/repo/.claude/settings.json`, and touches nothing
-in the home. Claude Code reads that CLAUDE.md from sessions in any folder under `~/repo`; it reads
-the settings and skills only for sessions started in `~/repo` itself.
+instructions as `~/repo/.claude/CLAUDE.md`, which Claude Code reads in every session below
+`~/repo`, and builds a plugin at `~/repo/.claude/re-harness` with the skills, the tools and the
+hooks. Claude Code reads a folder's own skills and settings only where a session starts, so the
+plugin is loaded per session: `agent_session.py start` passes `--plugin-dir` for any repo below
+the folder, and a session started by hand needs `claude --plugin-dir ~/repo/.claude/re-harness`.
 
 ## Tools
 
