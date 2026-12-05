@@ -89,6 +89,8 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 - Do what was asked. Suggest a better idea; do not substitute it.
 - The user says "SVG" for anything scalable and vector: an "SVG font" is an outline font (TTF/OTF,
   SDF or MSDF rendering), not the SVG file format. Read for the intent: crisp at any resolution.
+- Size work by its scope and time ("a fork change, about a day"), never by labels that frame effort
+  as a burden ("real work", "a big job"); the user never asked for less work (the user, 2026-12-05).
 - For an irreversible step, name the exact consequence. Do it if authorized; otherwise ask once.
 
 ## Code
