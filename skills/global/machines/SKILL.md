@@ -17,8 +17,8 @@ description: "This machine and the second one (the Ally): the Ally reservation, 
   on it agree their share by message (the user, 2026-12-06: "Look, you, painted-wall and psx are
   working on Ally right now, coordinate among yourselves, delete the stupid locks"). Agreed
   2026-12-06 between psx and z3d-mods (painted-wall asked): at most 2 heavy jobs (a build or a game
-  run) per project at once, painted-wall 1; builds at most `-j6`; before starting one, check
-  `free -g` and wait for one of your own jobs when under 2 GB is available; never touch another
+  run) per project at once, painted-wall 1; builds at most `-j6`; no waiting on free memory (the user, 2026-12-06: "You don't need to wait
+  for memory imo"); never touch another
   project's processes; ask the others by message before a whole-machine step. A project's checkout and build trees live in `~/agents/<project>/` there. Game files live
   in `~/ROM/<System>/` there, laid out like `/mnt/Boy/ROM/<System>/` here: use them, add missing
   ones from here under the same name, and leave them. Runs there use hidden windows only, and may
