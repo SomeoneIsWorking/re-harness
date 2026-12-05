@@ -2,12 +2,15 @@
 """record_hook.py: a Claude Code PreToolUse hook that keeps a project's records honest at commit.
 
 Reads the hook's JSON on stdin. For a Bash call that runs `git commit`, it looks at the records the
-commit carries (docs/issues/*.md, docs/plans/*.md) with catalog.py's check:
+commit carries (docs/issues/*.md, docs/plans/*.md) with catalog.py's check, and refuses the commit when:
 
-- refuses the commit when it adds a record without a valid status, or a record with frontmatter
-  states an invalid one;
-- reminds (without refusing) when a `fix`/`feat` commit carries no issue, plan or
-  docs/project-state.md change, or touches an old record that has no frontmatter yet.
+- a record it carries has no frontmatter or no valid id, title and status;
+- it is a `fix` or `feat` commit in a repo that keeps records and carries no issue, plan or
+  docs/project-state.md change.
+
+For a `git push` from a repo that keeps records (docs/issues, docs/plans or docs/project-state.md), it
+refuses when a record the pushed commits touch is invalid, and names every older problem catalog.py check
+finds in the repo on each push until they are fixed.
 
 Anything else passes silently. install_skills.py registers it in each agent home's settings.
 """
@@ -25,8 +28,8 @@ SEPARATORS = {"&&", "||", ";", "|", "&", "(", ")", "\n"}
 RECORDED_TYPES = ("fix", "feat")
 
 
-def commit_calls(command):
-    """Each `git ... commit ...` in a shell command: (git -C dir or None, its argument tokens)."""
+def git_calls(command, subcommand):
+    """Each `git ... <subcommand> ...` in a shell command: (git -C dir or None, its argument tokens)."""
     lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|()")
     lexer.whitespace_split = True
     try:
@@ -46,7 +49,7 @@ def commit_calls(command):
             elif tokens[j] == "-c":
                 j += 1
             j += 1
-        if j < len(tokens) and tokens[j] == "commit":
+        if j < len(tokens) and tokens[j] == subcommand:
             k = j + 1
             while k < len(tokens) and tokens[k] not in SEPARATORS:
                 k += 1
@@ -103,19 +106,46 @@ def review(directory, args):
             continue
         with open(path, encoding="utf-8") as f:
             has_frontmatter = catalog.FM_RE.match(f.read()) is not None
-        if changed[rel] == "A" or has_frontmatter:
-            refusals.append(f"{rel}: {'; '.join(problems)}")
-        else:
-            reminders.append(f"{rel} has no frontmatter yet; give it id, title, status, created "
-                             "(project-state skill) when you can")
+        refusals.append(f"{rel}: {'; '.join(problems)}" if has_frontmatter or changed[rel] == "A" else
+                        f"{rel} has no frontmatter: give it id, title, status, created (project-state skill)")
     message = message_of(args) or ""
     kind = message.split(":", 1)[0].split("(", 1)[0].strip()
     has_records = any(os.path.isdir(os.path.join(top, "docs", d)) for d in ("issues", "plans"))
     touches_records = bool(records) or "docs/project-state.md" in changed
     if kind in RECORDED_TYPES and has_records and not touches_records:
-        reminders.append(f"this {kind} commit changes no issue, plan or docs/project-state.md: "
-                         "if it lands a fix or a plan's element, move its records in this commit "
-                         "(step 6, project-state skill)")
+        refusals.append(f"this {kind} commit changes no issue, plan or docs/project-state.md: "
+                        "move the records of what it lands (issue status, plan progress or state row) "
+                        "in the same commit (step 6, project-state skill)")
+    return refusals, reminders
+
+
+def keeps_records(top):
+    return any(os.path.exists(os.path.join(top, p))
+               for p in ("docs/issues", "docs/plans", "docs/project-state.md"))
+
+
+def review_push(directory):
+    """(refusals, reminders) for one push: the records its commits touch must be valid; older problems
+    elsewhere in the repo are named on every push until they are fixed."""
+    tops = git(directory, "rev-parse", "--show-toplevel")
+    if not tops or not keeps_records(tops[0]):
+        return [], []
+    top = tops[0]
+    base = (git(top, "rev-parse", "--abbrev-ref", "@{upstream}") or ["origin/main"])[0]
+    touched = {p for p in git(top, "diff", "--name-only", f"{base}..HEAD") if catalog.record_kind(p)}
+    refusals = []
+    for rel in sorted(touched):
+        path = os.path.join(top, rel)
+        if os.path.isfile(path):
+            refusals += [f"{rel}: {p}" for p in catalog.record_problems(path, catalog.record_kind(rel))]
+    out = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.realpath(__file__)), "catalog.py"),
+                          "--dir", top, "check"], capture_output=True, text=True, timeout=30)
+    reminders = []
+    if out.returncode != 0:
+        lines = [l for l in out.stdout.splitlines() if l.strip()]
+        reminders.append(f"{lines[-1] if lines else 'catalog check failed'}: these older records lack a valid "
+                         f"status ({'; '.join(lines[:-1][:6])}{' ...' if len(lines) > 7 else ''}); "
+                         "fix them with the project-state skill")
     return refusals, reminders
 
 
@@ -133,21 +163,27 @@ def main(argv=None):
     if event.get("tool_name") != "Bash":
         return 0
     command = (event.get("tool_input") or {}).get("command") or ""
-    if "commit" not in command:
+    if "commit" not in command and "push" not in command:
         return 0
     cwd = event.get("cwd") or os.getcwd()
     refusals, reminders = [], []
-    for directory, args in commit_calls(command):
-        target = directory if directory and os.path.isabs(directory) else \
-            os.path.join(cwd, directory or "")
-        r, m = review(target, args)
+
+    def where(directory):
+        return directory if directory and os.path.isabs(directory) else os.path.join(cwd, directory or "")
+
+    for directory, args in git_calls(command, "commit"):
+        r, m = review(where(directory), args)
+        refusals += r
+        reminders += m
+    for directory, _ in git_calls(command, "push"):
+        r, m = review_push(where(directory))
         refusals += r
         reminders += m
     output = {"hookEventName": "PreToolUse"}
     if refusals:
         output["permissionDecision"] = "deny"
         output["permissionDecisionReason"] = (
-            "The commit carries records without a valid status (project-state skill): "
+            "Records are out of date (project-state skill): "
             + " | ".join(refusals))
     elif reminders:
         output["additionalContext"] = "Record check: " + " | ".join(reminders)

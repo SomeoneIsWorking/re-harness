@@ -60,8 +60,10 @@ that shows its last element working.
   lists, summaries or memory. When the user says something is done or active, the records change to
   match before anything else.
 - `catalog.py check` reports issues and plans without a valid status and missing goals or state
-  docs; the `record_hook.py` commit hook runs the same check on the records a commit touches.
-  A repo whose old records predate this converts them in one commit, not piecemeal.
+  docs (`--dir` takes the repo root or its `docs/issues`). `record_hook.py` refuses a commit that
+  carries an invalid record or a `fix`/`feat` commit that moves none, refuses a push whose commits
+  touch an invalid record, and names the repo's older problems on every push. A repo whose old records
+  predate this converts them in one commit, not piecemeal.
 
 ## Ideas: `docs/ideas.md`
 

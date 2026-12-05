@@ -30,7 +30,11 @@ Every bug, regression or feature follows these steps in order. Skipping one is h
 6. **Record it.** In the same commit: the owner's doc where the contract or behaviour changed; the
    issue's `status` with its root cause and fix, or the plan's progress and, once every element is
    shown, its `done` status; the `docs/project-state.md` row moved to what the product now shows
-   (project-state skill). A change that lands without its records is not done.
+   (project-state skill). A change that lands without its records is not done. The agent keeps these
+   records from the code and the project state; the user is never the tracker (user, 2026-12-05: "you
+   always keep project state docs and update the re-harness to enforce it so we never lose track of
+   anything again"). `record_hook.py` refuses a `fix`/`feat` commit that moves no record, a record
+   without valid frontmatter, and a push whose commits touch one.
 
 If a fix does not work, revert it and go back to step 3; never stack a second guess on the first.
 These are bandaids, not fixes: a magic offset, a branch or flag for the failing input, a swallowed
