@@ -11,10 +11,16 @@ created: 2026-12-05
 
 The user, 2026-12-05, Fedora, after I said the global instructions are long and dense and a model
 follows a long rulebook unevenly: "Yea please reorganize the global instructions, you can launch a
-workflow on that too".
+workflow on that too". Then: "I think it should be fine if we can properly categorize and layer
+the instructions" and "And trim them".
 
 ## Design
 
+- Three layers, each holding only what applies at its scope: the global instructions (every
+  session, every project), the skills (loaded for one domain), and a repo's own `AGENTS.md`
+  (that repo's facts). A rule lives in the narrowest layer that covers every case it applies to.
+- Inside the global layer, rules are grouped into named categories, each with one job.
+- Trimmed: merged duplicates, no narration, one short line per rule where possible.
 - `instructions/AGENTS.md` keeps every rule's meaning; nothing is dropped. A rule that belongs to
   one domain moves into its skill and the instructions link to it; duplicates of a skill's text
   are deleted (the Docs rule already says so).
