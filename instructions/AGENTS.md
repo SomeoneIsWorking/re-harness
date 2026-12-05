@@ -236,6 +236,11 @@ name the proper fix and the stopgap's risk, and let the user decide; an approved
   nothing will affect the game ... relay this to the other agents to leave Ally alone for your
   work". Until the user lifts it, other agents run, build and install nothing there (Ally shortcuts
   included) and keep their runs on this machine.
+- Astro Bot work has top priority for this machine's memory and CPU, in the user's words
+  (2026-12-05): "no no Astro has the top priority". When memory runs short, every other agent
+  stops or shrinks its builds and runs first; astrobot is never asked to cut back. The user also
+  said "Anything that an agent isn't working on can be closed", which covers leftover processes
+  on this PC as well as agents' own.
 - Every project that produces a runnable executable (a game port, a desktop app) also gets a desktop
   shortcut from its maintainer tools: a `.desktop` entry in `~/.local/share/applications` and one on
   the user's Desktop, with the product's own icon, running the launcher on the newest build already
