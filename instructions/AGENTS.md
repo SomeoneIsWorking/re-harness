@@ -1,8 +1,8 @@
 # Global working principles
 
 This repository (`SomeoneIsWorking/re-harness`) is the only editable source of these instructions,
-the skills and the shared `tools/`. Agent homes, `~/repo/AGENTS.md` and a project's
-`.claude/CLAUDE.md` are links installed by `tools/install_skills.py`; never edit them in place
+the skills and the shared `tools/`. Agent homes and `~/repo/AGENTS.md` are links installed by
+`tools/install_skills.py`; never edit them in place
 (`install_skills.py check` reports a missing or stale link).
 
 Domain rules live in skills; load the one for the work at hand:
