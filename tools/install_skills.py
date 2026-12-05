@@ -32,6 +32,7 @@ TOOL_NAMES = (
     "perf_run.py",
     "play_api.py",
     "play_console.py",
+    "model_hook.py",
     "re_frontier.py",
     "record_hook.py",
     "scratch_gc.py",
