@@ -291,7 +291,11 @@ def record_problems(path, kind):
 
 
 def cmd_check(args):
-    top = os.path.dirname(os.path.dirname(os.path.abspath(args.dir)))
+    cdir = os.path.abspath(args.dir)
+    # A repo root names its own docs/issues.
+    if os.path.isdir(os.path.join(cdir, "docs")) and os.path.basename(cdir) != "issues":
+        cdir = os.path.join(cdir, "docs", "issues")
+    top = os.path.dirname(os.path.dirname(cdir))
     if args.files:
         paths = [os.path.relpath(os.path.abspath(f), top) for f in args.files]
     else:
