@@ -1,7 +1,7 @@
 ---
 id: 0003
 title: Progress kept in the repo's records, enforced by hooks
-status: in-progress
+status: done
 created: 2026-12-05
 ---
 
@@ -43,6 +43,7 @@ tooling (such as preferring building hooks instead of adhoc scripts)".
   `install_skills.py` into `~/.claude/settings.json` and reported by `check`. Tried on a scratch
   repo: a new record without a status is refused, a valid one passes, a `feat` commit with no
   record and an edit of an old record without frontmatter get reminders, other commands pass.
-- Left: the hooks hand-written in this machine's settings (the `cd` and zsh-flag blocks, the
-  tool-activity markers) are not versioned here yet; move them under `install_skills.py` the same
-  way so the Mac gets them too.
+- 2026-12-05: every Claude Code hook is versioned in `instructions/claude-hooks.json` (the `cd` and
+  zsh-flag blocks, the tool-activity markers, the record hook); `install_skills.py install` merges
+  them into a home's settings and `check` reports any missing. A fresh home gets all nine; this
+  machine's settings are unchanged by an install.
