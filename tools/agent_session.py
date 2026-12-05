@@ -57,6 +57,15 @@ import claude_rc
 import session_activity
 
 
+def project_plugin(repo: Path):
+    """The re-harness plugin a project install put above `repo` (install_skills.py --project)."""
+    for folder in (repo, *repo.parents):
+        plugin = folder / ".claude/re-harness"
+        if (plugin / ".claude-plugin/plugin.json").is_file():
+            return plugin
+    return None
+
+
 TOP_LEVEL_REFUSED_MODELS = ("sonnet", "haiku")
 
 def sessions(ended: bool = False) -> list[dict]:
@@ -124,6 +133,9 @@ def start(args: argparse.Namespace) -> int:
                    "--allow-shared-dir to start a second one there" %
                    (live.get("name"), live.get("id"), repo))
     argv = ["claude", "--bg", "--name", args.name]
+    plugin = project_plugin(repo)
+    if plugin:
+        argv += ["--plugin-dir", str(plugin)]
     if args.model:
         argv += ["--model", args.model]
     if args.effort:

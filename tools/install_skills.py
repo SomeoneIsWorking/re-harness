@@ -70,30 +70,52 @@ def discover():
 class Layout:
     """Where one install puts the instructions, skills, tools and Claude hooks."""
 
-    def __init__(self, skill_roots, instruction_targets, tool_roots, claude_dir, label):
+    def __init__(self, skill_roots, instruction_targets, tool_roots, settings, claude_bin, label,
+                 plugin=None):
         self.skill_roots = tuple(p.resolve() for p in skill_roots)
         self.instruction_targets = tuple(instruction_targets)
         self.tool_roots = tuple(p.resolve() for p in tool_roots)
-        self.settings = claude_dir / "settings.json"
-        self.claude_bin = claude_dir / "bin"
+        self.settings = settings
+        self.claude_bin = claude_bin
         self.label = label
+        self.plugin = plugin
 
 
 def home_layout(home):
     """Every agent home under `home`, the user-wide install."""
     return Layout([home / r for r in SKILL_DESTINATIONS], [home / r for r in INSTRUCTION_DESTINATIONS],
-                  [home / r for r in TOOL_DESTINATIONS], home / ".claude", "install-global")
+                  [home / r for r in TOOL_DESTINATIONS], home / ".claude/settings.json",
+                  home / ".claude/bin", "install-global")
+
+
+PLUGIN_DIR = Path(".claude/re-harness")
+PLUGIN_MANIFEST = {"name": "re-harness",
+                   "description": "re-harness skills, tools and hooks for sessions under this folder"}
 
 
 def project_layout(project):
     """Claude only, inside one folder: for a machine whose home's Claude files belong to others.
 
-    Claude Code reads a CLAUDE.md in a session's folder or any folder above it; settings.json and
-    skills only from the folder the session starts in.
+    The instructions are <project>/.claude/CLAUDE.md, which Claude Code reads in every session
+    below the folder. Skills and hooks form a plugin at <project>/.claude/re-harness, loaded per
+    session with `claude --plugin-dir` (agent_session.py passes it for repos below the folder).
     """
-    claude = project / ".claude"
-    return Layout([claude / "skills"], [claude / "CLAUDE.md"], [claude / "bin"], claude,
-                  f"install-project {project}")
+    plugin = project / PLUGIN_DIR
+    return Layout([plugin / "skills"], [project / ".claude/CLAUDE.md"], [plugin / "bin"],
+                  plugin / "hooks/hooks.json", plugin / "bin", f"install-project {project}", plugin)
+
+
+def install_plugin_manifest(layout):
+    if layout.plugin is None:
+        return 0
+    path = layout.plugin / ".claude-plugin/plugin.json"
+    text = json.dumps(PLUGIN_MANIFEST, indent=2) + "\n"
+    if path.exists() and path.read_text() == text:
+        return 0
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    print(f"PLUGIN {layout.plugin}")
+    return 1
 
 
 def points_to(target, source):
@@ -241,6 +263,7 @@ def install(layout, replace):
             changed += link_file(root / name, (REPO / "tools" / name).resolve(), replace, set(tool_roots))
 
     changed += install_hooks(layout)
+    changed += install_plugin_manifest(layout)
 
     print(
         f"{layout.label}: {len(skills)} skill(s), {len(instruction_targets)} instruction link(s), "
@@ -279,6 +302,8 @@ def check(layout):
             if not points_to(target, source):
                 state = "missing" if not (target.exists() or target.is_symlink()) else "not canonical"
                 problems.append(f"{target}: {state}; expected {source}")
+    if layout.plugin is not None and not (layout.plugin / ".claude-plugin/plugin.json").exists():
+        problems.append(f"{layout.plugin}: plugin manifest missing")
     for event, entry in missing_hooks(layout):
         problems.append(f"{layout.settings}: {event} hook missing: "
                         f"{entry['hooks'][0]['command'][:60]}")
@@ -298,8 +323,9 @@ def main(argv=None):
     target.add_argument("--home", type=Path, default=Path.home(),
                         help="home directory to populate (default: current user's home)")
     target.add_argument("--project", type=Path,
-                        help="install for Claude only inside this folder (its .claude/), leaving "
-                        "the home alone: for a machine whose ~/.claude belongs to other sessions")
+                        help="install for Claude only inside this folder, leaving the home alone: "
+                        "<folder>/.claude/CLAUDE.md and a plugin at <folder>/.claude/re-harness "
+                        "(skills, tools, hooks) that sessions load with --plugin-dir")
     sub = parser.add_subparsers(dest="command", required=True)
     install_parser = sub.add_parser("install")
     install_parser.add_argument("--replace", action="store_true",
