@@ -15,9 +15,10 @@ description: "[quote removed]"
   container (the user, 2026-12-06: "[quote removed]"
 ). Agents working there take no lock files; the projects
   on it agree their share by message (the user, 2026-12-06: "[quote removed]"
-). Agreed
-  2026-12-06 between psx and z3d-mods (painted-wall asked): at most 2 heavy jobs (a build or a game
-  run) per project at once, painted-wall 1; builds at most `-j6`; no waiting on or gating by free memory on the Ally: the OS manages it there (the user,
+). No job
+  waits behind another: no per-project job caps or queues (the user, 2026-12-06: "[quote removed]"
+); builds at most
+  `-j6`; no waiting on or gating by free memory on the Ally: the OS manages it there (the user,
   2026-12-06: "[quote removed]", "[quote removed]", "[quote removed]"
 
 ). This machine runs the agent sessions themselves, so here memory still decides
