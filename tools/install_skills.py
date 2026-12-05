@@ -71,8 +71,33 @@ def skill_destinations(home):
     return tuple((home / relative).resolve() for relative in SKILL_DESTINATIONS)
 
 
+MACHINE_CHOICES = Path(".config/re-harness/install.json")
+
+
+def machine_choices(home):
+    """This home's lasting choices: instruction targets it keeps as its own, and whether hooks go in."""
+    path = home / MACHINE_CHOICES
+    choices = json.loads(path.read_text()) if path.exists() else {}
+    return {"keep": choices.get("keep", []), "hooks": choices.get("hooks", True)}
+
+
+def save_machine_choices(home, keep, hooks):
+    choices = machine_choices(home)
+    if keep is not None:
+        unknown = [k for k in keep if Path(k) not in INSTRUCTION_DESTINATIONS]
+        if unknown:
+            raise ValueError(f"--keep takes an instruction target ({', '.join(map(str, INSTRUCTION_DESTINATIONS))}): {unknown}")
+        choices["keep"] = sorted(set(keep))
+    if hooks is not None:
+        choices["hooks"] = hooks
+    path = home / MACHINE_CHOICES
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(choices, indent=2) + "\n")
+
+
 def instruction_destinations(home):
-    return tuple(home / relative for relative in INSTRUCTION_DESTINATIONS)
+    keep = {Path(k) for k in machine_choices(home)["keep"]}
+    return tuple(home / relative for relative in INSTRUCTION_DESTINATIONS if relative not in keep)
 
 
 def tool_destinations(home):
@@ -168,6 +193,8 @@ def read_settings(home):
 
 def missing_hooks(home):
     """(event, entry) pairs of the managed hooks absent from the Claude settings."""
+    if not machine_choices(home)["hooks"]:
+        return []
     present = read_settings(home).get("hooks", {})
     return [(event, entry) for event, entries in managed_hooks(home).items()
             for entry in entries if entry not in present.get(event, [])]
@@ -287,11 +314,21 @@ def main(argv=None):
     install_parser = sub.add_parser("install")
     install_parser.add_argument("--replace", action="store_true",
                                 help="replace only known instruction, skill, and tool targets")
+    install_parser.add_argument("--keep", action="append", metavar="TARGET",
+                                help="leave this instruction target (such as .claude/CLAUDE.md) as the "
+                                "machine's own file; repeatable; saved in ~/.config/re-harness/install.json")
+    hooks = install_parser.add_mutually_exclusive_group()
+    hooks.add_argument("--no-hooks", dest="hooks", action="store_false", default=None,
+                       help="leave the Claude settings' hooks alone on this machine (saved)")
+    hooks.add_argument("--hooks", dest="hooks", action="store_true",
+                       help="install the hooks again (saved)")
     sub.add_parser("check")
     args = parser.parse_args(argv)
     home = args.home.expanduser().resolve()
     try:
         if args.command == "install":
+            if args.keep is not None or args.hooks is not None:
+                save_machine_choices(home, args.keep, args.hooks)
             return install(home, args.replace)
         return check(home)
     except ValueError as exc:
