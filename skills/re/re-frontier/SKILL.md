@@ -37,7 +37,8 @@ real data; compiling alone does not qualify.
 
 ## Shared tool: `tools/re_frontier.py`
 
-The roadmap lives in the decomp repository (global instructions). Run the canonical
+`docs/re-frontier.md` lives in the decomp repository and is updated in the same commit as the RE
+work it records. Run the canonical
 `shared/re-harness/tools/re_frontier.py` from that repository's root, where it reads
 `docs/re-frontier.md`; from a port, set `$RE_FRONTIER_ROADMAP` to the decomp submodule's roadmap.
 Use the discoverable `re_frontier.py` link when installed. Never copy the shared implementation into

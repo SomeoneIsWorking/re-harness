@@ -15,7 +15,8 @@ description: Android rules for any product, whatever the engine (native SDL, God
 - A release needs an authored touch layer through the same action policy as controllers:
   multi-touch, pause, safe areas, scale-aware hit regions, hidden while a controller is in use and
   shown again on the next touch (hotswap, no setting).
-- Release performance is measured on named Android devices (frame-time percentiles, thermals,
-  memory, loading, correctness); desktop results are not evidence.
+- Release performance is checked on named Android devices (cost in load-independent units against
+  the run-to-run spread per `perf-units`, pacing, thermals, memory, loading, correctness); desktop
+  results are not evidence, and there are no ms budgets.
 - Installing on the user's phone goes over `adb`; pair it wirelessly with `adb_pair.py` (a QR to scan); the
   phone may be in use by another session, so never drive its screen without asking.

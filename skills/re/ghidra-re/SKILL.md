@@ -8,6 +8,10 @@ description: "Ghidra headless: decompile, callers/refs, constants, loaders per p
 If the project has its own Ghidra pipeline (psx: `psxport/docs/workspace/GHIDRA.md`,
 `decomp_pipeline.py`), use it; this skill is for projects without one.
 
+- When a trace reaches guest behaviour, decompile the guest function; do not guess from output.
+- A symbol map that matches the build (`docs/prior-art.md` in the decomp repository) is imported
+  into the project first.
+
 ## Get the code image
 
 Extract the executable and know its load base (`file_offset = vaddr - load_base`). 3DS: NCCH ExeFS
@@ -56,8 +60,9 @@ choosing a launcher; relabelling a script is not a port. Both accept `-process`,
   <methods|callers> <regex> <out>` decompiles every function whose name matches, or their callers.
   It also reads Dalvik (DEX) programs where jadx fails.
 - `scripts/DecompDump.py` (Jython): with `DECOMP_TARGETS=<file>` (one hex vaddr per line) writes
-  `build/decomp/<vaddr>.c`; without it writes `build/decomp/functions.csv` (`vaddr,size,name`).
-  `DECOMP_OUT` moves the output, `DECOMP_SLIDE` adds an image-base slide.
+  `<vaddr>.c`; without it writes `functions.csv` (`vaddr,size,name`). Set
+  `DECOMP_OUT=env-assets/decomp` (its default is `build/decomp`); `DECOMP_SLIDE` adds an image-base
+  slide.
 
 ## Answer one question at a time
 
@@ -100,4 +105,5 @@ PC, caller, arguments and stack.
 - Ghidra types are guesses. Define the real struct once in the project and re-dump.
 - Mixed ARM/Thumb: a function that decompiles to garbage may be in the other mode; force it.
 - Decompiled C is a reading aid: it uses absolute addresses and Ghidra intrinsics. Re-express it in
-  the owning module's symbols, and record the function, address and evidence in the nearest RE doc.
+  the owning module's symbols, and record the function, address and evidence in the decomp
+  repository's symbol map and notes (`decomp-split`).

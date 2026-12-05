@@ -18,7 +18,7 @@ to an orphan commit discards history and is a last resort. The `rules` command
 generates a replace-text starting point that must be reviewed before use.
 
 Rewriting and force-pushing the user's own repos need no separate go-ahead (global
-instructions, Repository). Review the rewrite first, keep a `git bundle --all` backup,
+instructions, Git and GitHub); report the new commit IDs. Review the rewrite first, keep a `git bundle --all` backup,
 then verify the published state.
 
 ## The three checks
@@ -73,7 +73,7 @@ loop while fixing, then a final full `scan` before publishing.
 1. **Fix the tip first.** Edit the live files so the current tree is clean
    (repo-relative paths, `<HOME>`/env vars, drop out-of-repo references).
    Re-run `go_public.py scan --current` until it's clean. Commit.
-2. **After the user's go-ahead, purge copyrighted blobs from history** (check A hits):
+2. **Purge copyrighted blobs from history** (check A hits):
    ```
    git filter-repo --path <that/file> --invert-paths
    ```
@@ -91,7 +91,7 @@ loop while fixing, then a final full `scan` before publishing.
    `user`). **The defaults are a starting point — confirm each before running.**
 4. **Re-scan the rewritten history** in the isolated rewrite clone with
    `go_public.py scan`. Iterate until clean.
-5. **Push the clean history** after the user's go-ahead. Rewriting changes every
+5. **Push the clean history.** Rewriting changes every
    downstream hash; existing clones diverge.
 6. **Delete stale remote branches.** A force-push only replaces the pushed branch;
    OTHER remote branches (old `worktree-*`, backups, `master`) still expose the full
