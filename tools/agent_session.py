@@ -11,6 +11,7 @@ read its logs, or stop it like any session they started themselves.
   agent_session.py list [--all]
   agent_session.py revive <name-or-id>...
   agent_session.py update
+  agent_session.py autoupdate [--install]
 
 ``start`` accepts Claude Code's trust prompt for a directory under ~/repo (the
 user's own repos), refuses an untrusted one elsewhere or when a live session
@@ -33,6 +34,11 @@ on, since a restart interrupts its turn and kills its background jobs. The
 remote-control user service (claude_rc.py) on an older binary is restarted a
 minute later, so the session that ran the update can finish its reply, and it
 reattaches its conversation. It ends by listing each session's running version.
+
+``autoupdate`` does the same unattended, restarting a session only while it is
+quiet (session_activity.py: no tool call running, no background task or shell);
+a busy one waits for the next pass. ``--install`` writes and enables a systemd
+user timer that runs it every 15 minutes.
 """
 
 from __future__ import annotations
@@ -48,6 +54,7 @@ import time
 from pathlib import Path
 
 import claude_rc
+import session_activity
 
 
 def sessions(ended: bool = False) -> list[dict]:
@@ -234,32 +241,87 @@ def restart_working(session: dict, version: str) -> int:
                            RESUME_NOTE % version], cwd=session["cwd"]).returncode
 
 
+def restart_on(session: dict, version: str) -> int:
+    """Restarts a background session on `version`: respawn when idle, else stop and resume with a note."""
+    working = session.get("state") == "working" or session.get("status") == "busy"
+    if working:
+        return restart_working(session, version)
+    return subprocess.run(["claude", "respawn", session["id"]]).returncode
+
+
+def stale_background(version: str) -> list[dict]:
+    # respawn --all would also restart current sessions; go one by one.
+    return [s for s in sessions() if s.get("id")
+            and running_version(s.get("pid")) not in (version, "stopped")]
+
+
 def update(args: argparse.Namespace) -> int:
     before = installed_version()
     subprocess.run(["claude", "update"], check=True)
     after = installed_version()
     print("claude %s -> %s" % (before, after) if after != before
           else "claude %s is the latest" % after)
-    # respawn --all would also restart current sessions; go one by one.
-    failed = []
-    for session in sessions():
-        if running_version(session.get("pid")) in (after, "stopped"):
-            continue
-        if not session.get("id"):
-            continue
-        working = session.get("state") == "working" or session.get("status") == "busy"
-        if working:
-            code = restart_working(session, after)
-        else:
-            code = subprocess.run(["claude", "respawn", session["id"]]).returncode
-        if code != 0:
-            failed.append(session["id"])
+    failed = [s["id"] for s in stale_background(after) if restart_on(s, after) != 0]
     if not claude_rc.restart_if_stale(after, delay=60):
         stale = [s.get("name") for s in sessions() if not s.get("id")
                  and running_version(s.get("pid")) not in (after, "stopped")]
         for name in stale:
             print("left %s running: not a background session or the claude-rc service" % name)
     list_sessions(args)
+    if failed:
+        print("could not restart: %s" % " ".join(failed), file=sys.stderr)
+        return 1
+    return 0
+
+
+TIMER = "claude-autoupdate"
+UNIT_DIR = Path.home() / ".config" / "systemd" / "user"
+
+
+def install_timer() -> int:
+    shell = os.environ.get("SHELL") or refuse("SHELL is not set")
+    tool = Path(__file__).resolve()
+    command = "exec uv run --frozen --project %s python %s autoupdate" % (tool.parent.parent, tool)
+    UNIT_DIR.mkdir(parents=True, exist_ok=True)
+    (UNIT_DIR / (TIMER + ".service")).write_text("\n".join([
+        "[Unit]", "Description=Update Claude Code and restart quiet sessions on it", "",
+        "[Service]", "Type=oneshot", "ExecStart=%s -i -c '%s'" % (shell, command), ""]))
+    (UNIT_DIR / (TIMER + ".timer")).write_text("\n".join([
+        "[Unit]", "Description=Run %s every 15 minutes" % TIMER, "",
+        "[Timer]", "OnBootSec=10min", "OnUnitActiveSec=15min", "",
+        "[Install]", "WantedBy=timers.target", ""]))
+    subprocess.run(["systemctl", "--user", "daemon-reload"], check=True)
+    subprocess.run(["systemctl", "--user", "enable", "--now", TIMER + ".timer"], check=True)
+    print("installed and started %s.timer (every 15 minutes)" % TIMER)
+    return 0
+
+
+def autoupdate(args: argparse.Namespace) -> int:
+    if args.install:
+        return install_timer()
+    before = installed_version()
+    subprocess.run(["claude", "update"], check=True, capture_output=True)
+    after = installed_version()
+    if after != before:
+        print("claude %s -> %s" % (before, after))
+    records = {r.get("sessionId"): r for r in session_activity.live_sessions()}
+    failed = []
+    for session in stale_background(after):
+        reason = session_activity.busy_reason(records.get(session.get("sessionId"), session))
+        if reason:
+            print("left %s on %s for now: %s" % (session.get("name"), running_version(session.get("pid")), reason))
+            continue
+        print("restarting %s on %s" % (session.get("name"), after))
+        if restart_on(session, after) != 0:
+            failed.append(session["id"])
+    if claude_rc.running_versions() - {after}:
+        pids = claude_rc.service_pids()
+        busy = [(r.get("name"), session_activity.busy_reason(r)) for r in records.values() if r.get("pid") in pids]
+        busy = [(name, reason) for name, reason in busy if reason]
+        if busy:
+            print("left %s on its old binary for now: %s" % (claude_rc.UNIT, "; ".join("%s: %s" % b for b in busy)))
+        else:
+            claude_rc.schedule_restart(5)
     if failed:
         print("could not restart: %s" % " ".join(failed), file=sys.stderr)
         return 1
@@ -289,6 +351,10 @@ def main() -> int:
     upgrade = commands.add_parser(
         "update", help="update Claude Code and restart background sessions and the claude-rc service on it")
     upgrade.set_defaults(run=update)
+    auto = commands.add_parser(
+        "autoupdate", help="update Claude Code and restart only the sessions that are quiet (for a timer)")
+    auto.add_argument("--install", action="store_true", help="write and enable the systemd user timer that runs it")
+    auto.set_defaults(run=autoupdate)
     args = parser.parse_args()
     return args.run(args)
 

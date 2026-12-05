@@ -103,15 +103,20 @@ def schedule(delay: int, *command: str) -> None:
                    check=True, capture_output=True, text=True)
 
 
-def running_versions() -> set[str]:
-    """Claude Code binaries (versions/<version>) running inside the active service."""
+def service_pids() -> set[int]:
+    """Processes inside the active service."""
     shown = systemctl("show", "-p", "ActiveState", "-p", "ControlGroup", UNIT, check=False).stdout
     fields = dict(line.split("=", 1) for line in shown.splitlines() if "=" in line)
     if fields.get("ActiveState") != "active" or not fields.get("ControlGroup"):
         return set()
     procs = Path("/sys/fs/cgroup") / fields["ControlGroup"].lstrip("/") / "cgroup.procs"
+    return {int(pid) for pid in procs.read_text().split()}
+
+
+def running_versions() -> set[str]:
+    """Claude Code binaries (versions/<version>) running inside the active service."""
     found = set()
-    for pid in procs.read_text().split():
+    for pid in service_pids():
         try:
             exe = Path(os.readlink("/proc/%s/exe" % pid))
         except OSError:
