@@ -7,6 +7,10 @@ description: "[quote removed]"
 
 - The Ally's reservation for astrobot-linux (2026-12-05) is lifted, in the user's words the same
   day: "[quote removed]".
+- The Ally stays in Desktop mode and awake (the user, 2026-12-06: "[quote removed]"
+): powerdevil never auto-suspends, and the user unit
+  `no-sleep.service` holds a logind sleep/idle/lid inhibitor. Leave both in place; if it is ever back
+  in game mode, `steamos-session-select plasma` returns it.
 - The Ally (same Fedora and glibc) takes runs and builds whenever it answers
   (`ssh -o ConnectTimeout=5 ally true`); its system is read-only, so tools go in podman or a
   distrobox in the home folder. The user, 2026-12-06: "[quote removed]"
