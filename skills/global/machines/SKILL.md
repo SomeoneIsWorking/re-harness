@@ -34,6 +34,10 @@ description: "[quote removed]"
   in `~/ROM/<System>/` there, laid out like `/mnt/Boy/ROM/<System>/` here: use them, add missing
   ones from here under the same name, and leave them. Runs there use hidden windows only, and may
   close the user's apps there to free RAM, never the desktop session.
+- The Ally's disk is ours to clear (the user, 2026-12-06: "[quote removed]"
+). Delete games and
+  data there that this machine also holds; ask before deleting one it does not. Another session's
+  checkout and build trees in `~/agents/` stay theirs.
 - Every project that produces a runnable executable gets a desktop shortcut from its maintainer
   tools: a `.desktop` entry in `~/.local/share/applications` and one on the Desktop, with the
   product's own icon, running the launcher on the newest build already made (it builds only when
