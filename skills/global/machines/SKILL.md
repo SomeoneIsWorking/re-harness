@@ -7,6 +7,10 @@ description: "This machine and the second one (the Ally): the Ally reservation, 
 
 - The Ally's reservation for astrobot-linux (2026-12-05) is lifted, in the user's words the same
   day: "Astro is no longer using Ally, you can take a few agents and work there".
+- The Ally stays in Desktop mode and awake (the user, 2026-12-06: "Ally went to sleep probably,
+  switch it to Desktop and make it not sleep"): powerdevil never auto-suspends, and the user unit
+  `no-sleep.service` holds a logind sleep/idle/lid inhibitor. Leave both in place; if it is ever back
+  in game mode, `steamos-session-select plasma` returns it.
 - The Ally (same Fedora and glibc) takes runs and builds whenever it answers
   (`ssh -o ConnectTimeout=5 ally true`); its system is read-only, so tools go in podman or a
   distrobox in the home folder. The user, 2026-12-06: "Build on ally please, install whatever
