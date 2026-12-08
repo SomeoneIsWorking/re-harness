@@ -9,7 +9,7 @@ read its logs, or stop it like any session they started themselves.
   agent_session.py start <repo> --name <name> --prompt-file <file>
   agent_session.py start <repo> --name <name> --prompt "<text>"
   agent_session.py list [--all]
-  agent_session.py revive <name-or-id>...
+  agent_session.py revive <name-or-id>... [--repo DIR]
   agent_session.py update
   agent_session.py autoupdate [--install]
 
@@ -26,7 +26,9 @@ is up in that directory. It prints the id and the commands to follow it.
 Remote Control entry, and no new message. A name picks the newest ended session
 with it; a name that is already running is refused, so a project never has two.
 Never revive by ``claude --resume`` into a new session: that makes a second
-session with the same name.
+session with the same name. Only a session no longer listed at all (killed
+outright) is resumed, with ``--repo DIR``: its newest conversation there, under
+the same name and with Remote Control.
 
 ``update`` runs ``claude update``, then restarts each background session that
 runs an older binary: an idle one through ``claude respawn <id>``; a working
@@ -184,6 +186,23 @@ def installed_version() -> str:
     return Path(claude).resolve().name
 
 
+def resume_newest(name: str, repo: Path) -> bool:
+    """Resumes the newest conversation run in repo as a background session named name.
+
+    For a session that no longer shows in ``claude agents --all`` (killed outright), so
+    ``claude respawn`` cannot find it. Its conversation file is still on disk.
+    """
+    project = Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(repo))
+    transcripts = sorted(project.glob("*.jsonl"), key=lambda f: f.stat().st_mtime)
+    if not transcripts:
+        print("no conversation of %s in %s" % (repo, project), file=sys.stderr)
+        return False
+    newest = transcripts[-1].stem
+    print("%s is not listed; resuming its newest conversation %s" % (name, newest))
+    return subprocess.run(["claude", "--bg", "--resume", newest, "--name", name,
+                           "--remote-control", name, REVIVE_NOTE], cwd=repo).returncode == 0
+
+
 def revive(args: argparse.Namespace) -> int:
     known = sessions(ended=True)
     failed = []
@@ -197,7 +216,11 @@ def revive(args: argparse.Namespace) -> int:
         ended = sorted((s for s in known if wanted in (s.get("name"), s.get("id"))
                         and s.get("id")), key=lambda s: s.get("startedAt") or 0)
         if not ended:
-            print("no background session named or with id %r" % wanted, file=sys.stderr)
+            if args.repo and resume_newest(wanted, Path(args.repo).expanduser().resolve()):
+                continue
+            print("no background session named or with id %r%s" % (
+                wanted, "" if args.repo else "; pass --repo DIR to resume its newest conversation"),
+                file=sys.stderr)
             failed.append(wanted)
             continue
         session = ended[-1]
@@ -223,6 +246,7 @@ def list_sessions(args: argparse.Namespace) -> int:
     return 0
 
 
+REVIVE_NOTE = ("This session stopped and was brought back. Carry on where you left off.")
 RESUME_NOTE = ("Claude Code was updated to %s and this session was restarted on "
                "it, which interrupted your turn and stopped any background jobs "
                "it had running. If you were in the middle of something, continue "
@@ -366,6 +390,8 @@ def main() -> int:
     back = commands.add_parser(
         "revive", help="bring ended background sessions back as themselves (claude respawn), with no message")
     back.add_argument("sessions", nargs="+", metavar="name-or-id")
+    back.add_argument("--repo", help="for a session no longer listed: resume the newest "
+                      "conversation run in this repo under the given name")
     back.set_defaults(run=revive)
     upgrade = commands.add_parser(
         "update", help="update Claude Code and restart background sessions and the claude-rc service on it")
