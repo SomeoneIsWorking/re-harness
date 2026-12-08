@@ -1,6 +1,6 @@
 ---
 name: machines
-description: "This machine and the user's other devices (the Ally among them): game files, desktop and Steam shortcuts, and keeping every install of a product current. Use before heavy runs, before installing on another device, and when a project produces a runnable executable."
+description: "This machine and the user's other devices (the Ally among them): game files, desktop shortcuts, and keeping every install of a product current. Use before heavy runs, before installing on another device, and when a project produces a runnable executable."
 ---
 
 # Machines
@@ -14,9 +14,8 @@ description: "This machine and the user's other devices (the Ally among them): g
   none exists). It is per-machine, never committed, and re-run when the launcher, name or icon
   changes.
 - No rule puts a product on every device (the user, 2026-12-08, Fedora). On the Ally an install is the player build and its game files (from
-  `~/ROM/<System>/`) under `~/Games/<product>/`, a menu and Desktop entry, and a Steam shortcut
-  through `tools/steam_shortcut.py --host ally add` and the running client, never by editing
-  `shortcuts.vdf`.
+  `~/ROM/<System>/`) under `~/Games/<product>/` and a menu and Desktop entry. No Steam shortcuts
+  (the user, 2026-12-08, Fedora).
 - What the user runs is what `main` holds: every install of a product outside its build tree
   (`~/.local`, the Ally, any of the user's devices) is reinstalled through its own install step
   after every change it ships lands on `main`. A running copy is left for the user to restart, and
