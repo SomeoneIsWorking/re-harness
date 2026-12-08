@@ -17,7 +17,8 @@ read its logs, or stop it like any session they started themselves.
 user's own repos), refuses an untrusted one elsewhere or when a live session
 already has the name or the directory,
 runs ``claude --bg`` with the repo as its working directory (no ``cd`` in a
-shell), then confirms through ``claude agents --json`` that the new session
+shell) and Remote Control on under the same name, so the user sees it from
+every device, then confirms through ``claude agents --json`` that the new session
 is up in that directory. It prints the id and the commands to follow it.
 
 ``revive`` brings an ended background session back as itself through
@@ -132,7 +133,7 @@ def start(args: argparse.Namespace) -> int:
             refuse("session %r (id %s) already runs in %s; pass "
                    "--allow-shared-dir to start a second one there" %
                    (live.get("name"), live.get("id"), repo))
-    argv = ["claude", "--bg", "--name", args.name]
+    argv = ["claude", "--bg", "--name", args.name, "--remote-control", args.name]
     plugin = project_plugin(repo)
     if plugin:
         argv += ["--plugin-dir", str(plugin)]
@@ -254,7 +255,8 @@ def restart_working(session: dict, version: str) -> int:
     offset = daemon_log_size()
     subprocess.run(["claude", "stop", session["id"]], check=True, capture_output=True)
     wait_settled(session["id"], offset)
-    return subprocess.run(["claude", "--bg", "--resume", session["sessionId"],
+    remote = ["--remote-control", session["name"]] if session.get("name") else []
+    return subprocess.run(["claude", "--bg", "--resume", session["sessionId"], *remote,
                            RESUME_NOTE % version], cwd=session["cwd"]).returncode
 
 
