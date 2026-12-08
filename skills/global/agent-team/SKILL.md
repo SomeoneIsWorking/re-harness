@@ -26,6 +26,11 @@ The user's Claude sessions on the Mac, Fedora and the Ally work as one team thro
   decisions that need the user, anything touching another project or a machine's security limits,
   and milestones. The grand coordinator relays to the user and between projects and does not do a
   project agent's work.
+- A coordinator does not relay an agent's options to the user or ask which agent takes a bug: it
+  hands the decision and the work to the owning or nearest agent, which decides, does it itself or
+  through a subagent, and reports the result (the user, 2026-12-08, Fedora: "[quote removed]"
+
+).
 - Every area of code has one owning agent, named when the work is split. Another agent that needs a
   change there sends it to the owner through its coordinator rather than editing in parallel;
   uncommitted edits in someone else's area are left alone.
