@@ -11,6 +11,9 @@ The user's Claude sessions on the Mac, Fedora and the Ally work as one team thro
   two rows. To reply, copy the incoming message's `from` exactly as `to`. A background coordinator
   or project agent meant to be reached from another machine starts with `--remote-control <name>`
   as well as `--name <name>`.
+- Check that the session is alive before messaging it: its process runs and its transcript moved
+  recently (`session_activity.py show`, the transcript's last entry); a dead one is revived first
+  (the user, 2026-12-08, Fedora: "[quote removed]").
 - Give each session a name no other machine uses, with the machine in it when two machines run the
   same role (`psx-mac`, not a second `psx`) (`agent_session.py start` refuses a name live on this
   machine).
