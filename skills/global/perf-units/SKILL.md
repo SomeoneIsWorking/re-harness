@@ -64,6 +64,10 @@ on the wall clock and moves managed counts between runs.
   that took more than 1.5x and 2x the target interval, per minute. Median fps and per-second averages
   hide stutter and never stand alone, and nothing is called smooth while those counts are above zero
   in the measured stretch.
+- Pacing is measured while playing, from the user's latest save: moving, turning the camera and
+  using the game's actions, never standing still or on a menu (the user, the same day: "especially
+  like if you load my latest save and like try to do something like walking or playing the game
+  normally, if you stand still usually nothing happens").
 
 ## Comparing two builds
 
