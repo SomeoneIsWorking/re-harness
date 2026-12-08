@@ -6,6 +6,9 @@ client. Instead this reaches the client's SharedJSContext over its CEF debugging
 which Decky Loader turns on) and calls SteamClient.Apps, the API Steam's own "Add a Non-Steam Game"
 uses. A shortcut is matched by its name: adding one that exists updates it in place.
 
+The port exists only while the client runs, and a desktop session does not start Steam on its own, so
+a host without a running client gets one started silently in its graphical session first.
+
     steam_shortcut.py [--host ally] list
     steam_shortcut.py [--host ally] add --name N --exe E [--start-dir D] [--options O] [--icon PNG]
     steam_shortcut.py [--host ally] remove --name N
@@ -31,6 +34,8 @@ from contextlib import contextmanager
 from typing import Iterator
 
 CEF_PORT = 8080
+# how long a client started here may take to log in and open its SharedJSContext
+START_SECONDS = 180
 CONTEXT_TITLE = "SharedJSContext"
 # app_type of a non-Steam shortcut in the client's app store
 SHORTCUT_APP_TYPE = 1073741824
@@ -64,6 +69,36 @@ def _cef_port(host: str | None) -> Iterator[int]:
     finally:
         tunnel.terminate()
         tunnel.wait()
+
+
+def _on(host: str | None, command: list[str]) -> subprocess.CompletedProcess[str]:
+    """`command` run on the host, or here without one."""
+    if host is not None:
+        command = ["ssh", "-o", "ConnectTimeout=5", host, " ".join(command)]
+    return subprocess.run(command, capture_output=True, text=True, check=False)
+
+
+def _ensure_client(host: str | None) -> bool:
+    """Whether the Steam client had to be started on the host; it is running afterwards."""
+    if _on(host, ["pgrep", "-x", "steam"]).returncode == 0:
+        return False
+    started = _on(host, ["systemd-run", "--user", "--collect", "--quiet", "steam", "-silent"])
+    if started.returncode != 0:
+        raise Refused(f"Steam is not running and did not start: {started.stderr.strip()}")
+    print("Steam was not running; started it silently", file=sys.stderr)
+    return True
+
+
+def _connect(port: int, wait: float) -> Cdp:
+    """The client's SharedJSContext, waiting up to `wait` seconds for a client that is starting."""
+    deadline = time.monotonic() + wait
+    while True:
+        try:
+            return Cdp(port)
+        except Refused:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(2)
 
 
 class Cdp:
@@ -216,8 +251,9 @@ def main() -> int:
     renaming.add_argument("--to", required=True)
     args = parser.parse_args()
     try:
+        started = _ensure_client(args.host)
         with _cef_port(args.host) as port:
-            cdp = Cdp(port)
+            cdp = _connect(port, START_SECONDS if started else 0)
             try:
                 if args.command == "list":
                     for entry in shortcuts(cdp):
