@@ -222,7 +222,7 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 
 - "[quote removed]" (the user, 2026-12-05): leftover
   processes on this PC as well as agents' own.
-- Agent builds and runs stay on this machine; the Ally only gets player installs (`machines`).
+- The Ally takes runs and builds (`machines`).
 - Kill by PID, never `pkill` a shared name (`safe-kill`).
 - Agreed work runs to the end: build, test, commit, push and report the commit without asking for a
   go between steps (never end on "[quote removed]"). Wait only for a decision that
