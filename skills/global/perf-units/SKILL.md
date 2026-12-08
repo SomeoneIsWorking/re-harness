@@ -57,6 +57,13 @@ on the wall clock and moves managed counts between runs.
   the logic ticks each vblank advances. It reads the same unpaced and under load.
 - One wall-clock real-time run on a quiet host checks only the player's pacing (present intervals,
   misses), once per pass.
+- Smoothness is judged per frame, never by an average. The user, 2026-12-08, Fedora, about Luigi's
+  Mansion 3 on eden: "[quote removed]"
+. Report the
+  distribution of individual present intervals: p50, p99, p99.9 and max, and the count of presents
+  that took more than 1.5x and 2x the target interval, per minute. Median fps and per-second averages
+  hide stutter and never stand alone, and nothing is called smooth while those counts are above zero
+  in the measured stretch.
 
 ## Comparing two builds
 
