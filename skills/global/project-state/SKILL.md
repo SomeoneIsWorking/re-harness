@@ -82,6 +82,15 @@ element working.
 - In-product reports (bug-report folders): `feedback_inbox.py list` shows only unrecorded ones;
   `feedback_inbox.py mark … --record <issue>` marks each once its record is pushed.
 
+## Across projects: re-harness `docs/projects.md` and `docs/plans/`
+
+All projects' progress in small detail, one row each (records updated, state counts, open issues, planned plans, the
+current focus) and the plans in progress, made from each repo's own records by
+`catalog.py overview --write <re-harness>/docs/projects.md`. A repo's records stay the authority: regenerate it
+before reading progress from it, and commit the refreshed file with the change that moved a project's state. Plans
+that belong to no single repo (several projects, or a project not yet started) are re-harness `docs/plans/`; a
+not-started project built on an existing one's code is a plan in that repo.
+
 ## Ideas: `docs/ideas.md`
 
 Maybes the agent raises itself, one short entry each with the date. Nothing here is built and none
