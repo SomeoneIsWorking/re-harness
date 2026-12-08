@@ -1,6 +1,6 @@
 ---
 name: machines
-description: "This machine and the second one (the Ally): installing the player build on the Ally, game files, desktop and Steam shortcuts, reinstalling what the user runs. Use before heavy runs, before any install on the Ally, and when a project produces a runnable executable."
+description: "This machine and the user's other devices (the Ally among them): game files, desktop and Steam shortcuts, and keeping every install of a product current. Use before heavy runs, before installing on another device, and when a project produces a runnable executable."
 ---
 
 # Machines
@@ -13,10 +13,11 @@ description: "This machine and the second one (the Ally): installing the player 
   product's own icon, running the launcher on the newest build already made (it builds only when
   none exists). It is per-machine, never committed, and re-run when the launcher, name or icon
   changes.
-- The same shortcut goes on the Ally, where the user plays: the player build and its
-  game files (from `~/ROM/<System>/`) under `~/Games/<product>/`, a menu and Desktop entry, and a
-  Steam shortcut for game mode through `tools/steam_shortcut.py --host ally add` and the running
-  client, never by editing `shortcuts.vdf`.
-- What the user runs is what `main` holds: a product installed outside its build tree (`~/.local`,
-  the Ally) is reinstalled through its own install step after every change it ships lands on
-  `main`. A running copy is left for the user to restart, and the report says it needs one.
+- No rule puts a product on every device (the user, 2026-12-08, Fedora). On the Ally an install is the player build and its game files (from
+  `~/ROM/<System>/`) under `~/Games/<product>/`, a menu and Desktop entry, and a Steam shortcut
+  through `tools/steam_shortcut.py --host ally add` and the running client, never by editing
+  `shortcuts.vdf`.
+- What the user runs is what `main` holds: every install of a product outside its build tree
+  (`~/.local`, the Ally, any of the user's devices) is reinstalled through its own install step
+  after every change it ships lands on `main`. A running copy is left for the user to restart, and
+  the report says it needs one.
