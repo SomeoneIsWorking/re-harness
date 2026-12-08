@@ -319,6 +319,74 @@ def cmd_check(args):
     sys.exit(1 if bad else 0)
 
 
+STATE_WORDS = ("verified", "partial", "blocked", "missing")
+
+
+def _focus(state_text):
+    """The project's current focus, from 'Current focus: X' or a '## Current focus' section."""
+    lines = state_text.splitlines()
+    for i, line in enumerate(lines):
+        if line.lower().startswith("current focus:"):
+            return line.split(":", 1)[1].strip()
+        if line.strip().lower() == "## current focus":
+            return next((x.strip() for x in lines[i + 1:] if x.strip()), "")
+    return ""
+
+
+def project_overview(top):
+    """One project's progress in small detail, from its own records."""
+    state = open(os.path.join(top, "docs", "project-state.md"), encoding="utf-8").read()
+    counts = dict.fromkeys(STATE_WORDS, 0)
+    for line in state.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) >= 3 and re.fullmatch(r"S\d+", cells[0]):
+            word = next((w for w in STATE_WORDS if cells[2].lower().startswith(w)), None)
+            if word:
+                counts[word] += 1
+    records = {d: _load_all(os.path.join(top, "docs", d), refuse_if_missing=False) for d in ("issues", "plans")}
+    active = [e for e in records["plans"] if e.get("status") == "in-progress"]
+    when = subprocess.run(["git", "-C", top, "log", "-1", "--format=%cs", "--", "docs"],
+                          capture_output=True, text=True).stdout.strip()
+    return {
+        "name": os.path.basename(top), "focus": _focus(state), "counts": counts, "updated": when or "?",
+        "open_issues": sum(e.get("status") in ("open", "investigating") for e in records["issues"]),
+        "planned": sum(e.get("status") == "planned" for e in records["plans"]),
+        "active": [f"{e.get('id')} {e.get('title')}" for e in active],
+    }
+
+
+def overview_markdown(rows, roots):
+    out = ["# Projects", "",
+           f"Every repo with `docs/project-state.md` under {', '.join(roots)}, from its own records, made"
+           f" {datetime.date.today().isoformat()} by `catalog.py overview --write`. The repo's records are the"
+           " authority; regenerate before reading progress from here.", "",
+           "| Project | Records updated | State (verified / partial / blocked / missing) | Open issues | Plans planned | Current focus |",
+           "|---|---|---|---|---|---|"]
+    for r in rows:
+        c = r["counts"]
+        focus = r["focus"].replace("|", "/")
+        out.append(f"| {r['name']} | {r['updated']} | {c['verified']} / {c['partial']} / {c['blocked']} / {c['missing']}"
+                   f" | {r['open_issues']} | {r['planned']} | {focus[:140] + ('...' if len(focus) > 140 else '')} |")
+    out += ["", "## Plans in progress", ""]
+    for r in rows:
+        for title in r["active"]:
+            out.append(f"- {r['name']}: {title}")
+    return "\n".join(out) + "\n"
+
+
+def cmd_overview(args):
+    roots = [os.path.abspath(os.path.expanduser(d)) for d in args.root]
+    tops = sorted({os.path.join(root, n) for root in roots for n in os.listdir(root)
+                   if os.path.isfile(os.path.join(root, n, "docs", "project-state.md"))}, key=lambda t: os.path.basename(t).lower())
+    text = overview_markdown([project_overview(t) for t in tops], [r.replace(os.path.expanduser("~"), "~") for r in roots])
+    if args.write:
+        with open(args.write, "w", encoding="utf-8") as f:
+            f.write(text)
+        print(f"wrote {args.write}: {len(tops)} projects")
+    else:
+        print(text, end="")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description="tiny atomic-work and issue catalog")
     p.add_argument("--dir", default=DEFAULT_DIR,
@@ -376,8 +444,15 @@ def main(argv=None):
                        "goals and state docs exist; exit 1 on a problem")
     c.add_argument("files", nargs="*", help="only these record files")
     c.set_defaults(func=cmd_check)
+    o = sub.add_parser("overview", help="every project's progress in small detail (focus, state counts, open issues, "
+                       "plans) from the records of each repo under the roots; markdown on stdout or --write FILE")
+    o.add_argument("--root", action="append", default=None, help="folder of repos (repeatable; default ~/repo and ~/repo/shared)")
+    o.add_argument("--write", help="write the overview to this file (re-harness docs/projects.md)")
+    o.set_defaults(func=cmd_overview)
 
     args = p.parse_args(argv)
+    if getattr(args, "cmd", None) == "overview" and not args.root:
+        args.root = ["~/repo", "~/repo/shared"]
     args.func(args)
 
 
