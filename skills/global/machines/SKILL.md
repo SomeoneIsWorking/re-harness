@@ -30,6 +30,8 @@ description: "This machine and the second one (the Ally): the Ally reservation, 
 - The Ally's disk is ours to clear (the user, 2026-12-06). Delete games and
   data there that this machine also holds; ask before deleting one it does not. Another session's
   checkout and build trees in `~/agents/` stay theirs.
+- The user playing on the Ally does not stop agent builds and runs there (the user, 2026-12-06). Judge their reported framerate with the load in mind: an agent
+  build at load 15 halved Tomba 2's logic rate that day.
 - Every project that produces a runnable executable gets a desktop shortcut from its maintainer
   tools: a `.desktop` entry in `~/.local/share/applications` and one on the Desktop, with the
   product's own icon, running the launcher on the newest build already made (it builds only when
