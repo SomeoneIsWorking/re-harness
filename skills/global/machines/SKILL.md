@@ -1,6 +1,6 @@
 ---
 name: machines
-description: "This machine and the second one (the Ally): the Ally reservation, Astro Bot priority, running and installing there, game files, desktop and Steam shortcuts, reinstalling what the user runs. Use before any run or install on the Ally, before heavy runs here, and when a project produces a runnable executable."
+description: "This machine and the second one (the Ally): the Ally, running and installing there, game files, desktop and Steam shortcuts, reinstalling what the user runs. Use before any run or install on the Ally, before heavy runs here, and when a project produces a runnable executable."
 ---
 
 # Machines
