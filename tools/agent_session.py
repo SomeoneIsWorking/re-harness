@@ -255,7 +255,7 @@ def restart_working(session: dict, version: str) -> int:
     offset = daemon_log_size()
     subprocess.run(["claude", "stop", session["id"]], check=True, capture_output=True)
     wait_settled(session["id"], offset)
-    remote = ["--remote-control", session["name"]] if session.get("name") else []
+    remote = ["--name", session["name"], "--remote-control", session["name"]] if session.get("name") else []
     return subprocess.run(["claude", "--bg", "--resume", session["sessionId"], *remote,
                            RESUME_NOTE % version], cwd=session["cwd"]).returncode
 
