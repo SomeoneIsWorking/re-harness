@@ -63,6 +63,9 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
   instruction they give goes into the repo in their words, with the date and device, before any
   other work, and is committed and pushed at once: a problem or design into the project's records,
   in-product bug reports included (`project-state`), a rule here or in a skill.
+- Our records come before Claude's memory (the user, 2026-12-08: "[quote removed]"
+). A rule, decision or project fact goes into these instructions, a skill or
+  the project's records; Claude's memory is never its only home.
 - Build the design as recorded, every element of it; never drop parts or substitute a simpler one.
 - After a compaction, check the user's messages against the docs for anything missing.
 - These instructions and the skills are the only home of a rule. A repo's `AGENTS.md` holds that
