@@ -192,6 +192,11 @@ def resume_newest(name: str, repo: Path) -> bool:
     For a session that no longer shows in ``claude agents --all`` (killed outright), so
     ``claude respawn`` cannot find it. Its conversation file is still on disk.
     """
+    for live in sessions():
+        if live.get("cwd") == str(repo):
+            print("%s already has a live session: %r (id %s); a renamed agent is still itself, so "
+                  "nothing was resumed" % (repo, live.get("name"), live.get("id")), file=sys.stderr)
+            return False
     project = Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(repo))
     transcripts = sorted(project.glob("*.jsonl"), key=lambda f: f.stat().st_mtime)
     if not transcripts:
