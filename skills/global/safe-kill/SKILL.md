@@ -18,3 +18,7 @@ processes too.
    ```
 2. Prefer a process that ends on its own (`timeout … cmd`, piping `quit` into a REPL).
 3. If the PID was lost, find it with `ps -eo pid,etimes,args`, confirm it is yours, and `kill <pid>`.
+4. Never wait in a shell loop (`until ! pgrep -f …`, `until [ -f … ]`): `pgrep -f` matches the loop's
+   own shell and a file a finished agent never writes leaves it spinning for hours. Wait on the PID
+   (`wait "$P"`, `timeout … tail --pid="$P" -f /dev/null`) or the harness's own completion notice.
+5. Before ending a turn or a task, kill every background shell and process you started, by PID.
