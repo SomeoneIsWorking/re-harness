@@ -9,7 +9,7 @@ Domain rules live in skills; load the one for the work at hand:
 
 - every project: `project-state` (records), `codemap` (where code goes), `perf-units` (cost),
   `safe-kill`, `weblua`, `go-public`;
-- this machine, the Ally, installs and shortcuts: `machines`; messaging other sessions or
+- this machine, the user's other devices, installs and shortcuts: `machines`; messaging other sessions or
   coordinating agents: `agent-team`;
 - shipping any product: `release`, `android`, `play-console`;
 - reverse engineering: `decomp-split`, `re-frontier`, `ghidra-re`, `ue3-native-pass`;
@@ -215,7 +215,7 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
   the repo and consumed through `find_package`; a build tree holds only its own project's objects.
 - Tool data (SDKs, toolchains, caches such as `~/.gradle`, emulator images) lives in real
   directories, never behind a symlink to another disk. VMs and containers may keep their storage
-  on `/mnt/Boy`, set through the tool's own config (podman's `graphroot`, a VM's disk path), not a
+  on a data disk, set through the tool's own config (podman's `graphroot`, a VM's disk path), not a
   link.
 
 ## Machines and other agents

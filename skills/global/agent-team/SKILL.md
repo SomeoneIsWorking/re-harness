@@ -5,7 +5,9 @@ description: "[quote removed]"
 
 # Agents across machines
 
-The user's Claude sessions on the Mac, Fedora and the Ally work as one team through `SendMessage`.
+The user's Claude sessions across their machines work as one team through `SendMessage`. Which
+machines exist, how each is reached and which session coordinates are private facts in the user's
+devices repo (`~/repo/shared/devices/DEVICES.md`), never in this public repo.
 
 - Reach another session by its name from `ListAgents`, adding the row's `[ref]` when a name shows on
   two rows. To reply, copy the incoming message's `from` exactly as `to`. A background coordinator
@@ -21,7 +23,7 @@ The user's Claude sessions on the Mac, Fedora and the Ally work as one team thro
   machine).
 - `crossSessionInbound` is `accept` in user settings on every machine; a held message means fix that
   setting rather than approving messages one by one.
-- One grand coordinator (the user's main session on the Mac) sits over one coordinator or agent per
+- One grand coordinator (the user's main session, named in the devices file) sits over one coordinator or agent per
   project. A project's coordinator runs it day to day and sends the grand coordinator only
   decisions that need the user, anything touching another project or a machine's security limits,
   and milestones. The grand coordinator relays to the user and between projects and does not do a
@@ -36,5 +38,4 @@ The user's Claude sessions on the Mac, Fedora and the Ally work as one team thro
   uncommitted edits in someone else's area are left alone.
 - A message leads with a first line that stands on its own. Report landed work by commit hash with
   its measurement, and handoffs with the exact files, functions and contract involved.
-- The Mac can ssh to Fedora and the Ally; neither can reach the Mac. Work the Mac must take part in
-  is pulled by the Mac, never pushed to it.
+- A machine the others cannot reach pulls the work it takes part in; it is never pushed to it.

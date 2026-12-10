@@ -19,7 +19,7 @@ uv run --no-project python tools/install_skills.py check
 The installer links the instructions, every skill and every tool in `TOOL_NAMES` into `.agents`,
 `.codex` and `~/repo/AGENTS.md` (Claude Code reads that one where the folder has no `CLAUDE.md`; it
 is not also linked as `CLAUDE.md`, which would load it twice; a `~/repo/CLAUDE.md` makes Claude Code
-skip it, as on the Mac, whose `--project` layout keeps `~/repo/.claude/CLAUDE.md` for that reason), the skills into `.claude` too, the tools into `~/.local/bin`, as relative symlinks, and removes links
+skip it, as on a machine whose `--project` layout keeps `~/repo/.claude/CLAUDE.md` for that reason), the skills into `.claude` too, the tools into `~/.local/bin`, as relative symlinks, and removes links
 to skills and tools that no longer exist. It leaves unrelated entries, including Codex's `.system`
 skills, untouched; `--replace` swaps only known targets. `--home <dir>`, before the subcommand, installs into another home.
 A machine whose `~/.claude` belongs to other sessions (a work PC whose work sessions share the home)

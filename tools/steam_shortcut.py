@@ -9,10 +9,10 @@ uses. A shortcut is matched by its name: adding one that exists updates it in pl
 The port exists only while the client runs, and a desktop session does not start Steam on its own, so
 a host without a running client gets one started silently in its graphical session first.
 
-    steam_shortcut.py [--host ally] list
-    steam_shortcut.py [--host ally] add --name N --exe E [--start-dir D] [--options O] [--icon PNG]
-    steam_shortcut.py [--host ally] remove --name N
-    steam_shortcut.py [--host ally] rename --name N --to M
+    steam_shortcut.py [--host HOST] list
+    steam_shortcut.py [--host HOST] add --name N --exe E [--start-dir D] [--options O] [--icon PNG]
+    steam_shortcut.py [--host HOST] remove --name N
+    steam_shortcut.py [--host HOST] rename --name N --to M
 
 Without --host it talks to this machine's Steam.
 """
