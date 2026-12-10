@@ -28,6 +28,12 @@ description: Ship any product — a game port or an original game — through ho
 
 - Every milestone publishes a GitHub Release with verified packages for every platform the product
   can run on: Windows `.exe`, macOS `.app` archive, Linux AppImage, Android `.apk`.
+- The latest release follows `main`: the agent that lands a change a player would notice (a fix or a
+  feature shown working) tags the next version in the same session, a patch for fixes and a minor
+  for a milestone, and verifies the packages before reporting. A release behind `main`'s
+  player-visible changes is a defect of the project (the user, 2026-12-10, via psxport: GitHub
+  Releases are not being updated in any project, and it makes them sad; an outside player had
+  downloaded psx-tekken-3 v0.1.1 from 11-15 and could not start it).
 - A Linux AppImage meets the AppImage catalog's checks (appimage.github.io):
   - Built inside an Ubuntu 22.04 container, so it needs glibc 2.35 at most. SDL3 and other libraries
     22.04 lacks are built in the image from checksummed source tarballs. The packager reads every
