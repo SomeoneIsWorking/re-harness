@@ -33,6 +33,9 @@ description: Ship any product — a game port or an original game — through ho
   for a milestone, and verifies the packages before reporting. A release behind `main`'s
   player-visible changes is a defect of the project (2026-12-10: an outside player downloaded a
   month-old release and could not start it).
+- Private repos publish no GitHub Releases and tag none: only public repos release. A private
+  product reaches the user's devices as a local build installed over the existing copy (`machines`),
+  and a store track (Play) is its own channel.
 - A Linux AppImage meets the AppImage catalog's checks (appimage.github.io):
   - Built inside an Ubuntu 22.04 container, so it needs glibc 2.35 at most. SDL3 and other libraries
     22.04 lacks are built in the image from checksummed source tarballs. The packager reads every
