@@ -11,8 +11,8 @@ created: 2026-12-05
 
 The user, 2026-12-05, Fedora, after I said the global instructions are long and dense and a model
 follows a long rulebook unevenly, asked for the global instructions to be reorganized, a workflow
-allowed for it. Then the user asked for the instructions to be properly categorized and
-layered, and trimmed.
+allowed for it. Then the user asked for the instructions to be properly categorized and layered,
+and trimmed.
 
 ## Design
 
