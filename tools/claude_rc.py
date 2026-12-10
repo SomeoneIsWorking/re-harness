@@ -2,15 +2,16 @@
 """Run `claude remote-control` in ~/repo as a systemd user service that starts with the desktop session.
 
   claude_rc.py install            write and enable ~/.config/systemd/user/claude-rc.service
-  claude_rc.py run                the service's command: reattach after a planned restart, else start fresh
+  claude_rc.py run                the service's command: reattach the pinned session, else start fresh
+  claude_rc.py pin                pin the session the running service serves, so every start reattaches it
   claude_rc.py restart [--delay]  restart the service on the installed binary, reattaching its session
   claude_rc.py handover --pid N   stop a remote-control started by hand (PID N) and start the service in its place
 
 The service runs in the user's login shell, so it sees the same PATH and tools as a terminal, and starts
 after the graphical session so agents can open hidden windows on it. KillMode=process: stopping or
 restarting it ends remote-control only, never the background agent sessions its daemon runs.
-A planned restart (`restart`, `handover`, `agent_session.py update`) leaves a marker; the next `run`
-then passes --continue so the conversation carries on. Restarts are delayed so the session that asks
+A pinned session is reattached on every start, a cold boot included; without one, a planned restart
+(`restart`, `handover`, `agent_session.py update`) leaves a marker and the next `run` passes --continue. Restarts are delayed so the session that asks
 for one can finish its reply first.
 """
 
@@ -30,6 +31,7 @@ UNIT_FILE = Path.home() / ".config" / "systemd" / "user" / UNIT
 WORKDIR = Path.home() / "repo"
 STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local" / "state")) / "claude-rc"
 CONTINUE_MARKER = STATE / "continue"
+PINNED = STATE / "session-id"
 # claude remote-control --continue only finds a session recorded within about 4 hours.
 CONTINUE_WINDOW_S = 3 * 3600
 TOOL = Path(__file__).resolve()
@@ -81,7 +83,10 @@ def install(_: argparse.Namespace) -> int:
 
 def run(_: argparse.Namespace) -> int:
     argv = ["claude", "remote-control"]
-    if CONTINUE_MARKER.exists():
+    if PINNED.exists():
+        CONTINUE_MARKER.unlink(missing_ok=True)
+        argv += ["--session-id", PINNED.read_text().strip()]
+    elif CONTINUE_MARKER.exists():
         fresh = time.time() - CONTINUE_MARKER.stat().st_mtime < CONTINUE_WINDOW_S
         CONTINUE_MARKER.unlink()
         if fresh:
@@ -89,6 +94,22 @@ def run(_: argparse.Namespace) -> int:
     os.chdir(WORKDIR)
     os.execvp(argv[0], argv)
     return 1
+
+
+def pin(_: argparse.Namespace) -> int:
+    ids = set()
+    for pid in service_pids():
+        for child in Path("/proc/%d/task" % pid).glob("*/children"):
+            for c in child.read_text().split():
+                words = Path("/proc/%s/cmdline" % c).read_bytes().split(b"\0")
+                if b"--session-id" in words:
+                    ids.add(words[words.index(b"--session-id") + 1].decode())
+    if len(ids) != 1:
+        refuse("expected one session under the service, found %d: %s" % (len(ids), " ".join(sorted(ids))))
+    STATE.mkdir(parents=True, exist_ok=True)
+    PINNED.write_text(ids.pop() + "\n")
+    print("pinned %s; every service start reattaches it" % PINNED.read_text().strip())
+    return 0
 
 
 def mark_continue() -> None:
@@ -175,6 +196,7 @@ def main() -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("install", help="write and enable the user service").set_defaults(run=install)
     commands.add_parser("run", help="the service's command").set_defaults(run=run)
+    commands.add_parser("pin", help="pin the service's session for every start").set_defaults(run=pin)
     again = commands.add_parser("restart", help="restart the service on the installed binary")
     again.add_argument("--delay", type=int, default=60, help="seconds before the restart (default 60)")
     again.set_defaults(run=restart)
