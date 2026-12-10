@@ -5,10 +5,9 @@ description: "[quote removed]"
 
 # Machines
 
-- The Ally stays in Desktop mode and awake (the user, 2026-12-06: "[quote removed]"
-): powerdevil never auto-suspends, and the user unit
-  `no-sleep.service` holds a logind sleep/idle/lid inhibitor. Leave both in place; if it is ever back
-  in game mode, `steamos-session-select plasma` returns it.
+- The Ally sleeps under KDE's own power settings; nothing holds it awake (the user, 2026-12-10,
+  Fedora: "[quote removed]"). If it is ever back in game mode, `steamos-session-select
+  plasma` returns it to Desktop.
 - Every project that produces a runnable executable gets a desktop shortcut from its maintainer
   tools: a `.desktop` entry in `~/.local/share/applications` and one on the Desktop, with the
   product's own icon, running the launcher on the newest build already made (it builds only when
