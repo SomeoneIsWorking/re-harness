@@ -73,9 +73,12 @@ element working.
 
 - A problem the user reports goes to `docs/issues/`, a feature or design they describe to
   `docs/plans/`.
+- In a public repo the record states the problem or design in plain words with its date and device,
+  never the user's direct quote; the verbatim words go to the private user-records repo
+  (`~/repo/shared/user-records/QUOTES.md`, under the project's name).
 - Feedback the user files (a remark, a wish, "[quote removed]") is an issue or a plan and gets
-  worked, never parked in ideas. Something the user says we will do or need ("[quote removed]", "[quote removed]"
-) is a plan even when it is not scheduled yet. A maybe the user floats ("don't start this
+  worked, never parked in ideas. Something the user says we will do or need ("we can make", "we need
+  tools for"[quote removed]"don't start this
   yet", "[quote removed]") is a plan with status `planned`. "Maybe" says nothing either way: the user
   uses it for plans and dreams alike; when the wording leaves open whether it is wanted, ask in one
   line.

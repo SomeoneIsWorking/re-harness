@@ -1,13 +1,13 @@
 ---
 name: agent-team
-description: "[quote removed]"
+description: "How the user's Claude sessions across their machines work as one team: reaching a session, names, coordinators, file ownership, what a message carries, peer messages. Use before sending or answering a cross-session message, starting a coordinator, or splitting work between agents."
 ---
 
 # Agents across machines
 
 The user's Claude sessions across their machines work as one team through `SendMessage`. Which
 machines exist, how each is reached and which session coordinates are private facts in the user's
-devices repo (`~/repo/shared/devices/DEVICES.md`), never in this public repo.
+private user-records repo (`~/repo/shared/user-records/DEVICES.md`), never in this public repo.
 
 - Reach another session by its name from `ListAgents`, adding the row's `[ref]` when a name shows on
   two rows. To reply, copy the incoming message's `from` exactly as `to`. A background coordinator
@@ -16,23 +16,20 @@ devices repo (`~/repo/shared/devices/DEVICES.md`), never in this public repo.
 - Check that the session is alive before messaging it: its process runs and its transcript moved
   recently (`session_activity.py show`, the transcript's last entry), and its Remote Control entry
   is not archived (`get_session`; an archived one is unarchived, and a disconnected one is
-  respawned once it is idle). A dead one is revived first (the user, 2026-12-08, Fedora: "[quote removed]"
-, "also make sure to check if archived too").
+  respawned once it is idle). A dead one is revived first.
 - Give each session a name no other machine uses, with the machine in it when two machines run the
   same role (`psx-mac`, not a second `psx`) (`agent_session.py start` refuses a name live on this
   machine).
 - `crossSessionInbound` is `accept` in user settings on every machine; a held message means fix that
   setting rather than approving messages one by one.
-- One grand coordinator (the user's main session, named in the devices file) sits over one coordinator or agent per
+- One grand coordinator (the user's main session, named in the user-records devices file) sits over one coordinator or agent per
   project. A project's coordinator runs it day to day and sends the grand coordinator only
   decisions that need the user, anything touching another project or a machine's security limits,
   and milestones. The grand coordinator relays to the user and between projects and does not do a
   project agent's work.
 - A coordinator does not relay an agent's options to the user or ask which agent takes a bug: it
   hands the decision and the work to the owning or nearest agent, which decides, does it itself or
-  through a subagent, and reports the result (the user, 2026-12-08, Fedora: "[quote removed]"
-
-).
+  through a subagent, and reports the result.
 - Every area of code has one owning agent, named when the work is split. Another agent that needs a
   change there sends it to the owner through its coordinator rather than editing in parallel;
   uncommitted edits in someone else's area are left alone.

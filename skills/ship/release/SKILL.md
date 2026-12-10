@@ -16,7 +16,7 @@ description: Ship any product — a game port or an original game — through ho
   packages through the project's own tooling owners. A project that releases locally keeps no
   workflows.
 - Where each platform builds:
-  - Linux and Windows on the user's own Linux machines (the devices file names them), never on
+  - Linux and Windows on the user's own Linux machines (the user-records devices file names them), never on
     hosted CI. Windows is cross-compiled with llvm-mingw (Clang for the MinGW
     target) and smoke-tested under Wine before it ships.
   - macOS on the user's Mac when it can be reached (a session there, or a queue its worker pulls), and on
@@ -31,9 +31,8 @@ description: Ship any product — a game port or an original game — through ho
 - The latest release follows `main`: the agent that lands a change a player would notice (a fix or a
   feature shown working) tags the next version in the same session, a patch for fixes and a minor
   for a milestone, and verifies the packages before reporting. A release behind `main`'s
-  player-visible changes is a defect of the project (the user, 2026-12-10, via psxport: GitHub
-  Releases are not being updated in any project, and it makes them sad; an outside player had
-  downloaded psx-tekken-3 v0.1.1 from 11-15 and could not start it).
+  player-visible changes is a defect of the project (2026-12-10: an outside player downloaded a
+  month-old release and could not start it).
 - A Linux AppImage meets the AppImage catalog's checks (appimage.github.io):
   - Built inside an Ubuntu 22.04 container, so it needs glibc 2.35 at most. SDL3 and other libraries
     22.04 lacks are built in the image from checksummed source tarballs. The packager reads every
