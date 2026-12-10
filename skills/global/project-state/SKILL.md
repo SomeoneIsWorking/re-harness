@@ -73,6 +73,9 @@ element working.
 
 - A problem the user reports goes to `docs/issues/`, a feature or design they describe to
   `docs/plans/`.
+- In a public repo the record states the problem or design in plain words with its date and device,
+  never the user's direct quote; the verbatim words go to the private user-records repo
+  (`~/repo/shared/user-records/QUOTES.md`, under the project's name).
 - Feedback the user files (a remark, a wish, a note that something is not a bug) is an issue or a plan and gets
   worked, never parked in ideas. Something the user says we will do or need (a thing we can make, tools
   we need) is a plan even when it is not scheduled yet. A maybe the user floats (a thing not to start
