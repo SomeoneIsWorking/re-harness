@@ -9,10 +9,10 @@ created: 2026-11-12
 
 ## Request
 
-The user, 2026-11-12, about C++ builds costing too much disk, RAM and CPU: "[quote removed]"
-. When offered hot reload
-instead, the user asked "[quote removed]" and then said "[quote removed]"
-, "Actually make the plan for all C++ projects in re-harness maybe".
+The user, 2026-11-12, about C++ builds costing too much disk, RAM and CPU, had considered a C++
+interpreter to cut build resources. When offered hot reload instead, the user asked whether it was
+feasible, then asked for a plan without starting the work yet, covering all C++ projects in
+re-harness.
 
 Start after the build-footprint work lands in psxport and openSU, because both change the same
 build modules. That work is lighter debug info, lld under Clang, a shared dependency prefix and

@@ -15,7 +15,7 @@ Every repo with `docs/project-state.md` under ~/repo, ~/repo/shared, from its ow
 | fitgirl-extract | 2026-12-06 | 8 / 2 / 0 / 0 | 3 | 1 | plan 0001, Astro Bot on the Linux AstroHybrid build; plan 0002 is parked. |
 | fumarole | 2026-12-08 | 0 / 0 / 0 / 0 | 0 | 0 | macOS Windows games: `install`, `launch` and the Windows `steamclient` (x86 and x64) |
 | gcnport | 2026-11-07 | 4 / 4 / 0 / 1 | 0 | 0 | gcnport has no consuming title: Sunbright, the only one, was deleted on 2026-11-03, so every |
-| hotel-luigi | 2026-12-08 | 7 / 3 / 0 / 2 | 2 | 2 | S012 — waiting on the user's own play test on this PC (the user, 2026-12-08: "[quote removed]"). |
+| hotel-luigi | 2026-12-08 | 7 / 3 / 0 / 2 | 2 | 2 | S012 — waiting on the user's own play test on this PC (the user said on 2026-12-08 they will play test it later). |
 | jit-common | 2026-11-07 | 5 / 10 / 0 / 24 | 0 | 0 | S005 is the current focus: finish the audited portfolio plan and replace stale |
 | Kenji-NX | 2026-09-29 | 10 / 6 / 0 / 0 | 4 | 0 | S009 — the Luigi's Mansion 3 dotted-line artifact. One cause is found and |
 | kirbh | 2026-10-01 | 2 / 3 / 0 / 3 | 0 | 0 | none — the project is deferred until the user raises its priority. |

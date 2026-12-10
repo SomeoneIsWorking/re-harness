@@ -9,8 +9,8 @@ created: 2026-12-08
 
 ## Request
 
-The user, 2026-12-08, Fedora (to the hotel-luigi session, after a deferred project idea had no home but that repo):
-"[quote removed]".
+The user, 2026-12-08, Fedora (to the hotel-luigi session, after a deferred project idea had no home but that repo)
+asked for global plans and the progress of every project to be stored, in brief.
 
 ## Design
 

@@ -10,16 +10,15 @@ created: 2026-12-05
 ## Request
 
 The user, 2026-12-05, Fedora, after a z3d-mods fan-out queued work that was finished long ago (the
-B crash, the Xbox glyphs) because their docs never said so: "[quote removed]"
-Then: "Okay
-please resolve the workflow issues first. The workflow itself is the most important then it is the
-tooling (such as preferring building hooks instead of adhoc scripts)".
+B crash, the Xbox glyphs) because their docs never said so, asked whether project progress was
+being tracked at all and whether re-harness lacked instructions for it. Then the user asked for the workflow issues to be
+resolved first: the workflow matters most, then the tooling (hooks preferred over ad hoc scripts).
 
 ## Cause
 
 - The project-state skill's records were never kept in z3d-mods: no `docs/project-goals.md` or
   `docs/project-state.md`, issues without a `status`, shipped plans still reading as open.
-- Step 6 of "[quote removed]" said only to update the owner's doc, so a landed fix closed no
+- Step 6 of "How to work a problem" said only to update the owner's doc, so a landed fix closed no
   issue, plan or state row; the skill fired on status questions, not on landing.
 - Nothing checked: an issue or plan without a status, or a fix with no record, went in silently.
 - Agents tracked progress in session task lists, which are not records and go stale.
@@ -39,7 +38,7 @@ tooling (such as preferring building hooks instead of adhoc scripts)".
 
 - 2026-12-05: recorded.
 - 2026-12-05: step 6 and the records rule in `instructions/AGENTS.md`, the project-state skill's
-  plan statuses and "[quote removed]"; `catalog.py check`; `record_hook.py`, installed by
+  plan statuses and "Keeping them true"; `catalog.py check`; `record_hook.py`, installed by
   `install_skills.py` into `~/.claude/settings.json` and reported by `check`. Tried on a scratch
   repo: a new record without a status is refused, a valid one passes, a `feat` commit with no
   record and an edit of an old record without frontmatter get reminders, other commands pass.

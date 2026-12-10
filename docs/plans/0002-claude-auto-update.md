@@ -9,9 +9,9 @@ created: 2026-12-05
 
 ## Request
 
-The user, 2026-12-05, Fedora, after asking "[quote removed]": "[quote removed]"
-
-.
+The user, 2026-12-05, Fedora, after asking whether Claude can update itself and the other agents,
+asked for an automatic updater that updates a session when nothing runs in its background and the
+agent is idle, waiting for model output or between tool calls.
 
 ## Design
 

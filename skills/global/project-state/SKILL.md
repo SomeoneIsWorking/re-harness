@@ -76,12 +76,12 @@ element working.
 - In a public repo the record states the problem or design in plain words with its date and device,
   never the user's direct quote; the verbatim words go to the private user-records repo
   (`~/repo/shared/user-records/QUOTES.md`, under the project's name).
-- Feedback the user files (a remark, a wish, "[quote removed]") is an issue or a plan and gets
-  worked, never parked in ideas. Something the user says we will do or need ("we can make", "we need
-  tools for"[quote removed]"don't start this
-  yet", "[quote removed]") is a plan with status `planned`. "Maybe" says nothing either way: the user
-  uses it for plans and dreams alike; when the wording leaves open whether it is wanted, ask in one
-  line.
+- Feedback the user files (a remark, a wish, a note that something is not a bug) is an issue or a
+  plan and gets worked, never parked in ideas. Something the user says we will do or need (a thing
+  we can make, tools we need) is a plan even when it is not scheduled yet. A maybe the user floats (a
+  thing not to start yet, a passing thought) is a plan with status `planned`. A maybe says nothing
+  either way: the user uses it for plans and dreams alike; when the wording leaves open
+  whether it is wanted, ask in one line.
 - In-product reports (bug-report folders): `feedback_inbox.py list` shows only unrecorded ones;
   `feedback_inbox.py mark … --record <issue>` marks each once its record is pushed.
 
