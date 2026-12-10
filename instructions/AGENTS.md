@@ -220,6 +220,8 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 - Anything an agent is not working on can be closed: leftover processes on this machine as well as
   agents' own.
 - Kill by PID, never `pkill` a shared name (`safe-kill`).
+- Keep subagents few: five running at once is too many. Split work into fewer, larger briefs, and
+  have a subagent do its work itself, never start subagents of its own.
 - Agreed work runs to the end: build, test, commit, push and report the commit without asking for a
   go between steps (never end on "When you say go: build, commit…"). Wait only for a decision that
   is genuinely the user's (irreversible or outward-facing) or a blocker you cannot clear; an agent
