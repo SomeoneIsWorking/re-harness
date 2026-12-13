@@ -190,6 +190,11 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
   never enter git: disc and ROM data, extracted assets and raw disassembler or decompiler output
   (Ghidra dumps) are gitignored (`go_public.py scan` reports home paths, disc-image files and
   large binaries).
+- Pull requests and issues other people open on the user's repos are theirs to keep open. Never
+  close, lock or mark one as duplicate on your own judgement, even when its work has landed on
+  `main` another way or seems superseded. Tell the user and let them decide. When the user does ask
+  for one to be closed, close it with a comment saying why (which commit carries the work, or what
+  is wrong with it), never silently.
 - Third-party changes are commits in a maintained fork pinned by revision; no `.patch` files.
 - When hosted workflows may run, and Actions on third-party copies, follow `release`.
 - Account for every change in the tree before ending: land it, continue it, or remove it. Do not
