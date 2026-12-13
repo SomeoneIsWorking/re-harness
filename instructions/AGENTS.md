@@ -186,6 +186,9 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
   AI use is disclosed once, in the README ("Built with AI assistance (Claude and other LLMs)."),
   and the first commit carries `Co-Authored-By: Claude <noreply@anthropic.com>`.
 - Every maintained repo has a GitHub `origin`; run the `go-public` audit before making one public.
+  The user watches every repo they own, or GitHub sends no notice of its issues and PRs: right after
+  creating one, run `gh api -X PUT repos/<owner>/<repo>/subscription -F subscribed=true` (the token
+  needs the `notifications` scope).
 - Nothing machine-specific in tracked files (no home paths). Game assets and copyrighted material
   never enter git: disc and ROM data, extracted assets and raw disassembler or decompiler output
   (Ghidra dumps) are gitignored (`go_public.py scan` reports home paths, disc-image files and
