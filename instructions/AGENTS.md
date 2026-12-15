@@ -76,6 +76,9 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
   another.
 - RE knowledge and its code live in the title's decomp repository, which the port pins
   (`decomp-split`, `re-frontier`).
+- Text a reader sees (release notes, READMEs, licence notes, store listings, in-product text)
+  never says "we", "our" or "us": name the subject instead ("This repository's code is MIT",
+  "everything in it from other projects"). A reader cannot tell who "we" is.
 - Comments and docs read like a developer wrote them. A comment is one short line where the code
   cannot speak: a reason, a hardware fact, a guest address. No paragraphs, history or measurement
   narration, restated code or shouting caps; delete such prose on sight.
