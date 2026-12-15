@@ -1,6 +1,6 @@
 ---
 name: game-port-structure
-description: Structure or refactor a game-port project around cohesive responsibility owners and explicit dependency boundaries. Use when creating a port, adding a host subsystem, reorganizing a port, integrating UI/input/rendering/audio/configuration, or when a port entry point or subsystem is becoming monolithic.
+description: Structure or refactor a game-port project around cohesive responsibility owners and explicit dependency boundaries. Use when creating a port, adding a host subsystem, reorganizing a port, integrating UI/input/rendering/audio/configuration, drawing or importing UI art such as button prompts, or when a port entry point or subsystem is becoming monolithic.
 ---
 
 # Game Port Structure
@@ -95,6 +95,8 @@ If neither is configured, consult the workspace registry or ask for the checkout
 of generic art shared by ports:
 device icons, keyboard caps, controller glyphs, and future cross-project UI assets. Search its
 manifests before drawing or importing an equivalent asset.
+A better design for a glyph the set already has replaces it there, through the set's author
+script, so every consumer gets it on its next pin; never keep the better one in a single port.
 
 Add genuinely reusable art to that shared repository, with SVG as the authored source, a manifest,
 an author/check script where the set is generated, and the shared repository's raster/visual tests.
