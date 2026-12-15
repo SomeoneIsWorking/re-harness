@@ -15,7 +15,7 @@ description: "This machine and the user's other devices: game files, desktop sho
   changes.
 - No rule puts a product on every device: it goes where the user asks, and every existing install is
   kept current. An install is the player build and its game files under the device's games
-  folder, with a menu and Desktop entry; the user-records devices file gives each device's layout. No Steam shortcuts.
+  folder, with a menu and Desktop entry; the user-records devices file gives each device's layout.
 - What the user runs is what `main` holds: every install of a product outside its build tree
   (`~/.local`, any of the user's devices) is reinstalled through its own install step
   after every change it ships lands on `main`. A running copy is left for the user to restart, and
