@@ -23,6 +23,7 @@ import argparse
 import base64
 import json
 import os
+import shlex
 import socket
 import struct
 import subprocess
@@ -74,7 +75,7 @@ def _cef_port(host: str | None) -> Iterator[int]:
 def _on(host: str | None, command: list[str]) -> subprocess.CompletedProcess[str]:
     """`command` run on the host, or here without one."""
     if host is not None:
-        command = ["ssh", "-o", "ConnectTimeout=5", host, " ".join(command)]
+        command = ["ssh", "-o", "ConnectTimeout=5", host, shlex.join(command)]
     return subprocess.run(command, capture_output=True, text=True, check=False)
 
 
@@ -82,7 +83,9 @@ def _ensure_client(host: str | None) -> bool:
     """Whether the Steam client had to be started on the host; it is running afterwards."""
     if _on(host, ["pgrep", "-x", "steam"]).returncode == 0:
         return False
-    started = _on(host, ["systemd-run", "--user", "--collect", "--quiet", "steam", "-silent"])
+    # `steam` where the system has it on PATH, else the client's own launcher in its home install
+    started = _on(host, ["systemd-run", "--user", "--collect", "--quiet", "sh", "-c",
+                         'exec "$(command -v steam || echo "$HOME/.local/share/Steam/steam.sh")" -silent'])
     if started.returncode != 0:
         raise Refused(f"Steam is not running and did not start: {started.stderr.strip()}")
     print("Steam was not running; started it silently", file=sys.stderr)
