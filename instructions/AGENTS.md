@@ -59,8 +59,8 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 
 - The user's words are recorded first. Every problem they report, design they describe or
   instruction they give is recorded before any other work, with the date and device, and committed
-  and pushed at once. A public repo states it in plain words, never as the user's direct quote; the
-  verbatim words go to the private user-records repo (`QUOTES.md`, or the project's private records).
+  and pushed at once. It is recorded once, reworded loosely in our own words (the gist, not a
+  near-copy of the sentence), never as the user's direct quote; no verbatim copy is kept anywhere.
   A problem or design goes into the project's records, in-product bug reports included
   (`project-state`); a rule goes here or in a skill.
 - Our records come before Claude's memory. A rule, decision or project fact goes into these
