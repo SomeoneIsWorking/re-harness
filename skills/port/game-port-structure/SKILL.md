@@ -80,7 +80,8 @@ Use `first-run-setup` (`shared/setup-ui`); a port never designs its own setup di
 
 ## In-game bug report
 
-Every port with a window has one: keyboard B freezes the game and opens a form over it, and the
+Every port with a window has one: keyboard B freezes the game and opens a form over it (when the
+title binds B, a key the title leaves free, such as F8, named in the README), and the
 report is a `lucent/bug_report.h` folder in the per-user data directory beside the saves. The report
 attaches the frame as shown, the facts that place the moment (title, scene or room, player position,
 active options) and a snapshot or input recording with `Reproduction.command`, so an agent can
