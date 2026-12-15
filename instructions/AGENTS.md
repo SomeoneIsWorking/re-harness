@@ -196,11 +196,20 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
   never enter git: disc and ROM data, extracted assets and raw disassembler or decompiler output
   (Ghidra dumps) are gitignored (`go_public.py scan` reports home paths, disc-image files and
   large binaries).
-- Pull requests and issues other people open on the user's repos are theirs to keep open. Never
-  close, lock or mark one as duplicate on your own judgement, even when its work has landed on
-  `main` another way or seems superseded. Tell the user and let them decide. When the user does ask
-  for one to be closed, close it with a comment saying why (which commit carries the work, or what
-  is wrong with it), never silently.
+- Issues and pull requests other people open on the user's repos, open and closed, are work for the
+  project's agent; a coordinator routes each one there.
+  - An issue is a reported problem: record it in the project's records, then work it as in "How to
+    work a problem" on HEAD. "Does not reproduce" is reported with the run that shows it.
+  - A pull request is reviewed against these rules like our own code. Its good commits are
+    cherry-picked onto `main` with the contributor kept as author (a closed one need not be
+    reopened); a hunk that breaks a rule or cannot be proven is dropped, with the reason recorded.
+  - The conversation is the user's: comment or review only when the user asks. Otherwise report the
+    outcome to the user with a suggested reply that names the landing commit.
+  - Never close, lock or mark one as duplicate on your own judgement, even when its work has landed
+    on `main` another way or seems superseded; tell the user. When the user asks for one to be
+    closed, close it with a comment saying why (which commit carries the work, or what is wrong).
+  - A history rewrite that removes an open pull request's base closes it for good; before such a
+    force push, list the open pull requests it would close and tell the user.
 - Third-party changes are commits in a maintained fork pinned by revision; no `.patch` files.
 - When hosted workflows may run, and Actions on third-party copies, follow `release`.
 - Account for every change in the tree before ending: land it, continue it, or remove it. Do not
