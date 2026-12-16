@@ -186,6 +186,12 @@ def installed_version() -> str:
     return Path(claude).resolve().name
 
 
+def last_model(transcript: Path) -> str:
+    """The model the conversation last ran on; a bare resume or the `opus` alias can start an older one."""
+    found = re.findall(r'"model":"(claude-[^"]+)"', transcript.read_text(errors="replace"))
+    return found[-1] if found else ""
+
+
 def resume_newest(name: str, repo: Path) -> bool:
     """Resumes the newest conversation run in repo as a background session named name.
 
@@ -203,8 +209,9 @@ def resume_newest(name: str, repo: Path) -> bool:
         print("no conversation of %s in %s" % (repo, project), file=sys.stderr)
         return False
     newest = transcripts[-1].stem
+    model = last_model(transcripts[-1])
     print("%s is not listed; resuming its newest conversation %s" % (name, newest))
-    return subprocess.run(["claude", "--bg", "--resume", newest, "--model", RESUMED_MODEL, "--name", name,
+    return subprocess.run(["claude", "--bg", "--resume", newest, *(["--model", model] if model else []), "--name", name,
                            "--remote-control", name, REVIVE_NOTE], cwd=repo).returncode == 0
 
 
@@ -251,8 +258,6 @@ def list_sessions(args: argparse.Namespace) -> int:
     return 0
 
 
-# A resumed conversation keeps the model it was saved with; the alias moves it to the latest Opus.
-RESUMED_MODEL = "opus"
 REVIVE_NOTE = ("This session stopped and was brought back. Carry on where you left off.")
 RESUME_NOTE = ("Claude Code was updated to %s and this session was restarted on "
                "it, which interrupted your turn and stopped any background jobs "
