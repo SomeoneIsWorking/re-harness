@@ -204,7 +204,7 @@ def resume_newest(name: str, repo: Path) -> bool:
         return False
     newest = transcripts[-1].stem
     print("%s is not listed; resuming its newest conversation %s" % (name, newest))
-    return subprocess.run(["claude", "--bg", "--resume", newest, "--name", name,
+    return subprocess.run(["claude", "--bg", "--resume", newest, "--model", RESUMED_MODEL, "--name", name,
                            "--remote-control", name, REVIVE_NOTE], cwd=repo).returncode == 0
 
 
@@ -251,6 +251,8 @@ def list_sessions(args: argparse.Namespace) -> int:
     return 0
 
 
+# A resumed conversation keeps the model it was saved with; the alias moves it to the latest Opus.
+RESUMED_MODEL = "opus"
 REVIVE_NOTE = ("This session stopped and was brought back. Carry on where you left off.")
 RESUME_NOTE = ("Claude Code was updated to %s and this session was restarted on "
                "it, which interrupted your turn and stopped any background jobs "
