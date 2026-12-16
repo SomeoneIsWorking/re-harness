@@ -95,6 +95,8 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 - The user says "SVG" for anything scalable and vector: an "SVG font" is an outline font (TTF/OTF,
   SDF or MSDF rendering), not the SVG file format. Read for the intent: crisp at any resolution.
 - For an irreversible step, name the exact consequence. Do it if authorized; otherwise ask once.
+- Name things neutrally, never possessively: "the AppImage", "the release", not "my AppImage" or
+  "our port", in comments posted as the user, commits, docs and reports.
 
 ## Code
 
