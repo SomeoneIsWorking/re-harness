@@ -212,7 +212,7 @@ def resume_newest(name: str, repo: Path) -> bool:
     model = last_model(transcripts[-1])
     print("%s is not listed; resuming its newest conversation %s" % (name, newest))
     return subprocess.run(["claude", "--bg", "--resume", newest, *(["--model", model] if model else []), "--name", name,
-                           "--remote-control", name, REVIVE_NOTE], cwd=repo).returncode == 0
+                           "--remote-control", name], cwd=repo).returncode == 0
 
 
 def revive(args: argparse.Namespace) -> int:
@@ -258,7 +258,6 @@ def list_sessions(args: argparse.Namespace) -> int:
     return 0
 
 
-REVIVE_NOTE = ("This session stopped and was brought back. Carry on where you left off.")
 RESUME_NOTE = ("Claude Code was updated to %s and this session was restarted on "
                "it, which interrupted your turn and stopped any background jobs "
                "it had running. If you were in the middle of something, continue "
