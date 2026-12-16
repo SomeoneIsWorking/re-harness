@@ -16,4 +16,7 @@ interface; its settings sit in an opaque UEFI Setup variable, so writing them bl
 unbootable board. Any work here starts from a documented interface (firmware-attributes, a vendor
 WMI method) or a firmware the project builds, never from guessed NVRAM offsets.
 
+The player, the same day, unsure: perhaps the target is the ROG Ally instead, as a custom BIOS
+for it (it already exposes asus-wmi and takes UEFI capsules; ESRT b89ff2c6), rather than the PC.
+
 Not started.
