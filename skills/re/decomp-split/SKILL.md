@@ -79,10 +79,18 @@ the shared framework reads the splat symbol files into constants under `build/`,
 the hand-written address headers it replaces, in order. Until it lands, new addresses still go to
 the symbol map first.
 
+## 5. Progress
+
+The README's Progress section gives, per image and in all, the share of functions in matched C (by
+count and by code bytes), named in the symbol map, and described by a doc under `docs/`. For a
+splat decomp `tools/decomp_progress.py <decomp> --write` (re-harness) counts it over the local split
+and rewrites the section; a decomp of another layout reports the same three shares its own way. A
+commit that adds matched C, names or notes refreshes it.
+
 ## Done when
 
 The fork or new repository is public (after the `go-public` audit) and pinned; the split is verified against the user's build;
 the port holds no RE notes, only pointers; the symbol map holds every name the port uses (or lists
-the conflict); the plan exists; `project-state.md` names the decomp.
+the conflict); the plan exists; `project-state.md` names the decomp; the README shows its progress.
 
 Reference: Spyro 1/2/3 (forks of open-spyro, spyro-2, spyro-3) and Tomba 2 (`tomba2-decomp`, ours).

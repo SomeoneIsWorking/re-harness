@@ -76,6 +76,10 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
   another.
 - RE knowledge and its code live in the title's decomp repository, which the port pins
   (`decomp-split`, `re-frontier`).
+- Every decomp's README carries its progress as percentages of its functions, C and docs apart:
+  C is functions in matched C (by count and by code bytes), docs is functions the symbol map names
+  and functions a doc describes. A change that adds matched C, names or notes refreshes it in the
+  same commit (`decomp-split`, Progress).
 - Text a reader sees (release notes, READMEs, licence notes, store listings, in-product text)
   never says "we", "our" or "us": name the subject instead ("This repository's code is MIT",
   "everything in it from other projects"). A reader cannot tell who "we" is.
