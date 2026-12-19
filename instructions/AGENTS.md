@@ -248,6 +248,11 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 - Nothing unneeded keeps disk space: a tool that makes a run folder, copy or build tree removes it when its result has
   been kept, and finished work's worktrees, build trees and scratch go when the work lands.
 - Large CMake builds use Ninja; an unchanged rebuild compiles nothing.
+- No build pays twice for what it already did: downloads (packages, toolchains, sources) land in a
+  persistent cache, a container installs its dependencies in a layer before the sources it builds
+  and keeps package downloads in a cache mount, and a large compile outside an incremental tree
+  (rpmbuild, a fresh release tree) goes through ccache. A build slower than its changed inputs
+  explain is a defect of the project.
 - One build tree per purpose (`build/agent`, `build/player`), never one per task.
 - Third-party dependencies are built once per revision and toolchain into a shared prefix outside
   the repo and consumed through `find_package`; a build tree holds only its own project's objects.
