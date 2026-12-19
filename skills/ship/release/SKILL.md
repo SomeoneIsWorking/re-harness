@@ -37,10 +37,10 @@ description: Ship any product — a game port or an original game — through ho
   product reaches the user's devices as a local build installed over the existing copy (`machines`),
   and a store track (Play) is its own channel.
 - A Linux AppImage meets the AppImage catalog's checks (appimage.github.io):
-  - Built inside the one shared AppImage build image every project uses (the user's call,
-    2026-12-19), never a per-project copy: a project pins it like any shared repo, and anything
-    only one project needs goes into the shared image rather than a fork of it, so one build of it
-    serves every project.
+  - Builds share one build image per OS (the user's call, 2026-12-19): every Ubuntu 22.04 AppImage
+    build uses the same image, every Fedora build another, never a per-project copy. A project
+    pins it like any shared repo, and anything only one project needs goes into the shared image
+    rather than a fork of it, so one build of it serves every project on that OS.
   - Built inside an Ubuntu 22.04 container, so it needs glibc 2.35 at most. SDL3 and other libraries
     22.04 lacks are built in the image from checksummed source tarballs. The packager reads every
     bundled ELF and refuses anything that needs a newer glibc.
