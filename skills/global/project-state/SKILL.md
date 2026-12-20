@@ -1,6 +1,6 @@
 ---
 name: project-state
-description: "A project's docs of purpose and work: goals (docs/project-goals.md: why it exists, success conditions, non-goals), state (docs/project-state.md: each intended capability as verified, partial, blocked or missing, one current focus, the comparison baseline), issues (docs/issues/: one problem per file: a bug, a balance or performance problem, a dead end), plans (docs/plans/: one feature that will be built per file) and ideas (docs/ideas.md: maybes the agent raises itself). Use for project purpose, scope, status, done/missing, gaps, blockers, current focus, what is planned, before re-deriving a symptom, and in every commit that lands a fix or feature (its records move with it)."
+description: "A project's docs of purpose and work: goals (docs/project-goals.md: why it exists, success conditions, non-goals), state (docs/project-state.md: each intended capability as verified, partial, blocked or missing, one current focus, the comparison baseline), issues (docs/issues/: one problem per file: a bug, a balance or performance problem, a dead end), plans (docs/plans/: one feature that will be built per file) ideas (docs/ideas.md: maybes the agent raises itself) and caveats (docs/caveats.md: known limits pending reinvestigation). Use for project purpose, scope, status, done/missing, gaps, blockers, current focus, what is planned, before re-deriving a symptom, and in every commit that lands a fix or feature (its records move with it)."
 ---
 
 # Project goals, state, issues, plans and ideas
@@ -95,5 +95,13 @@ not-started project built on an existing one's code is a plan in that repo.
 
 ## Ideas: `docs/ideas.md`
 
-Maybes the agent raises itself (the things to consider), one short entry each with the date. Nothing here is built and none
+Maybes the agent raises itself, one short entry each with the date. Nothing here is built and none
 needs a deferral notice; an idea becomes a plan when the user asks for it, and leaves this file then.
+
+## Caveats: `docs/caveats.md`
+
+Known limits of what ships, pending reinvestigation: a shortcut or side effect accepted with a
+fix, a choice made without the data to settle it, a behaviour that is right for most cases but
+wrong for some. One short entry each, with the date, what the limit is, and what would lift it or
+what to recheck. An entry leaves when it is lifted (its plan or fix names it) or rechecked and
+kept; a caveat that becomes a defect the player sees is an issue.
