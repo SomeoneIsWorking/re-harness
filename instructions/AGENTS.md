@@ -271,6 +271,8 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
   the condition about every second (`sleep 1`) and returns as soon as it holds, bounded by a
   timeout; never a long fixed sleep, in a command or in a tool.
 - Kill by PID, never `pkill` a shared name (`safe-kill`).
+- A game the player cannot play because of the bug at hand may be closed and restarted to test a
+  fix or take data; waiting for idle protects a game that is being played.
 - Keep subagents few: five running at once is too many. Split work into fewer, larger briefs, and
   have a subagent do its work itself, never start subagents of its own.
 - Agreed work runs to the end: build, test, commit, push and report the commit without asking for a
