@@ -101,7 +101,7 @@ def _connect(port: int, wait: float) -> Cdp:
         except Refused:
             if time.monotonic() >= deadline:
                 raise
-            time.sleep(2)
+            time.sleep(1)
 
 
 class Cdp:
