@@ -189,9 +189,11 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 ## Git and GitHub
 
 - `main` always holds the latest work, since the user tests `main`. Work may happen on a branch or
-  worktree, but each change lands on `main` and is pushed once shown working; nothing waits
-  unmerged elsewhere, and the branch or worktree is removed when its work lands.
-- A fix shown working in the product is standing authorization to commit and push.
+  worktree, but each change lands on `main` and is pushed once it builds and passes its focused
+  tests; nothing waits unmerged elsewhere, and the branch or worktree is removed when its work
+  lands.
+- A finished change is pushed whether or not the product has shown it working yet; its issue
+  staying open until the proof is enough. Committing and pushing need no further authorization.
 - History rewrites and force pushes on the user's own repos need no permission; check what you
   rewrite first and report the new commit IDs.
 - A commit subject is one line, `type(scope): subject`, with no AI identity as author or committer.
