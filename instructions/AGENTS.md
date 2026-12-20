@@ -267,6 +267,9 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 
 - Anything an agent is not working on can be closed: leftover processes on this machine as well as
   agents' own.
+- Wait for something (a process, a log line, a file, a restart) with a short polling loop that
+  checks the condition and returns as soon as it holds, bounded by a timeout; never a long fixed
+  sleep.
 - Kill by PID, never `pkill` a shared name (`safe-kill`).
 - Keep subagents few: five running at once is too many. Split work into fewer, larger briefs, and
   have a subagent do its work itself, never start subagents of its own.
