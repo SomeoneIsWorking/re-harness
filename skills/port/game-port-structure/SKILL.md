@@ -19,6 +19,15 @@ For C++, model stateful owners as focused classes with RAII lifetimes and explic
 Pure transformations remain namespace-scoped free functions or value types. In C, use an opaque context and cohesive
 module API. Avoid service locators and unrelated subsystems gathered into one class.
 
+## Other ports of the same title
+
+Another port of a title never stops or replaces the user's own; the user decides that. Before
+planning a title and again when a new one appears, look up the existing ports (native ports,
+recompilations, decomps) and report to the user how each compares with the user's port, feature
+by feature: what it covers, platforms, rendering, presentation, menus, input, licence. Every claim
+comes from reading its source (through `gh api`, never cloning and building), not from its README
+or a tracker. Record the comparison in the title's `docs/prior-art.md`.
+
 ## Required workflow
 
 1. Read the target project's `AGENTS.md`, codemap, and existing subsystem tree.
