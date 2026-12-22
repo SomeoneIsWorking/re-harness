@@ -12,12 +12,26 @@ created: 2026-12-22
 The user, 2026-12-22 (desktop), floats making builds need less Python and moving that part to tooling of their own.
 A maybe, so nothing is started.
 
+Later that day, looking at Tekken 3: its Python has no purpose the user can name, and it may not be needed at all.
+
 ## Where a build uses Python now
 
 - `cpp_build` itself (plan 0007), and uv, which fetches Python and the tool.
 - target-platform, which provisions compilers, sysroots and libraries.
 - A project's `run.sh`, launcher, packaging and release tools.
 - Generators a `build.toml` runs, such as those that embed menus and shaders.
+
+## What Tekken 3's Python does
+
+| Files | What for | Needed |
+|---|---|---|
+| `bootstrap.py`, `tools/run.py`, psxport's `launcher.py` | `./run.sh`: fetch psxport, check for packages, build, start the game | No: `cpp_build` fetches, checks and builds; starting the game is one more command |
+| `tools/provision_executable.py` | Take the game's executable from the disc | No: the game reads the disc itself, as its AppImage and APK do without Python |
+| `tools/ghidra_query.py`, three `tools/probe_*.py` | Reverse engineering and diagnosis | Not for building or playing |
+| psxport's packaging and release tools | AppImage, Windows, macOS and Android packages | For releases only; could become part of the build tool |
+
+So a title can lose all the Python between `./run.sh` and the game before anything is rewritten: `run.sh` calls the
+build tool with a `run` command. Python then remains only as what the tool itself is written in.
 
 ## Design to weigh
 
