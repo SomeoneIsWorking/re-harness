@@ -55,7 +55,8 @@ container builds named their compiler directly and skipped it.
 6. **No container and no root for a build's dependencies.** The store provides what a build needs as plain files: a
    pinned Clang, and for Linux releases a pinned sysroot (the headers and libraries of Ubuntu 22.04, unpacked from its
    packages), as it does llvm-mingw for Windows and the NDK for Android. A release built against the sysroot keeps the
-   glibc 2.35 floor that the container is there for now. Containers stay only where a project has not moved.
+   glibc 2.35 floor that the container is there for now. The Clang is llvm-mingw's, already pinned for Windows, with
+   libc++ built from the same LLVM's sources; the packages come from a dated snapshot of Ubuntu's archive (48 MB). Containers stay only where a project has not moved.
 
 ## Open points
 
@@ -97,7 +98,8 @@ these, no other project moves.
 - [x] A project gets the tool from its own `uv.lock`, for fresh clones and hosted CI (`docs/cpp-build.md`, In a project):
   a fresh Tekken 3 clone at 7736b2c built in a clean container that had neither this repository nor psxport
 - [x] The pilot's changes landed by psxport's agent: psxport 0f5a1b84, Tekken 3 7736b2c
-- [ ] psxport and its titles pin the tool in their `uv.lock` and their launchers and release tools build with it
+- [x] psxport d7ea4039 and Tekken 3 ed09b1e pin the tool in their `uv.lock`; Tekken 3's agent builds on Linux use it
+- [ ] psxport's other titles do too, and its launcher and release tools build with it
 - [ ] Linux builds against a pinned sysroot and Clang from the store, and a title's AppImage made without a container
 - [ ] Remaining projects moved, their duplicate trees removed
 
