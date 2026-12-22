@@ -113,6 +113,8 @@ SDL, FreeType and the toolchains came ready from target-platform on both sides.
 - psxport's CMake build and `cpp_build` make the product's catalog and build identity from the same template. After
   that change Tekken 3 from either build shows the same two fight frames.
 - Under Wine a hidden window gets no surface, so the Windows executable is checked in a container with its own display
-  (psxport `docs/windows.md`).
-- Android: blocked. psxport main does not compile for Android under CMake either, because android-port pins an SDL
-  without the GPU timestamp API. psxport's agent has that fix.
+  (psxport `docs/windows.md`). Fedora's `wine-core` alone never finishes creating a profile: `wine-common` holds files
+  its setup retries forever. With both, the CMake and the store executable start and play the intro movie.
+- Android: android-port 826a2d2 has the SDL that psxport main needs; the build through the store is being repeated.
+  target-platform pins no android-port revision and rebuilds its prefix in place, so the store's keys take
+  android-port's receipt. The pin itself is asked of psxport's agent.

@@ -18,6 +18,7 @@ PROFILES = {"agent": ["-O2", "-gline-tables-only", "-gz=zstd", "-DNDEBUG"],
             "player": ["-O2", "-DNDEBUG"],
             "debug": ["-g"]}
 CMAKE_BUILD_TYPES = {"agent": "RelWithDebInfo", "player": "Release", "debug": "Debug"}
+ANDROID_RECEIPT = "android-port-dependencies.json"
 ANDROID_COMPILE = ["-DANDROID", "-fdata-sections", "-ffunction-sections", "-funwind-tables",
                    "-fstack-protector-strong", "-no-canonical-prefixes", "-D_FORTIFY_SOURCE=2", "-Wformat",
                    "-Werror=format-security", "-fPIC"]
@@ -98,6 +99,15 @@ def _host_libraries(cxx: str) -> list[str]:
             *(line for line in done.stderr.splitlines() if line.startswith(("Selected GCC", "gcc version")))]
 
 
+def _prefix_identity(prefix: Path | None) -> str:
+    """Which libraries `prefix` holds: target-platform names a desktop prefix by its content; android-port rebuilds
+    its own in place and lists the revisions in a receipt."""
+    if prefix is None:
+        return ""
+    receipt = prefix / ANDROID_RECEIPT
+    return receipt.read_text() if receipt.is_file() else prefix.parent.name
+
+
 def select(platform: str, profile: str, target_platform: Path | None, store, hashes) -> Toolchain:
     definitions = _definitions(target_platform, platform, store, hashes) if target_platform else []
     values = dict(item.removeprefix("-D").split("=", 1) for item in definitions)
@@ -147,4 +157,4 @@ def select(platform: str, profile: str, target_platform: Path | None, store, has
     return Toolchain(platform, profile, launcher, c, cxx, archiver, resource_compiler, target, flags, link, libraries,
                      prefix, definitions,
                      digest([platform, compiler, [t for t in target if not t.startswith("--sysroot")], flags, link,
-                             extra, prefix.parent.name if prefix else ""]))
+                             extra, _prefix_identity(prefix)]))
