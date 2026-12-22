@@ -36,7 +36,10 @@ TOOL_NAMES = (
     "re_frontier.py",
     "record_hook.py",
     "scratch_gc.py",
+    "tidy_cache.py",
 )
+# Links into tools/ that `build_cache.py install` makes.
+CACHE_LINKS = frozenset({"clang-tidy"})
 TOOL_DESTINATIONS = (
     Path(".agents/bin"),
     Path(".codex/bin"),
@@ -150,7 +153,7 @@ def stale_tool_links(root):
     tools = (REPO / "tools").resolve()
     stale = []
     for target in root.iterdir():
-        if not target.is_symlink() or target.name in TOOL_NAMES:
+        if not target.is_symlink() or target.name in TOOL_NAMES or target.name in CACHE_LINKS:
             continue
         try:
             target.resolve(strict=False).relative_to(tools)

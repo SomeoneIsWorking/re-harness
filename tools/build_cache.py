@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """build_cache.py: every C and C++ compile on this machine goes through ccache.
 
-    build_cache.py install          write the ccache settings and make ccache CMake's default launcher
+    build_cache.py install          write the ccache settings, make ccache CMake's default launcher and put the
+                                    clang-tidy cache (tidy_cache.py) before the real clang-tidy on PATH
     build_cache.py check [DIR]      list the CMake trees below DIR whose compiles skip the cache
     build_cache.py adopt TREE...    make build trees compile through the cache from their next build on
     build_cache.py hook             Claude Code PreToolUse hook: refuse a commit from a repo with such a tree
@@ -20,7 +21,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-import record_hook  # noqa: E402
+import record_hook
+import tidy_cache
 
 LAUNCHERS = frozenset({"ccache", "sccache"})
 LANGUAGES = ("C", "CXX")
@@ -48,7 +50,21 @@ def write_changed(path, text):
     print(f"WRITE {path}")
 
 
+def link_tidy(home):
+    """`clang-tidy` in ~/.local/bin runs the cache; without a real clang-tidy no link may claim there is one."""
+    link = home / ".local" / "bin" / tidy_cache.NAME
+    target = Path(tidy_cache.__file__).resolve()
+    if tidy_cache.real_tool() is None or link.resolve() == target:
+        return
+    if link.exists() or link.is_symlink():
+        raise SystemExit(f"{link} is not the clang-tidy cache; remove it and run install again")
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.symlink_to(os.path.relpath(target, link.parent))
+    print(f"LINK {link}")
+
+
 def install(home):
+    link_tidy(home)
     write_changed(home / CCACHE_CONFIG, ccache_config(home))
     write_changed(home / ENVIRONMENT, "".join(f"{k}={v}\n" for k, v in LAUNCHER_VARIABLES.items()))
     zshenv = home / ".zshenv"
@@ -76,10 +92,10 @@ def uncached_languages(tree):
     result = []
     for language in LANGUAGES:
         found = next(tree.glob(f"CMakeFiles/*/CMake{language}Compiler.cmake"), None)
-        compiler = found and re.search(rf'^set\(CMAKE_{language}_COMPILER "([^"]+)"', found.read_text(), re.M)
+        compiler = found and re.search(rf'^set\(CMAKE_{language}_COMPILER "([^"]+)"', found.read_text(), re.MULTILINE)
         if not compiler or Path(compiler.group(1)).parent.name in LAUNCHERS:
             continue
-        launcher = re.search(rf"^CMAKE_{language}_COMPILER_LAUNCHER:\w+=(.*)$", cache, re.M)
+        launcher = re.search(rf"^CMAKE_{language}_COMPILER_LAUNCHER:\w+=(.*)$", cache, re.MULTILINE)
         if not launcher or Path(launcher.group(1).split(";")[0]).name not in LAUNCHERS:
             result.append(language)
     return result

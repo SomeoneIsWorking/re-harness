@@ -21,6 +21,7 @@ Plan 0007: the shared C++ library store and build tool, at its pilot.
 | S006 | Codex, Claude, and generic agent homes converge instructions, skills, and tools through relative links | verified | S001–S005 | G001, G002, G003 |
 | S007 | Project records state their own progress and a commit hook checks them | verified | S005, S006 | G003 |
 | S008 | C++ projects build against one shared library store with declared, locked dependencies (`tools/cpp_build.py`) | partial: Linux and Windows builds of the pilot; no project moved, Android blocked (plan 0007) | S005 | G003 |
+| S009 | clang-tidy repeats a file's check only when something it reads changed (`tools/tidy_cache.py`) | verified | S005 | G003 |
 
 ## Evidence
 
@@ -29,4 +30,5 @@ Plan 0007: the shared C++ library store and build tool, at its pilot.
 - S005: skill packages hold relative links into `tools/` (`codemap.py`, `go_public.py`,
   `re_frontier.py`).
 - S006: `uv run --no-project python tools/install_skills.py check` reports 0 problems.
+- S009: plan 0008 has the measurement.
 - S007: plan 0003; `instructions/claude-hooks.json` installed and checked by `install_skills.py`.
