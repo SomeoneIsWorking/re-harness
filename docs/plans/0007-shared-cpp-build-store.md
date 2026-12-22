@@ -84,6 +84,7 @@ these, no other project moves.
   - The containers of fumarole's linux-steamclient trees and of remote-biometry have no ccache and need it first.
 - [x] Store key and layout, the build tool and its dependency commands (`docs/cpp-build.md`)
 - [x] The pilot passed on all three platforms (results below)
+- [x] The pilot's changes moved onto psxport 27388f23 and handed to its agent, 2026-12-22; both builds show the same fight
 - [ ] The pilot's changes landed in psxport and Tekken 3 by their agent, with bootstrap.py provisioning the tool
 - [ ] Remaining projects moved, their duplicate trees removed
 
