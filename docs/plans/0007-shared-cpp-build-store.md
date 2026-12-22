@@ -77,6 +77,10 @@ these, no other project moves.
 - [ ] A full AppImage build run through the cached image
 - [ ] `zelda3d-revamped`'s own build container cached
 - [ ] The 85 older trees that skip the cache (2026-12-22) reconfigured or removed; `build_cache.py check` lists them
+  - 49 were left that day: 25 below `psx/`, 14 in android-port, 6 in opensu, 2 in zelda3d-revamped and 2 in fumarole.
+    Each belongs to its repo's agent, which runs `build_cache.py adopt` when the tree is idle.
+  - 14 of the adopted trees have only had their launcher set; their next build is the first to use it.
+  - The containers of fumarole's linux-steamclient trees and of remote-biometry have no ccache and need it first.
 - [x] Store key and layout, the build tool and its dependency commands (`docs/cpp-build.md`)
 - [ ] The pilot passed on all three platforms (results below)
 - [ ] The pilot's changes landed in psxport and Tekken 3 by their agent, with bootstrap.py provisioning the tool
@@ -104,5 +108,7 @@ SDL, FreeType and the toolchains came ready from target-platform on both sides.
   C-12's next build links the same result. A no-op build takes 0.8 s.
 - A clone at another path without submodules restored its sources from `build.lock` and compiled no library, as the
   store already had the same content.
+- Tekken 3 on Linux runs as the CMake build does: two presents and two frames of a warped fight are pixel-identical,
+  and both runs retire the same 316,066,309 guest instructions. The Windows executable has not been run.
 - Android: blocked. psxport main does not compile for Android under CMake either, because android-port pins an SDL
   without the GPU timestamp API. psxport's agent has that fix.

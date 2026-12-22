@@ -3,7 +3,7 @@
 
     build_cache.py install          write the ccache settings and make ccache CMake's default launcher
     build_cache.py check [DIR]      list the CMake trees below DIR whose compiles skip the cache
-    build_cache.py adopt TREE...    reconfigure build trees to compile through the cache
+    build_cache.py adopt TREE...    make build trees compile through the cache from their next build on
     build_cache.py hook             Claude Code PreToolUse hook: refuse a commit from a repo with such a tree
 
 CMake reads the launcher from the environment for whichever compiler a build names, toolchain files
@@ -28,7 +28,8 @@ LAUNCHER_VARIABLES = {f"CMAKE_{language}_COMPILER_LAUNCHER": "ccache" for langua
 ENVIRONMENT = Path(".config/environment.d/build-cache.conf")
 CCACHE_CONFIG = Path(".config/ccache/ccache.conf")
 ZSHENV_LINE = f'set -a; . "$HOME/{ENVIRONMENT}"; set +a  # build_cache.py: ccache for every compiler'
-SKIPPED = frozenset({".git", ".venv", "node_modules", "CMakeFiles", "scratch"})
+# meson-private holds Meson's probes of CMake, which are never built.
+SKIPPED = frozenset({".git", ".venv", "node_modules", "CMakeFiles", "meson-private", "scratch"})
 REPO_DEPTH = 5
 
 
@@ -103,10 +104,18 @@ def check(root):
 
 
 def adopt(selected):
+    # Only the cache entry changes here: a configure needs the tree's own environment (a container, a PATH), and one
+    # that fails can delete the cache. build.ninja and Makefiles depend on the cache, so the next build reconfigures.
     for tree in selected:
-        if subprocess.run(["cmake", *(f"-D{k}={v}" for k, v in LAUNCHER_VARIABLES.items()),
-                           str(tree)]).returncode != 0:
+        cache = tree / "CMakeCache.txt"
+        if not cache.is_file():
+            print(f"{tree} has no CMakeCache.txt", file=sys.stderr)
             return 1
+        kept = [line for line in cache.read_text(errors="surrogateescape").splitlines()
+                if line.partition(":")[0] not in LAUNCHER_VARIABLES]
+        kept += [f"{name}:STRING={value}" for name, value in LAUNCHER_VARIABLES.items()]
+        cache.write_text("\n".join(kept) + "\n", errors="surrogateescape")
+        print(f"ADOPTED {tree}; its next build reconfigures and compiles through the cache")
     return 0
 
 
@@ -137,7 +146,7 @@ def main(argv=None):
     commands.add_parser("install", help="write the settings; changes nothing that is already right")
     checker = commands.add_parser("check", help="list the trees that skip the cache")
     checker.add_argument("directory", type=Path, nargs="?", default=Path.cwd())
-    adopter = commands.add_parser("adopt", help="reconfigure trees to use the cache")
+    adopter = commands.add_parser("adopt", help="set the launcher in the trees' CMake caches")
     adopter.add_argument("tree", type=Path, nargs="+")
     commands.add_parser("hook", help="read a hook event on stdin, print a refusal or nothing")
     args = parser.parse_args(argv)
