@@ -110,5 +110,9 @@ SDL, FreeType and the toolchains came ready from target-platform on both sides.
   store already had the same content.
 - Tekken 3 on Linux runs as the CMake build does: two presents and two frames of a warped fight are pixel-identical,
   and both runs retire the same 316,066,309 guest instructions. The Windows executable has not been run.
+- psxport's CMake build and `cpp_build` make the product's catalog and build identity from the same template. After
+  that change Tekken 3 from either build shows the same two fight frames.
+- Under Wine a hidden window gets no surface, so the Windows executable is checked in a container with its own display
+  (psxport `docs/windows.md`).
 - Android: blocked. psxport main does not compile for Android under CMake either, because android-port pins an SDL
   without the GPU timestamp API. psxport's agent has that fix.
