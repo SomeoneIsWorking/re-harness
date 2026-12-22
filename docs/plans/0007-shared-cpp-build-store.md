@@ -94,8 +94,8 @@ these, no other project moves.
 - [x] The pilot passed on all three platforms (results below)
 - [x] The pilot's changes moved onto psxport 27388f23 and handed to its agent, 2026-12-22; both builds show the same fight
 - [x] A product generates sources, as a title with its own menu needs
-- [ ] A project gets the tool from its own `uv.lock`, for fresh clones and hosted CI: the package exists
-  (`docs/cpp-build.md`, In a project); a build in a clean container is not shown yet
+- [x] A project gets the tool from its own `uv.lock`, for fresh clones and hosted CI (`docs/cpp-build.md`, In a project):
+  a fresh Tekken 3 clone at 7736b2c built in a clean container that had neither this repository nor psxport
 - [x] The pilot's changes landed by psxport's agent: psxport 0f5a1b84, Tekken 3 7736b2c
 - [ ] psxport and its titles pin the tool in their `uv.lock` and their launchers and release tools build with it
 - [ ] Linux builds against a pinned sysroot and Clang from the store, and a title's AppImage made without a container
