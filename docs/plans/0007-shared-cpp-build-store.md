@@ -43,6 +43,6 @@ container builds named their compiler directly and skipped it.
 ## Steps
 
 - [x] Compiles cached by default and checked at commit
-- [ ] Container builds cached
+- [x] Container builds cached
 - [ ] Store and build tool proven on one small title for Linux, Windows and Android
 - [ ] Remaining projects moved, their duplicate trees removed
