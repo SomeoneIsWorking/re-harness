@@ -75,9 +75,9 @@ these, no other project moves.
 - [x] Compiles cached by default and checked at commit
 - [x] Shared Ubuntu build image cached; psxport, lf2 and xmen2 pin it
 - [ ] A full AppImage build run through the cached image
-- [ ] `zelda3d-revamped`'s own build container cached
+- [x] `zelda3d-revamped`'s own build container cached (its 6365929; a clean rebuild went from 263 s to 7 s)
 - [ ] The 85 older trees that skip the cache (2026-12-22) reconfigured or removed; `build_cache.py check` lists them
-  - 49 were left that day: 25 below `psx/`, 14 in android-port, 6 in opensu, 2 in zelda3d-revamped and 2 in fumarole.
+  - 49 were left that day: 25 below `psx/`, 14 in android-port, 6 in opensu, 2 in zelda3d-revamped (since adopted) and 2 in fumarole.
     Each belongs to its repo's agent, which runs `build_cache.py adopt` when the tree is idle.
   - 14 of the adopted trees have only had their launcher set; their next build is the first to use it.
   - The containers of fumarole's linux-steamclient trees and of remote-biometry have no ccache and need it first.
