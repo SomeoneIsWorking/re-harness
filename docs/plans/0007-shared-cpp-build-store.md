@@ -116,5 +116,5 @@ SDL, FreeType and the toolchains came ready from target-platform on both sides.
   (psxport `docs/windows.md`). Fedora's `wine-core` alone never finishes creating a profile: `wine-common` holds files
   its setup retries forever. With both, the CMake and the store executable start and play the intro movie.
 - Android: android-port 826a2d2 has the SDL that psxport main needs; the build through the store is being repeated.
-  target-platform pins no android-port revision and rebuilds its prefix in place, so the store's keys take
-  android-port's receipt. The pin itself is asked of psxport's agent.
+  target-platform pins android-port and names the revision in the prefix path since its afcf325; psxport has not
+  moved to it yet. The store's keys also take the receipt android-port writes, which covers older pins.
