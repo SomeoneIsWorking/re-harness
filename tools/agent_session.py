@@ -9,7 +9,7 @@ read its logs, or stop it like any session they started themselves.
   agent_session.py start <repo> --name <name> --prompt-file <file>
   agent_session.py start <repo> --name <name> --prompt "<text>"
   agent_session.py list [--all]
-  agent_session.py revive <name-or-id>... [--repo DIR]
+  agent_session.py revive <name-or-id>... [--repo DIR [--conversation ID]]
   agent_session.py update
   agent_session.py autoupdate [--install]
 
@@ -28,7 +28,8 @@ with it; a name that is already running is refused, so a project never has two.
 Never revive by ``claude --resume`` into a new session: that makes a second
 session with the same name. Only a session no longer listed at all (killed
 outright) is resumed, with ``--repo DIR``: its newest conversation there, under
-the same name and with Remote Control.
+the same name and with Remote Control. ``--conversation ID`` names the conversation
+where several ran in that repo.
 
 ``update`` runs ``claude update``, then restarts each background session that
 runs an older binary: an idle one through ``claude respawn <id>``; a working
@@ -192,30 +193,33 @@ def last_model(transcript: Path) -> str:
     return found[-1] if found else ""
 
 
-def resume_newest(name: str, repo: Path) -> bool:
-    """Resumes the newest conversation run in repo as a background session named name.
+def resume_conversation(name: str, repo: Path, conversation: str | None = None) -> bool:
+    """Resumes a conversation run in repo, the newest by default, as a background session named name.
 
     For a session that no longer shows in ``claude agents --all`` (killed outright), so
     ``claude respawn`` cannot find it. Its conversation file is still on disk.
     """
     for live in sessions():
-        if live.get("cwd") == str(repo):
+        if live.get("sessionId") == conversation if conversation else live.get("cwd") == str(repo):
             print("%s already has a live session: %r (id %s); a renamed agent is still itself, so "
                   "nothing was resumed" % (repo, live.get("name"), live.get("id")), file=sys.stderr)
             return False
     project = Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(repo))
-    transcripts = sorted(project.glob("*.jsonl"), key=lambda f: f.stat().st_mtime)
+    transcripts = sorted(project.glob("%s.jsonl" % (conversation or "*")), key=lambda f: f.stat().st_mtime)
     if not transcripts:
-        print("no conversation of %s in %s" % (repo, project), file=sys.stderr)
+        print("no conversation %sof %s in %s" % (conversation + " " if conversation else "", repo, project),
+              file=sys.stderr)
         return False
-    newest = transcripts[-1].stem
+    chosen = transcripts[-1].stem
     model = last_model(transcripts[-1])
-    print("%s is not listed; resuming its newest conversation %s" % (name, newest))
-    return subprocess.run(["claude", "--bg", "--resume", newest, *(["--model", model] if model else []), "--name", name,
+    print("%s is not listed; resuming its conversation %s" % (name, chosen))
+    return subprocess.run(["claude", "--bg", "--resume", chosen, *(["--model", model] if model else []), "--name", name,
                            "--remote-control", name], cwd=repo).returncode == 0
 
 
 def revive(args: argparse.Namespace) -> int:
+    if args.conversation and (not args.repo or len(args.sessions) != 1):
+        refuse("--conversation needs --repo and exactly one name")
     known = sessions(ended=True)
     failed = []
     for wanted in args.sessions:
@@ -228,7 +232,7 @@ def revive(args: argparse.Namespace) -> int:
         ended = sorted((s for s in known if wanted in (s.get("name"), s.get("id"))
                         and s.get("id")), key=lambda s: s.get("startedAt") or 0)
         if not ended:
-            if args.repo and resume_newest(wanted, Path(args.repo).expanduser().resolve()):
+            if args.repo and resume_conversation(wanted, Path(args.repo).expanduser().resolve(), args.conversation):
                 continue
             print("no background session named or with id %r%s" % (
                 wanted, "" if args.repo else "; pass --repo DIR to resume its newest conversation"),
@@ -403,6 +407,7 @@ def main() -> int:
     back.add_argument("sessions", nargs="+", metavar="name-or-id")
     back.add_argument("--repo", help="for a session no longer listed: resume the newest "
                       "conversation run in this repo under the given name")
+    back.add_argument("--conversation", metavar="ID", help="with --repo: resume this conversation, not the newest")
     back.set_defaults(run=revive)
     upgrade = commands.add_parser(
         "update", help="update Claude Code and restart background sessions and the claude-rc service on it")

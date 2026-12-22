@@ -4,12 +4,15 @@
   claude_rc.py install            write and enable ~/.config/systemd/user/claude-rc.service
   claude_rc.py run                the service's command: reattach the pinned session, else start fresh
   claude_rc.py pin                pin the session the running service serves, so every start reattaches it
+  claude_rc.py unpin              forget the pinned session, so the next start opens a fresh one
   claude_rc.py restart [--delay]  restart the service on the installed binary, reattaching its session
   claude_rc.py handover --pid N   stop a remote-control started by hand (PID N) and start the service in its place
 
 The service runs in the user's login shell, so it sees the same PATH and tools as a terminal, and starts
 after the graphical session so agents can open hidden windows on it. KillMode=process: stopping or
 restarting it ends remote-control only, never the background agent sessions its daemon runs.
+Restart=always: remote-control exits 0 even when its session crashed. Five starts within five minutes
+stop it: a pinned session deleted on the server fails every start until `unpin` or a new `pin`.
 A pinned session is reattached on every start, a cold boot included; without one, a planned restart
 (`restart`, `handover`, `agent_session.py update`) leaves a marker and the next `run` passes --continue. Restarts are delayed so the session that asks
 for one can finish its reply first.
@@ -53,12 +56,14 @@ def unit_text(shell: str) -> str:
         "Description=Claude Code Remote Control in %s" % WORKDIR,
         "After=graphical-session.target",
         "PartOf=graphical-session.target",
+        "StartLimitIntervalSec=300",
+        "StartLimitBurst=5",
         "",
         "[Service]",
         "WorkingDirectory=%s" % WORKDIR,
         "ExecStart=%s -i -c '%s'" % (shell, command),
         "KillMode=process",
-        "Restart=on-failure",
+        "Restart=always",
         "RestartSec=10",
         "",
         "[Install]",
@@ -109,6 +114,14 @@ def pin(_: argparse.Namespace) -> int:
     STATE.mkdir(parents=True, exist_ok=True)
     PINNED.write_text(ids.pop() + "\n")
     print("pinned %s; every service start reattaches it" % PINNED.read_text().strip())
+    return 0
+
+
+def unpin(_: argparse.Namespace) -> int:
+    if not PINNED.exists():
+        refuse("no session is pinned")
+    print("unpinned %s" % PINNED.read_text().strip())
+    PINNED.unlink()
     return 0
 
 
@@ -197,6 +210,7 @@ def main() -> int:
     commands.add_parser("install", help="write and enable the user service").set_defaults(run=install)
     commands.add_parser("run", help="the service's command").set_defaults(run=run)
     commands.add_parser("pin", help="pin the service's session for every start").set_defaults(run=pin)
+    commands.add_parser("unpin", help="forget the pinned session").set_defaults(run=unpin)
     again = commands.add_parser("restart", help="restart the service on the installed binary")
     again.add_argument("--delay", type=int, default=60, help="seconds before the restart (default 60)")
     again.set_defaults(run=restart)
