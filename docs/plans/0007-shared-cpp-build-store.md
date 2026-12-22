@@ -54,7 +54,6 @@ container builds named their compiler directly and skipped it.
 - Whether the shared recipes (now `tools/cppbuild/recipes`) replace target-platform's `libraries.json`.
 - Whether the tool moves to a repository of its own, which a fresh clone of a public project could fetch.
 - Projects others build from a fresh clone, and hosted CI, need the tool provisioned by `bootstrap.py`.
-- psxport's `menu_skin.cmake` generates sources for a title; a product in `build.toml` cannot do that yet.
 - Precompiled headers are reused within one tree only. With `-Xclang -fno-pch-timestamp` a second tree
   hits as well (measured 2026-12-22); RmlUi and SDL are the libraries that use them.
 
@@ -85,6 +84,7 @@ these, no other project moves.
 - [x] Store key and layout, the build tool and its dependency commands (`docs/cpp-build.md`)
 - [x] The pilot passed on all three platforms (results below)
 - [x] The pilot's changes moved onto psxport 27388f23 and handed to its agent, 2026-12-22; both builds show the same fight
+- [x] A product generates sources, as a title with its own menu needs
 - [ ] The pilot's changes landed in psxport and Tekken 3 by their agent, with bootstrap.py provisioning the tool
 - [ ] Remaining projects moved, their duplicate trees removed
 

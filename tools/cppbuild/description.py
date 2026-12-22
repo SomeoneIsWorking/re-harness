@@ -89,6 +89,7 @@ class Product:
     export_symbols: bool = False
     values: dict[str, str] = field(default_factory=dict)
     templates: list[Template] = field(default_factory=list)
+    generate: list[Generate] = field(default_factory=list)
 
 
 KINDS = {"native": Native, "cmake": CMake, "pinned": Pinned}

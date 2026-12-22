@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from cppbuild import Refused, ninja
+from cppbuild import generated as generated_files
 from cppbuild.description import CMake, Description, Native, Pinned
 from cppbuild.identity import committed, digest, files_below, program_version
 
@@ -162,7 +163,7 @@ class Libraries:
         inputs = {path: description.existing(path).resolve() for path in library.inputs}
         for command in library.generate:
             inputs.update({f"{pattern}:{path.name}": path.resolve() for pattern in command.inputs
-                           for path in self._matching(description, pattern)})
+                           for path in generated_files.matching(description, pattern)})
         tools = {tool: program_version(tool) for command in library.generate for tool in command.tools}
         table = {key: value for key, value in vars(library).items() if key not in ("generate", "product")}
         content = self._hashes.tree(inputs)
@@ -227,41 +228,25 @@ class Libraries:
                           + "\n  ".join(missed[:20]))
 
     def _write(self, work, description, name, library, usage, private, packages) -> None:
-        generated = work / "generated"
-        everything = Usage(includes=[str(generated),
+        everything = Usage(includes=[str(generated_files.FOLDER),
                                      *(str(description.existing(i).resolve()) for i in library.private_includes)],
                            defines=[description.options_in(d) for d in library.private_defines])
         everything.add(usage)
         for used in private:
             everything.add(used.usage)
-        places = {name: description.root, **{n: p for n, p in description.checkouts.items()}, "generated": generated}
+        places = {name: description.root, **dict(description.checkouts),
+                  "generated": work / generated_files.FOLDER}
         # The last matching map wins, so a checkout inside another comes after it.
         places = dict(sorted(places.items(), key=lambda place: len(str(place[1]))))
         flags = [*library.private_options, *self._prefix_maps(places), *everything.flags(),
                  *(argument for _, cflags, _ in packages.values() for argument in shlex.split(cflags))]
         file = ninja.NinjaFile(self._toolchain)
-        outputs = []
-        for command in library.generate:
-            made = [generated / output for output in command.outputs]
-            read = [path for pattern in command.inputs for path in self._matching(description, pattern)]
-            arguments = [description.expand(argument, out=generated) for argument in command.command]
-            file.generate(made, read, ["env", "-C", str(description.root), *arguments])
-            outputs += made
+        outputs = generated_files.add(file, description, library.generate, work)
         objects = []
         for source in library.sources:
-            path = generated / source.removeprefix("{out}/") if source.startswith("{out}/") else (
-                description.existing(source).resolve())
+            path = generated_files.source_path(source) or description.existing(source).resolve()
             own = [f"-D{define}" for define in library.source_defines.get(source, [])]
             output = f"obj/{source.replace('{', '').replace('}', '').replace('../', '')}.o"
             objects.append(file.compile(path, output, [*own, *flags], library.standard, outputs))
         file.archive(f"lib{name}.a", objects)
         file.write(work)
-
-    @staticmethod
-    def _matching(description, pattern: str) -> list[Path]:
-        path = description.path(pattern)
-        if "*" not in path.name:
-            return [description.existing(pattern)]
-        if not (found := sorted(path.parent.glob(path.name))):
-            raise Refused(f"{description.file}: nothing matches {pattern}")
-        return found

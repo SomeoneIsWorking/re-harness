@@ -40,8 +40,19 @@ sources = ["game/main.cpp"]
 
 The dataclasses in `description.py` list every field; an unknown one is refused. A library's `kind` is `native`
 (default), `cmake` (a third-party build run inside the store) or `pinned` (from target-platform's prefix).
-In paths and commands `{name}` is a dependency's checkout, `{out}` the library's generated directory,
+In paths and commands `{name}` is a dependency's checkout, `{out}` the generated directory,
 `{option.name}` a value from `[options]` that the user of a dependency may set.
+
+A library or a product runs a script that writes sources with a `generate` table: `command`, its `outputs` below
+`{out}`, and its `inputs`, where a last part of `**` takes a whole folder. It lists the sources among them as
+`{out}/<name>`; headers there are on the include path.
+
+```toml
+[[product.example.generate]]
+command = ["python3", "{example}/tools/embed.py", "--dir", "menu", "--out", "{out}"]
+outputs = ["menu.cpp", "menu.h"]
+inputs = ["{example}/tools/embed.py", "menu/**"]
+```
 
 ## Rules it keeps
 

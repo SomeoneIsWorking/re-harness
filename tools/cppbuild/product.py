@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 
 from cppbuild import Refused, ninja
+from cppbuild import generated as generated_files
 from cppbuild.description import Product, Template
 from cppbuild.identity import describe
 
@@ -41,16 +42,17 @@ class ProductBuild:
         project = self._graph.project
         used = [self._libraries.get(project, library) for library in product.uses]
         directory = self._build / name
-        generated = directory / "generated"
-        flags = [*product.options, *(f"-D{define}" for define in product.defines), f"-I{generated}",
+        flags = [*product.options, *(f"-D{define}" for define in product.defines), f"-I{generated_files.FOLDER}",
                  *(f"-I{project.existing(include).resolve()}" for include in product.includes)]
         for library in used:
             flags += [flag for flag in library.usage.flags()]
         file = ninja.NinjaFile(self._toolchain)
-        objects = [file.compile(self._own(source), f"obj/{source}.o", flags, product.standard)
+        made = generated_files.add(file, project, product.generate, directory)
+        objects = [file.compile(generated_files.source_path(source) or self._own(source),
+                                f"obj/{source.replace('{out}', 'generated')}.o", flags, product.standard, made)
                    for source in product.sources]
-        for source in self._templates(product, generated):
-            objects.append(file.compile(source, f"obj/generated/{source.name}.o", flags, product.standard))
+        for source in self._templates(product, directory):
+            objects.append(file.compile(source, f"obj/generated/{source.name}.o", flags, product.standard, made))
         if self._icon and self._toolchain.platform == "windows":
             objects.append(self._icon_resource(file, directory))
         output = self._output(name)
@@ -68,7 +70,7 @@ class ProductBuild:
             raise Refused(f"{source} is outside {project.root}; a project compiles only its own sources")
         return path
 
-    def _templates(self, product: Product, generated: Path) -> list[Path]:
+    def _templates(self, product: Product, directory: Path) -> list[Path]:
         """Writes the product's and its libraries' templates; returns those that are sources."""
         project = self._graph.project
         work = [(project, template) for template in product.templates]
@@ -80,8 +82,8 @@ class ProductBuild:
             values = {**product.values, **{key: describe(project.root if path == "{project}" else
                                                          description.existing(path)) for key, path in
                                            template.describe.items()}}
-            path = generated / template.output
-            ninja.write_if_changed(path, fill(template, description.existing(template.template).read_text(),
+            path = generated_files.FOLDER / template.output
+            ninja.write_if_changed(directory / path, fill(template, description.existing(template.template).read_text(),
                                               description, values))
             if path.suffix in (".c", ".cc", ".cpp"):
                 sources.append(path)
