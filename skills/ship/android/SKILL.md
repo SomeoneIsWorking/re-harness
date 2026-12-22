@@ -20,3 +20,7 @@ description: Android rules for any product, whatever the engine (native SDL, God
   results are not evidence, and there are no ms budgets.
 - Installing on the user's phone goes over `adb`; pair it wirelessly with `adb_pair.py` (a QR to scan); the
   phone may be in use by another session, so never drive its screen without asking.
+- A test device shared by several agents has a lock file, `~/agents/.<device>.lock` (`.tablet.lock` for a tablet). Whatever
+  installs, launches, taps, measures or takes a screenshot there runs under `flock <lock> <command>`, one run per hold.
+- A layout check needs no use of the device's screen: `scrcpy --new-display=<w>x<h>/<dpi> --no-window` makes a hidden
+  display while it runs, and `adb shell am start --display <id> -n <activity>` opens the app on it.
