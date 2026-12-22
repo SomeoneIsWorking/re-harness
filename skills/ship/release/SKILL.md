@@ -31,6 +31,9 @@ description: Ship any product — a game port or an original game — through ho
 
 - Every milestone publishes a GitHub Release with verified packages for every platform the product
   can run on: Windows `.exe`, macOS `.app` archive, Linux AppImage, Android `.apk`.
+- A Windows program's manifest sets `activeCodePage` to UTF-8; without it a game cannot open its folder when the
+  user's name has an accent. Start each Windows package once under Wine as a user named `René`, from a folder with
+  an accent, before the release.
 - The latest release follows `main`: the agent that lands a change a player would notice (a fix or a
   feature shown working) tags the next version in the same session, a patch for fixes and a minor
   for a milestone, and verifies the packages before reporting. A release behind `main`'s
