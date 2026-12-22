@@ -92,8 +92,8 @@ play_console.py ctl type 'textarea' '...'   # any weblua-ctl command against the
 - A new app shows "(unreviewed)" with a temporary name until its first review; internal testing
   works before that.
 - `review` reports `locked` (the dashboard has required steps), `ready`, `in review` or `published`.
-  "Ready" still needs the user's go-ahead unless they asked for the submission; sending is
-  outward-facing.
+  A release on the track the app is on is uploaded and sent without asking. A first submission, a
+  move to production, or a change to the listing, countries or testers needs the user's go-ahead.
 - A draft app (its dashboard says "Draft app") can only be sent for its first review with a release
   on a reviewed track: closed testing, open testing or production. An internal-testing release does
   not count, and `review` reports `locked` although the dashboard lists nothing left. Fix: on the
