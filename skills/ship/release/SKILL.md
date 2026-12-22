@@ -33,7 +33,8 @@ description: Ship any product — a game port or an original game — through ho
   can run on: Windows `.exe`, macOS `.app` archive, Linux AppImage, Android `.apk`.
 - A Windows program's manifest sets `activeCodePage` to UTF-8; without it a game cannot open its folder when the
   user's name has an accent. Before a release, the Windows package itself (not a build tree) starts under Wine with
-  the real game files, reaches play and draws it, as a user named `René` from a folder with an accent. A setup screen
+  the real game files, reaches play and draws it, as a user named `Łukasz` from a folder
+  named with the same letter (`é` is in the Western code page and can pass with the fault present). A setup screen
   or an open window proves nothing about the game.
 - The latest release follows `main`: the agent that lands a change a player would notice (a fix or a
   feature shown working) tags the next version in the same session, a patch for fixes and a minor
