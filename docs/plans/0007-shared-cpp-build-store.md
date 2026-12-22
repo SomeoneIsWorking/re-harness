@@ -117,6 +117,8 @@ SDL, FreeType and the toolchains came ready from target-platform on both sides.
   its setup retries forever. With both, the CMake and the store executable show pixel-identical
   frames at present 100 and at the two frames of the warped fight. The CMake one was killed (status 137) after it had
   logged its exit; the cause is not known.
-- Android: android-port 826a2d2 has the SDL that psxport main needs; the build through the store is being repeated.
+- Android builds through the store since android-port 826a2d2: Tekken 3 with 19 compiled files and 526 in libraries,
+  then C-12 with 29 and no library, 19 MB per tree. The first library had no `SDL_main`, as nothing in a shared
+  library's link asks for it; psxport's build.toml now does. Not packaged or run on a device yet.
   target-platform pins android-port and names the revision in the prefix path since its afcf325; psxport has not
   moved to it yet. The store's keys also take the receipt android-port writes, which covers older pins.
