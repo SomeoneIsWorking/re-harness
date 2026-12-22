@@ -42,6 +42,9 @@ whole before writing the file: `docs/ADD-SUPPORT.md`, `docs/DEVELOPERS.md` and `
 - `start` and the player's copy as a required input with a `check` (`ids`: the disc's serial, or `dumps` with
   verified values). An all-optional list of copies does not count as Easy Setup: a collection lists its games in
   `games`, each naming its own `inputs`, `args` and `saves`.
+- `start.program` lists the AppImage's file name and, after it, `AppRun`. The launcher needs only the first; the
+  site's own check of a release rejects a file without the second (2026-12-23).
+- The Mac zip has folder entries (`Name.app/`), or the launcher's check does not find the app in it.
 - Under the launcher everything the port writes goes to `RECOMPLAUNCHER_DATA`, and `saves` names it. `APPIMAGE` is
   never set there: the AppImage runs unpacked from its `AppRun`, so test it that way.
   A game with no saves in that folder starts from a copy of the player's existing ones, older save folders
