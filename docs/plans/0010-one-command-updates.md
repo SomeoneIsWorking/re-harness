@@ -32,5 +32,6 @@ A project on the shared store (plan 0007) gets the first for its libraries alrea
 - [x] openSU has 1 and 2 in its own tools since its 812beec98 (`python -m tools.deploy.update`), as the first example
 - [ ] That update run shown finishing on Fedora and the Ally
 - [x] The queue as a shared tool, `tools/build_turn.py`
-- [ ] Every agent's heavy builds go through it on both machines, and the Ally's `turn.py` is retired
+- [x] The Ally's `turn.py` hands its jobs to it, with a check that holds new ones while a game is in front
+- [ ] Every agent's heavy builds go through it on both machines
 - [ ] Other projects with installed copies follow

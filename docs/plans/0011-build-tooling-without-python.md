@@ -52,6 +52,8 @@ runs on Windows and macOS hosts and more than one project family uses it.
 
 - [x] `cpp-build run` builds a product and starts it (`docs/cpp-build.md`)
 - [ ] Tekken 3's `run.sh` uses it on Linux; `provision_executable.py` is gone and the game reads the disc itself
+  - psxport's agent has it as psxport plan 0251. The product already makes every check of `executable.json`; it still
+    has to accept a disc path as an argument, quotes and `~` in `.env`, and set its own default log file.
 - [ ] psxport's other titles follow
 - [ ] The build tool runs on Windows and macOS hosts, and the launcher's Python goes with the CMake files
 - [ ] One native executable
