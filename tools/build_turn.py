@@ -10,10 +10,10 @@
 
 Several jobs run at once. One starts when the cores it wants were idle over the last seconds, whoever uses the others;
 after a minute of waiting one idle core is enough. Its memory (--memory, by default 500 MB per job) has to be free too,
-beside what the running jobs declared, and nothing starts while programs stall for memory. When no other job runs, the
-machine's reserve is enough. A job that does not fit lets a later one that does go first. Among those that fit,
-projects alternate: the one whose last turn is oldest goes next, its own jobs in the order they came. No job
-starts before an earlier one that has waited ten minutes, or an --alone one that has waited one.
+beside what the running jobs declared, and nothing starts while programs stall for memory. When no other job runs, or
+after ten minutes of waiting, the machine's reserve is enough. A job that does not fit lets a later one that does go first. Among those that fit,
+projects alternate: the one whose last turn is oldest goes next, its own jobs in the order they came. An
+--alone job that has waited a minute lets no later job in before it; no other job holds one back.
 
 ~/agents/.build-turns/machine.json holds a machine's limits, all optional: "cores" jobs may use, "free_mb" to leave
 free, and "hold", a command (a list) whose exit status 0 means no new job starts for now.
@@ -40,8 +40,8 @@ INSIDE = "BUILD_TURN"
 MB_PER_JOB = 500
 # A waiter this old starts on any idle core.
 PATIENCE_S = 60
-# A waiter this old lets no later job in, or small ones could pass one that needs much memory for ever.
-OVERTAKEN_S = 600
+# A waiter this old starts on the machine's reserve, or one that needs much memory could wait for ever.
+MEMORY_PATIENCE_S = 600
 # A job this young may not have reached its declared load yet.
 RAMP_S = 20
 # Memory grows for longer: links come last.
@@ -99,6 +99,8 @@ def _memory_fits(job: Job, running: list[Job], machine: Machine, now: float) -> 
     if not running:
         return True
     promised = sum(other.memory_mb for other in running if now - other.started < MEMORY_RAMP_S)
+    if now - job.asked >= MEMORY_PATIENCE_S and not promised:
+        return True
     declared = sum(other.memory_mb for other in running)
     return (machine.available_mb >= free + promised + job.memory_mb
             and machine.total_mb >= free + declared + job.memory_mb)
@@ -111,14 +113,22 @@ def _cores_fit(job: Job, running: list[Job], machine: Machine, now: float) -> bo
     return machine.idle_cores - kept - ramping >= wanted
 
 
+def obstacle(job: Job, running: list[Job], machine: Machine, now: float) -> str:
+    """What keeps `job` waiting, for people."""
+    if running and (job.alone or any(other.alone for other in running)):
+        return "a job that runs alone"
+    if not _memory_fits(job, running, machine, now):
+        return "memory"
+    return "its turn" if _cores_fit(job, running, machine, now) else "cores"
+
+
 def in_order(waiting: list[Job], last_turns: dict[str, float]) -> list[Job]:
     return sorted(waiting, key=lambda job: (last_turns.get(job.project, 0.0), not job.first, job.asked))
 
 
 def next_job(waiting: list[Job], running: list[Job], last_turns: dict[str, float], machine: Machine,
              now: float) -> Job | None:
-    barrier = min((job.asked for job in waiting
-                   if now - job.asked >= (PATIENCE_S if job.alone else OVERTAKEN_S)), default=now)
+    barrier = min((job.asked for job in waiting if job.alone and now - job.asked >= PATIENCE_S), default=now)
     return next((job for job in in_order(waiting, last_turns)
                  if job.asked <= barrier and fits(job, running, machine, now)), None)
 
@@ -265,10 +275,16 @@ class Turns:
         print(f"{machine.idle_cores:.1f} of {machine.cores} cores idle, jobs may use {limits.cores}; "
               f"{machine.available_mb} MB available, {limits.free_mb} stay free; "
               f"memory stalls {machine.memory_stall:.0f}%{'; on hold' if Hold(limits.hold)() else ''}")
-        for job in self.read("running").values():
-            print(f"runs    {job.project}  -j{job.jobs}{' alone' if job.alone else ''}  {int(now - job.started)} s  {job.command}")
+        running = list(self.read("running").values())
+        for job in running:
+            print(f"runs    {self._summary(job)}  {int(now - job.started)} s  {job.command}")
         for job in in_order(list(self.read("waiting").values()), self.last_turns()):
-            print(f"waits   {job.project}  -j{job.jobs}{' alone' if job.alone else ''}  {int(now - job.asked)} s  {job.command}")
+            print(f"waits   {self._summary(job)}  {int(now - job.asked)} s for {obstacle(job, running, machine, now)}  "
+                  f"{job.command}")
+
+    @staticmethod
+    def _summary(job: Job) -> str:
+        return f"{job.project}  -j{job.jobs} {job.memory_mb} MB{' alone' if job.alone else ''}"
 
 
 def jobs_named(command: list[str]) -> int | None:
