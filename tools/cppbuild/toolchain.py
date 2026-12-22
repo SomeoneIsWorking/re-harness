@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import os
 import shlex
 import shutil
 import subprocess
@@ -10,8 +9,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from cppbuild import Refused
-from cppbuild.identity import digest, program_version
+from cppbuild import Refused, host
+from cppbuild.identity import digest
 
 # Line tables keep backtraces at file:line; full debug info is the debug profile's alone.
 PROFILES = {"agent": ["-O2", "-gline-tables-only", "-gz=zstd", "-DNDEBUG"],
@@ -40,6 +39,8 @@ class Toolchain:
     resource_compiler: str
     target: list[str]
     compile_flags: list[str]
+    c_flags: list[str]
+    cxx_flags: list[str]
     link_flags: list[str]
     link_libraries: list[str]
     # Prefix of target-platform's pinned libraries, and the CMake arguments of a build against it.
@@ -58,45 +59,31 @@ def host_platform() -> str:
     return "linux"
 
 
-def _program(name: str) -> str:
-    """`name` on PATH, past ccache's own links: the launcher is named once, in the command."""
-    for directory in os.environ.get("PATH", "").split(os.pathsep):
-        candidate = Path(directory, name)
-        if os.access(candidate, os.X_OK) and candidate.resolve().name not in ("ccache", "sccache"):
-            return str(candidate)
-    raise Refused(f"no {name} on PATH")
-
-
-def _provision(target_platform: Path, platform: str, store) -> list[str]:
-    """target-platform's CMake definitions for `platform`; its libraries are built below the store when missing."""
-    command = [sys.executable, "-m", "target_platform", "provision", platform, "--root",
-               str(store.root / "target-platform")]
+def _provision(target_platform: Path, platform: str, root: Path) -> list[str]:
+    """target-platform's CMake definitions for `platform`; its libraries are built below `root` when missing."""
+    command = [sys.executable, "-m", "target_platform", "provision", platform, "--root", str(root)]
     done = subprocess.run(command, cwd=target_platform, stdout=subprocess.PIPE, text=True, check=False)
     if done.returncode != 0:
         raise Refused(f"target-platform could not provision {platform}")
     return [line for line in done.stdout.splitlines() if line.startswith("-D")]
 
 
-def _definitions(target_platform: Path, platform: str, store, hashes) -> list[str]:
-    """The definitions, remembered by the checkout's content while the directories they name exist."""
-    record = store.root / "provisioned" / f"{platform}-{hashes.tree({'': target_platform / 'target_platform'})[:16]}"
+def _definitions(target_platform: Path, platform: str, store, hashes, machine: str) -> list[str]:
+    """The definitions, remembered by the checkout's content while the directories they name exist. `machine` keeps
+    libraries built by the host's own compiler apart from another host's, a container's included."""
+    content = hashes.tree({"": target_platform / "target_platform"})[:16]
+    record = store.root / "provisioned" / "-".join(filter(None, (platform, machine, content)))
+    root = store.root / "target-platform" / machine
     if record.is_file():
         definitions = json.loads(record.read_text())
         named = [value for value in (d.partition("=")[2] for d in definitions) if value.startswith("/")]
         if all(Path(value).exists() for value in named):
             return definitions
     with store.lock(f"provision-{platform}"):
-        definitions = _provision(target_platform, platform, store)
+        definitions = _provision(target_platform, platform, root)
         record.parent.mkdir(parents=True, exist_ok=True)
         record.write_text(json.dumps(definitions))
     return definitions
-
-
-def _host_libraries(cxx: str) -> list[str]:
-    """What the host's C and C++ libraries are: glibc's version and the GCC installation Clang uses."""
-    done = subprocess.run([cxx, "-v", "-E", "-x", "c++", os.devnull], capture_output=True, text=True, check=False)
-    return [os.confstr("CS_GNU_LIBC_VERSION") or "",
-            *(line for line in done.stderr.splitlines() if line.startswith(("Selected GCC", "gcc version")))]
 
 
 def _prefix_identity(prefix: Path | None) -> str:
@@ -109,21 +96,23 @@ def _prefix_identity(prefix: Path | None) -> str:
 
 
 def select(platform: str, profile: str, target_platform: Path | None, store, hashes) -> Toolchain:
-    definitions = _definitions(target_platform, platform, store, hashes) if target_platform else []
+    host.require(["git", "ninja", "cmake"])
+    native = host.native() if platform == "linux" else None
+    machine = native.identity[:16] if native else ""
+    definitions = _definitions(target_platform, platform, store, hashes, machine) if target_platform else []
     values = dict(item.removeprefix("-D").split("=", 1) for item in definitions)
     prefix = Path(values["CMAKE_PREFIX_PATH"]) if "CMAKE_PREFIX_PATH" in values else None
     flags, link, libraries, target, extra = list(PROFILES[profile]), [], [], [], []
-    resource_compiler = ""
+    resource_compiler, c_flags, cxx_flags = "", [], []
     if platform == "linux":
-        environment = (os.environ.get("CC"), os.environ.get("CXX"))
-        names = environment if all(environment) else ("clang", "clang++") if shutil.which("clang++") else ("gcc", "g++")
-        c, cxx = (_program(name) for name in names)
-        archiver = _program("llvm-ar" if shutil.which("llvm-ar") else "ar")
-        if "clang" in program_version(cxx):
+        c, cxx, archiver = native.c, native.cxx, native.archiver
+        c_flags, cxx_flags = native.c_flags, native.cxx_flags
+        if native.clang:
             link += ["-fuse-ld=lld"]
         else:
             flags = ["-g1" if flag == "-gline-tables-only" else flag for flag in flags]
-        extra = _host_libraries(cxx)
+        link += native.link_flags
+        extra = [native.identity]
         definitions += [f"-DCMAKE_C_COMPILER={c}", f"-DCMAKE_CXX_COMPILER={cxx}"]
     elif platform == "windows":
         if "LLVM_MINGW_ROOT" not in values:
@@ -145,7 +134,7 @@ def select(platform: str, profile: str, target_platform: Path | None, store, has
         link += ANDROID_LINK
         libraries += ANDROID_LIBRARIES
     launcher = [found] if (found := shutil.which("ccache")) else []
-    compiler = [line for line in program_version(cxx).splitlines() if not line.startswith("InstalledDir")]
+    compiler = host.compiler_version(cxx)
     build_type = CMAKE_BUILD_TYPES[profile]
     # The platform's other flags are its toolchain file's.
     optimization = shlex.join(flag for flag in flags if flag not in ANDROID_COMPILE)
@@ -154,7 +143,7 @@ def select(platform: str, profile: str, target_platform: Path | None, store, has
                     *(f"-DCMAKE_{language}_COMPILER_LAUNCHER={found}" for language in ("C", "CXX") if found)]
     if link and platform == "linux":
         definitions += [f"-DCMAKE_{kind}_LINKER_FLAGS={shlex.join(link)}" for kind in ("EXE", "SHARED", "MODULE")]
-    return Toolchain(platform, profile, launcher, c, cxx, archiver, resource_compiler, target, flags, link, libraries,
-                     prefix, definitions,
+    return Toolchain(platform, profile, launcher, c, cxx, archiver, resource_compiler, target, flags, c_flags,
+                     cxx_flags, link, libraries, prefix, definitions,
                      digest([platform, compiler, [t for t in target if not t.startswith("--sysroot")], flags, link,
                              extra, _prefix_identity(prefix)]))

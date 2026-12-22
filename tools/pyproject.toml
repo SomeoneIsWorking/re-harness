@@ -1,0 +1,18 @@
+# The C++ build tool as a package, which a project pins in its own uv.lock (docs/cpp-build.md).
+[project]
+name = "cpp-build"
+version = "0.1.0"
+description = "Builds C++ projects against one shared store of libraries"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = []
+
+[project.scripts]
+cpp-build = "cpp_build:main"
+
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["cpp_build.py", "cppbuild"]

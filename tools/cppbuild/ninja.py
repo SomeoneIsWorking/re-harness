@@ -61,7 +61,7 @@ class NinjaFile:
         tools = self._toolchain
         c = source.suffix in C_SUFFIXES
         compiler = [*tools.launcher, tools.c if c else tools.cxx, *tools.target]
-        flags = [*tools.compile_flags, *([] if c else [f"-std={standard}"]), *flags]
+        flags = [*tools.compile_flags, *(tools.c_flags if c else [*tools.cxx_flags, f"-std={standard}"]), *flags]
         self._build("compile", [output], [source], order_only=order_only, compiler=_command(compiler),
                     flags=_command(flags))
         self._compiles.append((source, output, [*compiler[len(tools.launcher):], *flags]))

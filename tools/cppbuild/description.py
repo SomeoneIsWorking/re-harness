@@ -81,7 +81,7 @@ class Pinned:
 @dataclass(frozen=True)
 class Product:
     sources: list[str]
-    uses: list[str]
+    uses: list[str] = field(default_factory=list)
     standard: str = "gnu++20"
     includes: list[str] = field(default_factory=list)
     defines: list[str] = field(default_factory=list)

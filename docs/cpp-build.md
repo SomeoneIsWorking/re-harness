@@ -10,6 +10,7 @@ objects and `bin/<product>`. `cpp_build.py --help` lists the commands. Plan: `do
 | `dependencies.py` | `build.lock`, restoring sources, the graph of checkouts in a build |
 | `manifest_edit.py` | `add` and `remove` in `[dependencies]` |
 | `toolchain.py` | compiler, flags and target prefix of a platform and profile |
+| `host.py` | the machine's own compiler, C library and flags, and refusing with the install command of what is missing |
 | `identity.py` | content hashes, whether files are committed, tool versions |
 | `store.py` | the store's directories, locks and collection |
 | `libraries.py` | finding or building a library, and what using it adds |
@@ -54,6 +55,24 @@ outputs = ["menu.cpp", "menu.h"]
 inputs = ["{example}/tools/embed.py", "menu/**"]
 ```
 
+## In a project
+
+A project gets the tool from its own locked Python environment, so a fresh clone and hosted CI need no other
+checkout. `uv.lock` holds the revision; `uv lock --upgrade-package cpp-build` moves it.
+
+```toml
+[project]
+dependencies = ["cpp-build"]
+[tool.uv.sources]
+cpp-build = { git = "https://github.com/SomeoneIsWorking/re-harness.git", subdirectory = "tools" }
+```
+
+`uv run --frozen cpp-build build` then builds it. The machine needs uv, git, Ninja, CMake and Clang with lld (or GCC);
+a missing one is refused with the command that installs it. Work on the tool itself runs `tools/cpp_build.py`.
+
+`CC` with `CXX`, `CFLAGS`, `CXXFLAGS` and `LDFLAGS` apply to Linux builds and are part of every key. The compiler and
+C library are too, so a container may share the store with its host.
+
 ## Rules it keeps
 
 - **Key.** An entry's key covers the content of its inputs, its description and options, the compiler, target and
@@ -73,4 +92,3 @@ build's identity) go in a template the product compiles (`[[library.<name>.produ
 ## Limits
 
 - Linux hosts; Linux, Windows and Android arm64 targets.
-- `cpp_build.py` is run from this repository; provisioning it in a fresh clone and in hosted CI is open.

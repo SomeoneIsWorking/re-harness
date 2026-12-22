@@ -52,8 +52,6 @@ container builds named their compiler directly and skipped it.
 ## Open points
 
 - Whether the shared recipes (now `tools/cppbuild/recipes`) replace target-platform's `libraries.json`.
-- Whether the tool moves to a repository of its own, which a fresh clone of a public project could fetch.
-- Projects others build from a fresh clone, and hosted CI, need the tool provisioned by `bootstrap.py`.
 - Precompiled headers are reused within one tree only. With `-Xclang -fno-pch-timestamp` a second tree
   hits as well (measured 2026-12-22); RmlUi and SDL are the libraries that use them.
 
@@ -85,7 +83,9 @@ these, no other project moves.
 - [x] The pilot passed on all three platforms (results below)
 - [x] The pilot's changes moved onto psxport 27388f23 and handed to its agent, 2026-12-22; both builds show the same fight
 - [x] A product generates sources, as a title with its own menu needs
-- [ ] The pilot's changes landed in psxport and Tekken 3 by their agent, with bootstrap.py provisioning the tool
+- [ ] A project gets the tool from its own `uv.lock`, for fresh clones and hosted CI: the package exists
+  (`docs/cpp-build.md`, In a project); a build in a clean container is not shown yet
+- [ ] The pilot's changes landed in psxport and Tekken 3 by their agent, with the tool pinned in their `uv.lock`
 - [ ] Remaining projects moved, their duplicate trees removed
 
 ## Pilot results

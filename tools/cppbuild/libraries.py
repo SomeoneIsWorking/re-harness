@@ -133,10 +133,11 @@ class Libraries:
         staging = self._store.staging(name)
         build, log = staging / "build", self._store.root / "work" / f".{name}.log"
         project = description.path(library.project) if library.project else source
+        maps = self._prefix_maps({name: source})
         configure = ["cmake", "-S", project, "-B", build, "-G", "Ninja", *self._toolchain.cmake,
                      "-DBUILD_SHARED_LIBS=OFF", "-DCMAKE_INSTALL_LIBDIR=lib",
-                     f"-DCMAKE_CXX_FLAGS={' '.join(self._prefix_maps({name: source}))}",
-                     f"-DCMAKE_C_FLAGS={' '.join(self._prefix_maps({name: source}))}",
+                     f"-DCMAKE_CXX_FLAGS={shlex.join([*self._toolchain.cxx_flags, *maps])}",
+                     f"-DCMAKE_C_FLAGS={shlex.join([*self._toolchain.c_flags, *maps])}",
                      *(description.expand(option, source=source) for option in library.options)]
         with log.open("w") as out:
             for step in (configure, ["cmake", "--build", build, "--parallel", str(self._jobs)],
