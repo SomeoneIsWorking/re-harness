@@ -21,6 +21,7 @@ INSTRUCTION_DESTINATIONS = (
 TOOL_NAMES = (
     "adb_pair.py",
     "agent_session.py",
+    "build_cache.py",
     "catalog.py",
     "cleanup-files",
     "codemap.py",

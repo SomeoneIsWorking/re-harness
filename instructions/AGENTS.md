@@ -255,6 +255,9 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
   and keeps package downloads in a cache mount, and a large compile outside an incremental tree
   (rpmbuild, a fresh release tree) goes through ccache. A build slower than its changed inputs
   explain is a defect of the project.
+- Every C and C++ compile goes through ccache, whichever compiler, toolchain file or container runs it.
+  `build_cache.py install` makes that the default and its hook refuses a commit from a repo with a
+  tree that skips the cache; never unset or empty the launcher.
 - One build tree per purpose (`build/agent`, `build/player`), never one per task.
 - Third-party dependencies are built once per revision and toolchain into a shared prefix outside
   the repo and consumed through `find_package`; a build tree holds only its own project's objects.
