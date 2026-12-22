@@ -10,7 +10,8 @@ outside the entry roots. Each unit is parsed by the libclang beside its Clang dr
 per unit; results are cached under <compile db dir>/cpp_policy_cache/ while every file the parse
 read is unchanged. `--accept FILE` lists `path:rule:symbol` sites still allowed, with the reason
 above each; an accepted site that no longer occurs is itself reported. `--audit-config` checks that
-.clang-tidy and .clang-format keep the required checks and brace rules.
+.clang-tidy and .clang-format keep the required checks and brace rules, and that no hosted workflow installs
+MSYS2's GCC, which reads some thread-local arrays at the wrong address (target-platform README, Windows compilers).
 """
 
 import argparse
@@ -112,6 +113,17 @@ def inspect_configs(tidy_output, format_output):
         if not valid:
             findings.append(f".clang-format must set {key}: {expected} (effective: {formatter.get(key)!r})")
     return findings
+
+
+MSYS2_GCC = re.compile(r"\bmingw-w64-(?:ucrt-)?x86_64-(?:gcc|toolchain)(?![\w-])")
+
+
+def msys2_gcc_installs(project):
+    workflows = sorted(path for path in (project / ".github/workflows").glob("*") if path.suffix in (".yml", ".yaml"))
+    return [f"{path.relative_to(project)}:{number}: installs MSYS2's GCC, which miscompiles thread-local arrays; "
+            "build Windows with llvm-mingw"
+            for path in workflows for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+            if MSYS2_GCC.search(line) and not line.lstrip().startswith("#")]
 
 
 def audit_configs(project):
@@ -447,7 +459,7 @@ def main(argv=None):
     if arguments.audit_config:
         project = arguments.audit_config.resolve()
         try:
-            findings = audit_configs(project)
+            findings = [*audit_configs(project), *msys2_gcc_installs(project)]
         except (OSError, RuntimeError) as error:
             print(f"cpp_policy: {error}", file=sys.stderr)
             return 2
