@@ -70,6 +70,12 @@ def compiler_version(cxx: str) -> list[str]:
     return [line for line in program_version(cxx).splitlines() if not line.startswith("InstalledDir")]
 
 
+def _finds_lld(clang: str) -> bool:
+    """Clang looks beside itself too, where a versioned package keeps lld off PATH."""
+    done = subprocess.run([clang, "-print-prog-name=ld.lld"], capture_output=True, text=True, check=False)
+    return Path(done.stdout.strip()).is_absolute()
+
+
 def native() -> Host:
     """CC and CXX when both are set, else Clang, else GCC; CFLAGS, CXXFLAGS and LDFLAGS are added to every build."""
     chosen = os.environ.get("CC"), os.environ.get("CXX")
@@ -80,7 +86,7 @@ def native() -> Host:
     c, cxx = (program(name) for name in chosen)
     version = compiler_version(cxx)
     clang = "clang" in "\n".join(version)
-    if clang:
+    if clang and not _finds_lld(cxx):
         require(["ld.lld"])
     c_flags, cxx_flags, link_flags = (shlex.split(os.environ.get(name, ""))
                                       for name in ("CFLAGS", "CXXFLAGS", "LDFLAGS"))
