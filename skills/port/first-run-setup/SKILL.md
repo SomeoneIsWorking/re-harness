@@ -35,6 +35,14 @@ one is missing something — extend it there and land it before the consumer tha
    untouched — required when the selection is a directory or a file whose neighbours are part of
    the install, and right when your own resolver already extracts into user data.
 
+## Tell the player which files are accepted
+
+Every port lists the CRC32 of each game file it accepts, with the file's edition or region, so a player can
+check a copy before trying it (the user, 2026-12-22). The list appears in the README and on the setup screen
+and matches `recomplauncher.json`; all three come from the title's one identity table, never typed twice. Where
+the port judges by content and takes several container formats, name what the CRC is of (the raw disk, the
+unpacked ROM).
+
 ## Worked examples, in this workspace
 
 - **LF2** (`pc/lf2/runtime/ui/setup_screen.cpp`, `setup_screen_policy.cpp`, and
