@@ -81,6 +81,9 @@ project's `run.sh` is then `exec uv run --frozen cpp-build run -- "$@"`.
 `--platform linux-release` builds with target-platform's pinned Clang against its Ubuntu 22.04 sysroot instead of this
 machine's compiler and libraries: no container, no root, glibc 2.35 and newer.
 
+A Windows program gets target-platform's UTF-8 manifest, so it can open a folder such as `C:\Users\Łukasz`; `--icon`
+adds its icon.
+
 ## Rules it keeps
 
 - **Key.** An entry's key covers the content of its inputs, its description and options, the compiler, target and
