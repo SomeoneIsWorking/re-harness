@@ -1,0 +1,31 @@
+---
+id: 0010
+title: One command updates an installed copy, and builds queue fairly
+status: planned
+created: 2026-12-22
+---
+
+# One command updates an installed copy, and builds queue fairly
+
+## Request
+
+Relayed by openSU's agent on 2026-12-22 (Fedora desktop) as something the user wants looked at with the build tooling:
+bringing an installed copy up to date should be one command that also moves its pinned sources. openSU's own install
+script skipped the step that fetches them, and the build stopped because gpu2d was older than its pin.
+
+## Design
+
+1. **A step runs what it needs.** In a project's own tool `install` runs build, build runs configure, and configure
+   fetches the pins; each does nothing when it is current. No step passes on stale pins.
+2. **One update command per project.** It takes the installed copy to `main` with that machine's recorded options, and
+   restarts it only when idle. It is tracked in the project and replaces the agents' own scripts.
+3. **One fair build queue per machine.** Builds wait in order, and a short one can be put first. The Ally's
+   `~/agents/turn.py` does this; Fedora's plain `flock` keeps no order. The tool belongs in `tools/`.
+
+A project on the shared store (plan 0007) gets the first for its libraries already: a build restores what its lock names.
+
+## Steps
+
+- [ ] openSU does 1 and 2 in its own tools, as the first example
+- [ ] The queue as a shared tool, used on both machines
+- [ ] Other projects with installed copies follow
