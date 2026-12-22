@@ -33,6 +33,9 @@ A header edit still repeats the check of every file that includes it.
 
 - [x] The cache, installed by `build_cache.py install` on the desktop
 - [x] The rule in the global instructions
-- [ ] Checks that run in containers (opensu's CI image has its own clang-tidy) reach the cache
+- [x] opensu's build image uses the cache (its c43d5e18c). Compile commands with a response file, which CMake writes
+  for C++20 modules, were left out at first; they are read now
+- [ ] opensu's repeat lint of an unchanged tree measured again with that fix
+- [ ] Other checks that run in containers reach the cache
 - [ ] Repos whose checker names an absolute clang-tidy, or whose CMake cache holds one, use the one on PATH
 - [ ] A week of `tidy_cache.py stats` and transcript times compared with the measurement above

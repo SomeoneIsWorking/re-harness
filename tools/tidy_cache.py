@@ -2,7 +2,7 @@
 """tidy_cache.py: clang-tidy that checks a file again only when something the check reads has changed.
 
     clang-tidy [clang-tidy options] FILE...     when installed under that name (`build_cache.py install`)
-    tidy_cache.py stats                         hits, misses and size of the cache
+    tidy_cache.py stats                         hits, misses, calls it could not cache, and size
     tidy_cache.py gc [--days N]                 remove results unused for N days (default 30)
     tidy_cache.py --help                        this text
 
@@ -17,6 +17,7 @@ import argparse
 import hashlib
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -28,6 +29,7 @@ from pathlib import Path
 NAME = "clang-tidy"
 FORMAT = 1
 RESULTS_PER_KEY = 8
+MAX_RESPONSE_FILES = 64
 # Options that only select or filter findings; any other one sends the call to the real tool.
 VALUED = frozenset({"p", "checks", "warnings-as-errors", "header-filter", "exclude-header-filter", "config-file",
                     "config", "extra-arg", "extra-arg-before", "removed-arg", "format-style", "line-filter"})
@@ -149,18 +151,27 @@ def compile_commands(call, source, databases, contents):
     return entries if entries else [str(database), contents.digest(str(database))]
 
 
-def precompiled_headers(commands):
-    """The .pch files a command names: clang does not list the headers inside them."""
+def named_inputs(commands):
+    """The text of every response file the commands name, and the .pch, .gch and module files, whose own headers
+    clang does not list."""
+    responses, binaries = [], []
     for entry in commands:
-        if not isinstance(entry, dict):
-            words, directory = commands, os.getcwd()
+        if isinstance(entry, dict):
+            words, directory = entry.get("arguments") or shlex.split(entry["command"]), entry["directory"]
         else:
-            words, directory = entry.get("arguments") or entry["command"].split(), entry["directory"]
-        for word in words:
+            words, directory = commands, os.getcwd()
+        pending = list(words)
+        while pending:
+            word = pending.pop()
             if word.startswith("@"):
-                raise NotCacheable("response file")
-            if word.endswith((".pch", ".gch")):
-                yield os.path.normpath(os.path.join(directory, word.removeprefix("-include-pch=")))
+                text = Path(directory, word[1:]).read_text()
+                responses.append(text)
+                if len(responses) > MAX_RESPONSE_FILES:
+                    raise NotCacheable("response files name each other")
+                pending += shlex.split(text)
+            elif word.endswith((".pch", ".gch", ".pcm")):
+                binaries.append(os.path.normpath(os.path.join(directory, word.rpartition("=")[2])))
+    return responses, binaries
 
 
 def state_digest(paths, checkout, contents):
@@ -215,8 +226,8 @@ class Checker:
         status = os.stat(os.path.realpath(tool))
         self.identity = [FORMAT, os.path.realpath(tool), status.st_size, status.st_mtime_ns]
 
-    def key(self, source, commands, checkout):
-        described = json.dumps([self.identity, self.call.options, str(source), os.getcwd(), commands,
+    def key(self, source, commands, responses, checkout):
+        described = json.dumps([self.identity, self.call.options, str(source), os.getcwd(), commands, responses,
                                 [os.environ.get(name) for name in SEARCH_VARIABLES]], ensure_ascii=False)
         # json writes the root mark's NUL as an escape, so the root is replaced after encoding.
         return hashlib.blake2b(checkout.generic(described).encode(), digest_size=20).hexdigest()
@@ -225,13 +236,15 @@ class Checker:
         source = Path(os.path.abspath(name))
         try:
             commands = compile_commands(self.call, source, self.databases, self.contents)
-            always = [str(source), *precompiled_headers(commands)]
+            responses, binaries = named_inputs(commands)
+            always = [str(source), *binaries]
             if self.call.config_file:
                 always.append(os.path.abspath(self.call.config_file))
-        except (NotCacheable, ValueError, KeyError):
+        except (NotCacheable, OSError, ValueError, KeyError):
+            self.store.count("bypassed")
             return subprocess.run([self.tool, *self.call.command_for(name)], check=False).returncode
         checkout = Checkout(source)
-        key = self.key(source, commands, checkout)
+        key = self.key(source, commands, responses, checkout)
         results = self.store.load(key)
         for result in results:
             paths = [checkout.local(p) for p in result["read"]]
@@ -254,9 +267,11 @@ class Checker:
         # A missing header is not among the files read, so its later arrival would go unseen.
         broken = done.returncode not in (0, 1) or "clang-diagnostic-error" in done.stdout
         if headers is None or broken:
+            self.store.count("unstored")
             return done.returncode
         read = {*always, *(h.lstrip(".").removeprefix(" ") for h in headers)}
         if not all(os.path.isabs(p) for p in read) or changed_since(read, started):
+            self.store.count("unstored")
             return done.returncode
         read = sorted(read)
         result = {"read": [checkout.generic(p) for p in read], "state": state_digest(read, checkout, Contents()),
@@ -305,7 +320,8 @@ def stats(store):
         path = store.root / name
         return path.stat().st_size if path.exists() else 0
     files = store.files()
-    print(f"{size('hits')} hits, {size('misses')} misses, {len(files)} files checked, "
+    print(f"{size('hits')} hits, {size('misses')} misses ({size('unstored')} not kept), "
+          f"{size('bypassed')} not cacheable, {len(files)} files checked, "
           f"{sum(p.stat().st_size for p in files) / 1e6:.0f} MB in {store.root}")
     return 0
 
