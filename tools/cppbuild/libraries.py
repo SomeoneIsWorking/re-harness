@@ -135,8 +135,9 @@ class Libraries:
         build, log = staging / "build", self._store.root / "work" / f".{name}.log"
         project = description.path(library.project) if library.project else source
         maps = self._prefix_maps({name: source})
+        # ccache would return a precompiled header that names an earlier staging directory.
         configure = ["cmake", "-S", project, "-B", build, "-G", "Ninja", *self._toolchain.cmake,
-                     "-DBUILD_SHARED_LIBS=OFF", "-DCMAKE_INSTALL_LIBDIR=lib",
+                     "-DBUILD_SHARED_LIBS=OFF", "-DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON", "-DCMAKE_INSTALL_LIBDIR=lib",
                      f"-DCMAKE_CXX_FLAGS={shlex.join([*self._toolchain.cxx_flags, *maps])}",
                      f"-DCMAKE_C_FLAGS={shlex.join([*self._toolchain.c_flags, *maps])}",
                      *(description.expand(option, source=source) for option in library.options)]

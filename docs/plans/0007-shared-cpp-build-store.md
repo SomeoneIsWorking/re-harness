@@ -63,8 +63,8 @@ container builds named their compiler directly and skipped it.
 - Whether the shared recipes (now `tools/cppbuild/recipes`) replace target-platform's `libraries.json`.
 - The tool runs on Linux hosts only. Players build from source on Windows and macOS too, and releases build on a Mac,
   so a project keeps its CMake files, and two lists of sources, until the tool runs there.
-- Precompiled headers are reused within one tree only. With `-Xclang -fno-pch-timestamp` a second tree
-  hits as well (measured 2026-12-22); RmlUi and SDL are the libraries that use them.
+- Precompiled headers are reused within one tree only, and ccache can return one that names a directory since removed.
+  The store builds its CMake libraries without them (2026-12-22); projects' own CMake trees still use them.
 
 ## Pilot
 
