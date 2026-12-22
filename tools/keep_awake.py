@@ -1,21 +1,20 @@
 #!/usr/bin/env python3
 """Keep another machine awake while agents work on it, and only then.
 
-    keep_awake.py install <ssh host>    copy this file there and start its watcher (a systemd user service)
+    keep_awake.py install <ssh host>    copy this file there and start its watcher (a systemd system service)
     keep_awake.py status  <ssh host>    is the watcher running, and is it holding sleep off now
     keep_awake.py remove  <ssh host>    stop the watcher and take it away
     keep_awake.py watch                 the watcher itself, run on that machine by the service
 
 Work is an open ssh session or a held ~/agents/.heavy.lock. The watcher holds a logind sleep block from the first
-sign of work until GRACE_MINUTES after the last one, so the machine's own idle sleep then applies again. It needs
-no root: the block uses the rights of the user's session on that machine's screen.
+sign of work until GRACE_MINUTES after the last one, so the machine's own idle sleep then applies again. It runs as
+root there, through passwordless sudo: logind may let a user's sleep request through a block that same user holds.
 """
 
 from __future__ import annotations
 
 import argparse
 import fcntl
-import os
 import subprocess
 import sys
 import time
@@ -23,28 +22,28 @@ from pathlib import Path
 
 GRACE_MINUTES = 30
 POLL_SECONDS = 5
-LOCK = Path.home() / "agents" / ".heavy.lock"
+LOCK = Path("agents") / ".heavy.lock"
 UNIT = "agents-keep-awake.service"
-FAR_SCRIPT = "agents/keep_awake.py"
-FAR_UNIT = f".config/systemd/user/{UNIT}"
+FAR_SCRIPT = "/usr/local/lib/agents/keep_awake.py"
+FAR_UNIT = f"/etc/systemd/system/{UNIT}"
 WHO = "agents-keep-awake"
 SERVICE = f"""[Unit]
 Description=Hold off sleep while agents work here
 
 [Service]
-ExecStart=/usr/bin/python3 %h/{FAR_SCRIPT} watch
+ExecStart=/usr/bin/python3 {FAR_SCRIPT} watch --home @HOME@
 Restart=always
 RestartSec=5
 
 [Install]
-WantedBy=default.target
+WantedBy=multi-user.target
 """
 
 
-def lock_held() -> bool:
-    if not LOCK.exists():
+def lock_held(lock: Path) -> bool:
+    if not lock.exists():
         return False
-    with LOCK.open() as handle:
+    with lock.open() as handle:
         try:
             fcntl.flock(handle, fcntl.LOCK_SH | fcntl.LOCK_NB)
         except BlockingIOError:
@@ -53,17 +52,18 @@ def lock_held() -> bool:
 
 
 def ssh_open() -> bool:
-    found = subprocess.run(["pgrep", "-u", str(os.getuid()), "-f", "^sshd-session: .*@"],
+    found = subprocess.run(["pgrep", "-f", "^sshd-session: .*@"],
                            stdout=subprocess.DEVNULL, check=False)
     return found.returncode == 0
 
 
-def watch() -> int:
+def watch(home: Path) -> int:
+    lock = home / LOCK
     block: subprocess.Popen | None = None
     last_work: float | None = None
     while True:
         now = time.monotonic()
-        if lock_held() or ssh_open():
+        if lock_held(lock) or ssh_open():
             last_work = now
         wanted = last_work is not None and now - last_work < GRACE_MINUTES * 60
         if block is not None and block.poll() is not None:
@@ -88,20 +88,21 @@ def far(host: str, command: str, text: str | None = None) -> int:
 
 
 def install(host: str) -> int:
-    return (far(host, f"mkdir -p agents .config/systemd/user && cat > {FAR_SCRIPT}", Path(__file__).read_text())
-            or far(host, f"cat > {FAR_UNIT}", SERVICE)
-            or far(host, f"systemctl --user daemon-reload && systemctl --user enable {UNIT} "
-                         f"&& systemctl --user restart {UNIT}"))
+    return (far(host, f"sudo -n mkdir -p {Path(FAR_SCRIPT).parent} && sudo -n tee {FAR_SCRIPT} >/dev/null",
+                Path(__file__).read_text())
+            or far(host, f'sed "s#@HOME@#$HOME#" | sudo -n tee {FAR_UNIT} >/dev/null', SERVICE)
+            or far(host, f"sudo -n systemctl daemon-reload && sudo -n systemctl enable {UNIT} "
+                         f"&& sudo -n systemctl restart {UNIT}"))
 
 
 def status(host: str) -> int:
-    return far(host, f"systemctl --user is-active {UNIT}; systemd-inhibit --list --no-pager | grep {WHO} "
+    return far(host, f"systemctl is-active {UNIT}; systemd-inhibit --list --no-pager | grep {WHO} "
                      "|| echo 'sleep is not held off'")
 
 
 def remove(host: str) -> int:
-    return far(host, f"systemctl --user disable --now {UNIT}; unlink {FAR_UNIT}; unlink {FAR_SCRIPT}; "
-                     "systemctl --user daemon-reload")
+    return far(host, f"sudo -n systemctl disable --now {UNIT}; sudo -n unlink {FAR_UNIT}; "
+                     f"sudo -n unlink {FAR_SCRIPT}; sudo -n systemctl daemon-reload")
 
 
 def main() -> int:
@@ -113,7 +114,9 @@ def main() -> int:
         command = commands.add_parser(name, help=text)
         command.add_argument("host", help="ssh host name")
         command.set_defaults(run=lambda options, action=action: action(options.host))
-    commands.add_parser("watch", help="run the watcher on this machine").set_defaults(run=lambda options: watch())
+    watcher = commands.add_parser("watch", help="run the watcher on this machine")
+    watcher.add_argument("--home", type=Path, default=Path.home(), help="home that holds agents/.heavy.lock")
+    watcher.set_defaults(run=lambda options: watch(options.home))
     options = parser.parse_args()
     return options.run(options)
 
