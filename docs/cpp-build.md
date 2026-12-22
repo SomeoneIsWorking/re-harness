@@ -73,6 +73,13 @@ a missing one is refused with the command that installs it. Work on the tool its
 `CC` with `CXX`, `CFLAGS`, `CXXFLAGS` and `LDFLAGS` apply to Linux builds and are part of every key. The compiler and
 C library are too, so a container may share the store with its host.
 
+`cpp-build run` builds the project's product with the player profile in `build/run` and starts it in the project's
+directory, with the variables of the product's `run_environment` set. `--built` starts the one already there. A
+project's `run.sh` is then `exec uv run --frozen cpp-build run -- "$@"`.
+
+`--platform linux-release` builds with target-platform's pinned Clang against its Ubuntu 22.04 sysroot instead of this
+machine's compiler and libraries: no container, no root, glibc 2.35 and newer.
+
 ## Rules it keeps
 
 - **Key.** An entry's key covers the content of its inputs, its description and options, the compiler, target and

@@ -24,6 +24,9 @@ ANDROID_COMPILE = ["-DANDROID", "-fdata-sections", "-ffunction-sections", "-funw
 ANDROID_LINK = ["-Wl,--build-id=sha1", "-Wl,--no-rosegment", "-Wl,--no-undefined-version", "-Wl,--fatal-warnings",
                 "-Wl,--no-undefined", "-Wl,--gc-sections", "-Qunused-arguments"]
 ANDROID_LIBRARIES = ["-latomic", "-lm"]
+# target-platform's Ubuntu 22.04 sysroot and pinned Clang: a Linux build that needs nothing installed.
+LINUX_RELEASE = "linux-release"
+LINUX_RELEASE_LINK = ["-fuse-ld=lld", "--rtlib=libgcc", "--unwindlib=libgcc", "-static-libstdc++"]
 WINDOWS_LIBRARIES = ["-lkernel32", "-luser32", "-lgdi32", "-lwinspool", "-lshell32", "-lole32", "-loleaut32",
                      "-luuid", "-lcomdlg32", "-ladvapi32"]
 
@@ -95,6 +98,11 @@ def _prefix_identity(prefix: Path | None) -> str:
     return receipt.read_text() if receipt.is_file() else prefix.parent.name
 
 
+def system(platform: str) -> str:
+    """The operating system a build for `platform` runs on, which a build.toml's `on` tables name."""
+    return platform.removesuffix("-release")
+
+
 def select(platform: str, profile: str, target_platform: Path | None, store, hashes) -> Toolchain:
     host.require(["git", "ninja", "cmake"])
     native = host.native() if platform == "linux" else None
@@ -114,6 +122,15 @@ def select(platform: str, profile: str, target_platform: Path | None, store, has
         link += native.link_flags
         extra = [native.identity]
         definitions += [f"-DCMAKE_C_COMPILER={c}", f"-DCMAKE_CXX_COMPILER={cxx}"]
+    elif platform == LINUX_RELEASE:
+        if "LINUX_SYSROOT" not in values:
+            raise Refused("a Linux release build needs a target-platform dependency that provisions linux-release")
+        programs = Path(values["LLVM_MINGW_ROOT"]) / "bin"
+        c, cxx, archiver = (str(programs / name) for name in ("clang", "clang++", "llvm-ar"))
+        target = ["--target=x86_64-linux-gnu", f"--sysroot={values['LINUX_SYSROOT']}"]
+        cxx_flags = ["-stdlib=libc++"]
+        link += LINUX_RELEASE_LINK
+        extra = [Path(values["LINUX_SYSROOT"]).parent.name]
     elif platform == "windows":
         if "LLVM_MINGW_ROOT" not in values:
             raise Refused("a Windows build needs a target-platform dependency")
@@ -141,9 +158,9 @@ def select(platform: str, profile: str, target_platform: Path | None, store, has
     definitions += [f"-DCMAKE_{language}_FLAGS_{build_type.upper()}={optimization}" for language in ("C", "CXX")]
     definitions += [f"-DCMAKE_BUILD_TYPE={build_type}",
                     *(f"-DCMAKE_{language}_COMPILER_LAUNCHER={found}" for language in ("C", "CXX") if found)]
-    if link and platform == "linux":
+    if link and system(platform) == "linux":
         definitions += [f"-DCMAKE_{kind}_LINKER_FLAGS={shlex.join(link)}" for kind in ("EXE", "SHARED", "MODULE")]
-    return Toolchain(platform, profile, launcher, c, cxx, archiver, resource_compiler, target, flags, c_flags,
+    return Toolchain(system(platform), profile, launcher, c, cxx, archiver, resource_compiler, target, flags, c_flags,
                      cxx_flags, link, libraries, prefix, definitions,
                      digest([platform, compiler, [t for t in target if not t.startswith("--sysroot")], flags, link,
                              extra, _prefix_identity(prefix)]))

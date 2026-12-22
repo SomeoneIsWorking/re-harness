@@ -1,7 +1,7 @@
 ---
 id: 0011
 title: Builds depend less on Python
-status: planned
+status: in-progress
 created: 2026-12-22
 ---
 
@@ -10,9 +10,10 @@ created: 2026-12-22
 ## Request
 
 The user, 2026-12-22 (desktop), floats making builds need less Python and moving that part to tooling of their own.
-A maybe, so nothing is started.
+A maybe at first.
 
-Later that day, looking at Tekken 3: its Python has no purpose the user can name, and it may not be needed at all.
+Later that day, looking at Tekken 3: its Python has no purpose the user can name, and it may not be needed at all. Asked whether to start with the part below that needs no
+rewrite, the user left the decision to the agent, which starts it; the native executable waits for the order below.
 
 ## Where a build uses Python now
 
@@ -46,6 +47,14 @@ host system, in place of uv, Python and a package.
 
 The format of `build.toml` and the store is still changing under plan 0007. Rewriting the tool is cheapest once it also
 runs on Windows and macOS hosts and more than one project family uses it.
+
+## Steps
+
+- [x] `cpp-build run` builds a product and starts it (`docs/cpp-build.md`)
+- [ ] Tekken 3's `run.sh` uses it on Linux; `provision_executable.py` is gone and the game reads the disc itself
+- [ ] psxport's other titles follow
+- [ ] The build tool runs on Windows and macOS hosts, and the launcher's Python goes with the CMake files
+- [ ] One native executable
 
 ## Open
 

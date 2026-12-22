@@ -159,6 +159,8 @@ class Libraries:
 
     def _native(self, description, name, library) -> Built:
         public, private = self._uses(description, library.uses), self._uses(description, library.private_uses)
+        if library.pkg_config and self._toolchain.target:
+            raise Refused(f"{description.file}: library {name} asks this machine's pkg-config, which knows no other target")
         packages = {package: [_pkg_config(package, "--modversion"), _pkg_config(package, "--cflags"),
                               _pkg_config(package, "--libs")] for package in library.pkg_config}
         inputs = {path: description.existing(path).resolve() for path in library.inputs}

@@ -2,6 +2,7 @@
 """cpp_build.py: build a C++ project against one shared store of libraries, without CMake in the project.
 
     cpp_build.py build [--project DIR] [--platform P] [--profile P] [--build DIR] [--target NAME] [--jobs N]
+    cpp_build.py run [--target NAME] [--built] [-- ARGUMENT...]  build a product for playing and start it
     cpp_build.py add NAME (--git URL [--ref REF] | --url URL)   declare a dependency and lock it
     cpp_build.py remove NAME                                    drop it from build.toml and build.lock
     cpp_build.py update [NAME...]                               lock what the declared refs are now
@@ -36,29 +37,55 @@ def open_store():
 
 
 def build(args):
+    build_products(args)
+    return 0
+
+
+def build_products(args):
+    """Builds what `args` asks for; returns the project's description and each product's binary."""
     started = time.monotonic()
     root = args.project.resolve()
     tree = (root / (args.build or Path("build") / (args.profile if args.platform == "linux" else args.platform)))
     refuse_cmake_tree(tree)
     store = open_store()
-    graph = dependencies.Graph(store, root, args.platform)
+    graph = dependencies.Graph(store, root, toolchain.system(args.platform))
     products = graph.project.products()
     if unknown := sorted(set(args.target) - set(products)):
         raise Refused(f"no product {', '.join(unknown)}; build.toml has: {', '.join(products) or 'none'}")
     hashes = FileHashes(store.root / "hashes" / f"{root.name}.json")
     tools = toolchain.select(args.platform, args.profile, graph.target_platform(), store, hashes)
     libraries = Libraries(store, graph, tools, hashes, args.jobs)
+    outputs = {}
     try:
         for name in args.target or products:
             maker = ProductBuild(graph, libraries, tools, tree, args.jobs, args.icon)
-            output, compiled = maker.run(name, products[name])
+            outputs[name], compiled = maker.run(name, products[name])
             shared = ", ".join(f"{library} {count}" for library, count in libraries.compiled.items()) or "none"
-            print(f"[{name}] {output}: {compiled} compiled; libraries compiled: {shared}; "
+            print(f"[{name}] {outputs[name]}: {compiled} compiled; libraries compiled: {shared}; "
                   f"{time.monotonic() - started:.1f} s")
     finally:
         libraries.close()
         hashes.save()
-    return 0
+    return graph.project, outputs
+
+
+def run(args):
+    """Builds one product and becomes it, in the project's directory."""
+    root = args.project.resolve()
+    project = dependencies.Graph(open_store(), root, "linux").project
+    products = project.products()
+    if len(args.target or products) != 1:
+        raise Refused(f"name one product with --target; build.toml has: {', '.join(products) or 'none'}")
+    name = next(iter(args.target or products))
+    if name not in products:
+        raise Refused(f"no product {name}; build.toml has: {', '.join(products) or 'none'}")
+    program = root / args.build / "bin" / name
+    if not (args.built and program.is_file()):
+        program = build_products(args)[1][name]
+    environment = {key: project.expand(value) for key, value in products[name].run_environment.items()}
+    sys.stdout.flush()
+    os.chdir(root)
+    os.execve(program, [str(program), *args.arguments], {**os.environ, **environment})
 
 
 def show_list(args):
@@ -125,16 +152,26 @@ def main(argv=None):
         if project:
             sub.add_argument("--project", type=lambda p: Path(p).resolve(), default=Path.cwd(),
                              help="directory with build.toml (default: here)")
-            sub.add_argument("--platform", choices=PLATFORMS, default="linux")
+            if name not in ("build", "run"):
+                sub.add_argument("--platform", choices=PLATFORMS, default="linux")
         return sub
 
     builder = command("build", build, "build the project's products")
+    builder.add_argument("--platform", choices=(*PLATFORMS, toolchain.LINUX_RELEASE), default="linux",
+                         help="linux: this machine's compiler; linux-release: a pinned one for glibc 2.35 and newer")
     builder.add_argument("--profile", choices=tuple(toolchain.PROFILES), default="agent",
                          help="agent: optimized with line tables; player: optimized; debug (default: agent)")
     builder.add_argument("--build", type=Path, help="build tree (default: build/<profile>, or build/<platform>)")
     builder.add_argument("--target", action="append", default=[], help="a product (default: all)")
     builder.add_argument("--jobs", "-j", type=int, default=len(os.sched_getaffinity(0)))
     builder.add_argument("--icon", type=lambda p: Path(p).resolve(), help="Windows executable icon (.ico)")
+    runner = command("run", run, "build a product for playing and start it")
+    runner.add_argument("--target", type=lambda name: [name], default=[], help="the product (default: the only one)")
+    runner.add_argument("--built", action="store_true", help="start the one already built, when there is one")
+    runner.add_argument("--jobs", "-j", type=int, default=len(os.sched_getaffinity(0)))
+    runner.add_argument("arguments", nargs="*", help="passed to the product; put -- before them")
+    # Its own tree: build/player may be a CMake one.
+    runner.set_defaults(platform="linux", profile="player", build=Path("build/run"), icon=None)
     adder = command("add", add, "declare a dependency and lock it")
     adder.add_argument("name")
     source = adder.add_mutually_exclusive_group(required=True)

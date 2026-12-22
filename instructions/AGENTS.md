@@ -157,7 +157,8 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 ## Tooling
 
 - `./run.sh` launches the one intended product with zero arguments and is the fresh-clone setup
-  path; it is a shim (`exec uv run --frozen python bootstrap.py "$@"`). Agents never run it; check
+  path; it is a shim (`exec uv run --frozen python bootstrap.py "$@"`, or `cpp-build run` where the
+  project builds with it: re-harness `docs/cpp-build.md`). Agents never run it; check
   the product with headless, silent maintainer tools that reuse the same build modules.
 - Python runs in one locked environment (`pyproject.toml`/`uv.lock`, `uv run --frozen`); a bare
   `python3` in project tooling is a defect. Project tooling is modular Python, not shell.

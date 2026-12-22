@@ -90,6 +90,8 @@ class Product:
     values: dict[str, str] = field(default_factory=dict)
     templates: list[Template] = field(default_factory=list)
     generate: list[Generate] = field(default_factory=list)
+    # Set for `cpp_build run`; `{name}` is a dependency's checkout.
+    run_environment: dict[str, str] = field(default_factory=dict)
 
 
 KINDS = {"native": Native, "cmake": CMake, "pinned": Pinned}
