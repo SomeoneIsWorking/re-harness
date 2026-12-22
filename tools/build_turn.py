@@ -5,12 +5,18 @@
     build_turn.py --jobs 2 <project> <command> ...    for a command that names no -j itself
     build_turn.py --first <project> <command> ...     before the project's own waiting jobs
     build_turn.py --wait 600 <project> <command> ...  give up after 600 s of waiting, exit status 75
+    build_turn.py --alone <project> <command> ...     a timing run: nothing else of the queue beside it
     build_turn.py --list                              what runs, who waits, and what is free
 
-Several jobs run at once. One starts when its jobs fit beside those declared by the running ones, or fit the cores that
-are really idle; after a minute of waiting one idle core is enough. It also needs its memory (--memory, by default
-500 MB per job) above the 2 GB that stay free; when no other job runs, those 2 GB are enough. A job that does not fit
-lets a later one that does go first. Among those that fit, projects alternate: the one whose last turn is oldest goes next, its own jobs in the order they came.
+Several jobs run at once. One starts when the cores it wants were idle over the last seconds, whoever uses the others;
+after a minute of waiting one idle core is enough. Its memory (--memory, by default 500 MB per job) has to be free too,
+beside what the running jobs declared, and nothing starts while programs stall for memory. When no other job runs, the
+machine's reserve is enough. A job that does not fit lets a later one that does go first. Among those that fit,
+projects alternate: the one whose last turn is oldest goes next, its own jobs in the order they came. An --alone job
+that has waited a minute lets no later job in before it.
+
+~/agents/.build-turns/machine.json holds a machine's limits, all optional: "cores" jobs may use, "free_mb" to leave
+free, and "hold", a command (a list) whose exit status 0 means no new job starts for now.
 
 A turn asked for inside a turn runs at once, as part of it. Nothing is paused or killed. The exit status is the
 command's (128 + the signal's number when one ended it). State is in ~/agents/.build-turns. Linux, standard library only.
@@ -23,13 +29,13 @@ import re
 import subprocess
 import sys
 import time
+from collections import deque
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 GAVE_UP = 75
 INSIDE = "BUILD_TURN"
-RESERVED_MB = 2048
 MB_PER_JOB = 500
 # A waiter this old starts on any idle core.
 PATIENCE_S = 60
@@ -37,6 +43,12 @@ PATIENCE_S = 60
 RAMP_S = 20
 # Memory grows for longer: links come last.
 MEMORY_RAMP_S = 60
+# Idle cores are measured over this time, so a pause between two compiles is not idleness.
+WINDOW_S = 10
+MIN_WINDOW_S = 3
+# Percent of the last 10 s in which some program waited for memory.
+MEMORY_STALL_LIMIT = 10.0
+HOLD_CHECK_S = 5
 JOBS_OPTION = re.compile(r"(?:-j|--jobs|--parallel)(?:=?(\d+))?")
 
 
@@ -49,25 +61,51 @@ class Job:
     first: bool
     asked: float
     started: float = 0.0
+    alone: bool = False
+
+
+@dataclass(frozen=True)
+class Limits:
+    """machine.json."""
+
+    cores: int = os.cpu_count() or 1
+    free_mb: int = 2048
+    hold: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
 class Machine:
+    limits: Limits
     cores: int
     idle_cores: float
+    total_mb: int
     available_mb: int
+    memory_stall: float
 
 
 def fits(job: Job, running: list[Job], machine: Machine, now: float) -> bool:
-    young = [other for other in running if now - other.started < RAMP_S]
-    promised = sum(other.memory_mb for other in running if now - other.started < MEMORY_RAMP_S)
-    if machine.available_mb < RESERVED_MB + (promised + job.memory_mb if running else 0):
+    if running and (job.alone or any(other.alone for other in running)):
         return False
-    wanted = min(job.jobs, machine.cores)
-    if sum(other.jobs for other in running) + wanted <= machine.cores:
+    return _memory_fits(job, running, machine, now) and _cores_fit(job, running, machine, now)
+
+
+def _memory_fits(job: Job, running: list[Job], machine: Machine, now: float) -> bool:
+    free = machine.limits.free_mb
+    if machine.memory_stall > MEMORY_STALL_LIMIT or machine.available_mb < free:
+        return False
+    if not running:
         return True
-    idle = machine.idle_cores - sum(other.jobs for other in young)
-    return idle >= (1 if now - job.asked >= PATIENCE_S else wanted)
+    promised = sum(other.memory_mb for other in running if now - other.started < MEMORY_RAMP_S)
+    declared = sum(other.memory_mb for other in running)
+    return (machine.available_mb >= free + promised + job.memory_mb
+            and machine.total_mb >= free + declared + job.memory_mb)
+
+
+def _cores_fit(job: Job, running: list[Job], machine: Machine, now: float) -> bool:
+    kept = max(machine.cores - machine.limits.cores, 0)
+    ramping = sum(other.jobs for other in running if now - other.started < RAMP_S)
+    wanted = 1 if now - job.asked >= PATIENCE_S else min(job.jobs, machine.limits.cores)
+    return machine.idle_cores - kept - ramping >= wanted
 
 
 def in_order(waiting: list[Job], last_turns: dict[str, float]) -> list[Job]:
@@ -76,30 +114,57 @@ def in_order(waiting: list[Job], last_turns: dict[str, float]) -> list[Job]:
 
 def next_job(waiting: list[Job], running: list[Job], last_turns: dict[str, float], machine: Machine,
              now: float) -> Job | None:
-    return next((job for job in in_order(waiting, last_turns) if fits(job, running, machine, now)), None)
+    barrier = min((job.asked for job in waiting if job.alone and now - job.asked >= PATIENCE_S), default=now)
+    return next((job for job in in_order(waiting, last_turns)
+                 if job.asked <= barrier and fits(job, running, machine, now)), None)
 
 
 class CpuMeter:
-    """Idle cores since the previous reading."""
+    """Idle cores over the last WINDOW_S seconds."""
 
     def __init__(self):
-        self._last = self._read()
+        self._readings = deque([self._read()])
 
     @staticmethod
-    def _read() -> tuple[int, int]:
+    def _read() -> tuple[float, int, int]:
         ticks = [int(value) for value in Path("/proc/stat").read_text().split("\n", 1)[0].split()[1:9]]
-        return ticks[3] + ticks[4], sum(ticks)
+        return time.monotonic(), ticks[3] + ticks[4], sum(ticks)
 
-    def idle_cores(self) -> float:
-        idle, total = self._read()
-        before_idle, before_total = self._last
-        self._last = idle, total
-        return (idle - before_idle) / max(total - before_total, 1) * (os.cpu_count() or 1)
+    def idle_cores(self) -> float | None:
+        """None while the readings cover too little time."""
+        self._readings.append(self._read())
+        while self._readings[-1][0] - self._readings[1][0] >= WINDOW_S:
+            self._readings.popleft()
+        (since, idle, total), (now, idle_now, total_now) = self._readings[0], self._readings[-1]
+        if now - since < MIN_WINDOW_S:
+            return None
+        return (idle_now - idle) / max(total_now - total, 1) * (os.cpu_count() or 1)
 
 
-def available_mb() -> int:
-    found = re.search(r"^MemAvailable:\s+(\d+)", Path("/proc/meminfo").read_text(), re.M)
-    return int(found[1]) // 1024
+def machine_now(limits: Limits, idle_cores: float) -> Machine:
+    memory = {name: int(size) // 1024 for name, size in
+              re.findall(r"^(\w+):\s+(\d+)", Path("/proc/meminfo").read_text(), re.M)}
+    try:
+        stall = re.search(r"some avg10=([\d.]+)", Path("/proc/pressure/memory").read_text())
+    except OSError:  # a kernel without pressure accounting
+        stall = None
+    return Machine(limits, os.cpu_count() or 1, idle_cores, memory["MemTotal"], memory["MemAvailable"],
+                   float(stall[1]) if stall else 0.0)
+
+
+class Hold:
+    """Whether the machine's own command says no job may start now."""
+
+    def __init__(self, command: tuple[str, ...]):
+        self._command = command
+        self._checked = float("-inf")
+        self._held = False
+
+    def __call__(self) -> bool:
+        if self._command and time.monotonic() - self._checked >= HOLD_CHECK_S:
+            self._held = subprocess.run(self._command, stdout=subprocess.DEVNULL, check=False).returncode == 0
+            self._checked = time.monotonic()
+        return self._held
 
 
 class Turns:
@@ -109,6 +174,13 @@ class Turns:
     def __init__(self, folder: Path):
         self._folder = folder
         folder.mkdir(parents=True, exist_ok=True)
+
+    def limits(self) -> Limits:
+        file = self._folder / "machine.json"
+        if not file.is_file():
+            return Limits()
+        values = json.loads(file.read_text())
+        return Limits(**{**values, "hold": tuple(values.get("hold", ()))})
 
     @contextmanager
     def deciding(self):
@@ -158,36 +230,41 @@ class Turns:
     @staticmethod
     def _write(file, job: Job) -> None:
         file.seek(0)
-        file.write(json.dumps(asdict(job)))
+        # A waiter started before `alone` existed can still read a job without it.
+        file.write(json.dumps({name: value for name, value in asdict(job).items() if name != "alone" or value}))
         file.truncate()
         file.flush()
 
     def _wait(self, path: Path, mine, job: Job, patience: float | None) -> Path | None:
         """The job's file once it may run."""
-        meter = CpuMeter()
+        limits = self.limits()
+        meter, held = CpuMeter(), Hold(limits.hold)
         while True:
             time.sleep(1)
-            machine = Machine(os.cpu_count() or 1, meter.idle_cores(), available_mb())
-            with self.deciding():
-                waiting = self.read("waiting")
-                chosen = next_job(list(waiting.values()), list(self.read("running").values()), self.last_turns(),
-                                  machine, time.time())
-                if chosen is not None and waiting.get(path) == chosen:
-                    self._write(mine, Job(**{**asdict(job), "started": time.time()}))
-                    (self._folder / f"{job.project}.last").touch()
-                    return path.rename(path.with_suffix(".running"))
+            idle = meter.idle_cores()
+            if idle is not None and not held():
+                with self.deciding():
+                    waiting = self.read("waiting")
+                    chosen = next_job(list(waiting.values()), list(self.read("running").values()), self.last_turns(),
+                                      machine_now(limits, idle), time.time())
+                    if chosen is not None and waiting.get(path) == chosen:
+                        self._write(mine, replace(job, started=time.time()))
+                        (self._folder / f"{job.project}.last").touch()
+                        return path.rename(path.with_suffix(".running"))
             if patience is not None and time.time() - job.asked >= patience:
                 return None
 
     def show(self) -> None:
-        meter = CpuMeter()
-        time.sleep(1)
-        now = time.time()
-        print(f"{meter.idle_cores():.1f} of {os.cpu_count()} cores idle, {available_mb()} MB available")
+        limits, meter = self.limits(), CpuMeter()
+        time.sleep(MIN_WINDOW_S)
+        machine, now = machine_now(limits, meter.idle_cores() or 0.0), time.time()
+        print(f"{machine.idle_cores:.1f} of {machine.cores} cores idle, jobs may use {limits.cores}; "
+              f"{machine.available_mb} MB available, {limits.free_mb} stay free; "
+              f"memory stalls {machine.memory_stall:.0f}%{'; on hold' if Hold(limits.hold)() else ''}")
         for job in self.read("running").values():
-            print(f"runs    {job.project}  -j{job.jobs}  {int(now - job.started)} s  {job.command}")
+            print(f"runs    {job.project}  -j{job.jobs}{' alone' if job.alone else ''}  {int(now - job.started)} s  {job.command}")
         for job in in_order(list(self.read("waiting").values()), self.last_turns()):
-            print(f"waits   {job.project}  -j{job.jobs}  {int(now - job.asked)} s  {job.command}")
+            print(f"waits   {job.project}  -j{job.jobs}{' alone' if job.alone else ''}  {int(now - job.asked)} s  {job.command}")
 
 
 def jobs_named(command: list[str]) -> int | None:
@@ -212,6 +289,7 @@ def main() -> int:
     parser.add_argument("--jobs", type=int, help="cores the command uses (default: the -j it names)")
     parser.add_argument("--memory", type=int, metavar="MB", help=f"memory it needs (default: {MB_PER_JOB} per job)")
     parser.add_argument("--first", action="store_true", help="go before the project's own waiting jobs")
+    parser.add_argument("--alone", action="store_true", help="run with no other job of the queue beside it")
     parser.add_argument("--wait", type=float, metavar="SECONDS", help="give up when no turn came in this time")
     parser.add_argument("project", nargs="?", type=project_name)
     parser.add_argument("command", nargs=argparse.REMAINDER)
@@ -228,7 +306,7 @@ def main() -> int:
     if os.environ.get(INSIDE):
         return subprocess.run(args.command, check=False).returncode
     memory = args.memory if args.memory is not None else jobs * MB_PER_JOB
-    job = Job(args.project, " ".join(args.command)[:200], jobs, memory, args.first, time.time())
+    job = Job(args.project, " ".join(args.command)[:200], jobs, memory, args.first, time.time(), alone=args.alone)
     return turns.run(job, args.command, args.wait)
 
 

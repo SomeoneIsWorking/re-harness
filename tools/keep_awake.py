@@ -6,7 +6,7 @@
     keep_awake.py remove  <ssh host>    stop the watcher and take it away
     keep_awake.py watch                 the watcher itself, run on that machine by the service
 
-Work is an open ssh session or a held ~/agents/.heavy.lock. The watcher holds a logind sleep block from the first
+Work is an open ssh session, a running job of build_turn.py or a held ~/agents/.heavy.lock. The watcher holds a logind sleep block from the first
 sign of work until GRACE_MINUTES after the last one, so the machine's own idle sleep then applies again. It runs as
 root there, through passwordless sudo: logind may let a user's sleep request through a block that same user holds.
 """
@@ -23,6 +23,8 @@ from pathlib import Path
 GRACE_MINUTES = 30
 POLL_SECONDS = 5
 LOCK = Path("agents") / ".heavy.lock"
+# build_turn.py: one file per running job, locked while it runs.
+JOBS = Path("agents") / ".build-turns"
 UNIT = "agents-keep-awake.service"
 FAR_SCRIPT = "/usr/local/lib/agents/keep_awake.py"
 FAR_UNIT = f"/etc/systemd/system/{UNIT}"
@@ -41,14 +43,18 @@ WantedBy=multi-user.target
 
 
 def lock_held(lock: Path) -> bool:
-    if not lock.exists():
-        return False
-    with lock.open() as handle:
-        try:
+    try:
+        with lock.open() as handle:
             fcntl.flock(handle, fcntl.LOCK_SH | fcntl.LOCK_NB)
-        except BlockingIOError:
-            return True
+    except BlockingIOError:
+        return True
+    except FileNotFoundError:
+        pass
     return False
+
+
+def job_running(home: Path) -> bool:
+    return lock_held(home / LOCK) or any(lock_held(job) for job in (home / JOBS).glob("*.running"))
 
 
 def ssh_open() -> bool:
@@ -58,12 +64,11 @@ def ssh_open() -> bool:
 
 
 def watch(home: Path) -> int:
-    lock = home / LOCK
     block: subprocess.Popen | None = None
     last_work: float | None = None
     while True:
         now = time.monotonic()
-        if lock_held(lock) or ssh_open():
+        if job_running(home) or ssh_open():
             last_work = now
         wanted = last_work is not None and now - last_work < GRACE_MINUTES * 60
         if block is not None and block.poll() is not None:
@@ -115,7 +120,7 @@ def main() -> int:
         command.add_argument("host", help="ssh host name")
         command.set_defaults(run=lambda options, action=action: action(options.host))
     watcher = commands.add_parser("watch", help="run the watcher on this machine")
-    watcher.add_argument("--home", type=Path, default=Path.home(), help="home that holds agents/.heavy.lock")
+    watcher.add_argument("--home", type=Path, default=Path.home(), help="home that holds agents/")
     watcher.set_defaults(run=lambda options: watch(options.home))
     options = parser.parse_args()
     return options.run(options)

@@ -21,7 +21,8 @@ script skipped the step that fetches them, and the build stopped because gpu2d w
    restarts it only when idle. It is tracked in the project and replaces the agents' own scripts.
 3. **Builds share a machine without waiting for nothing.** The user's rule of 2026-09-30: no queue keeps a build waiting
    while cores are idle; a cap on a build's jobs is fine. `tools/build_turn.py` starts a job as soon as its cores and
-   memory are free, several at once, with projects alternating. One lock per machine, as in the Ally's `turn.py` and
+   memory are measured free, several at once, with projects alternating; each machine sets what stays free.
+   One lock per machine, as in the Ally's `turn.py` and
    openSU's `heavy.lock`, breaks the rule.
 
 A project on the shared store (plan 0007) gets the first for its libraries already: a build restores what its lock names.
