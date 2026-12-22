@@ -35,14 +35,17 @@ RecompLauncher installs a port straight from its GitHub releases. Its guide is t
 whole before writing the file: `docs/ADD-SUPPORT.md`, `docs/DEVELOPERS.md` and `docs/SETUP-INPUTS.md` in
 `elripalda/RecompLauncher`, with the schema beside them. What a port needs:
 
-- `packaging/recomplauncher.json`, valid against the schema, in every release download: beside the program at the
-  top of each zip, and at the AppDir root of the AppImage. One only in the repo does nothing.
+- One tracked `recomplauncher.json` at the top of the repository, valid against the schema, which packaging puts in
+  every release download: beside the program at the top of each zip, and at the AppDir root of the AppImage.
+  RecompLauncher reads only the one in the download; Quiver Launcher reads the repository's, and finds it only at
+  the top of the default branch (`GET api.quiverlauncher.com/api/v1/apps/<slug>/setup-file` shows what it has).
 - `start` and the player's copy as a required input with a `check` (`ids`: the disc's serial, or `dumps` with
   verified values). An all-optional list of copies does not count as Easy Setup: a collection lists its games in
   `games`, each naming its own `inputs`, `args` and `saves`.
 - Under the launcher everything the port writes goes to `RECOMPLAUNCHER_DATA`, and `saves` names it. `APPIMAGE` is
   never set there: the AppImage runs unpacked from its `AppRun`, so test it that way.
 - With `RECOMPLAUNCHER=1` the port never checks for updates or replaces itself.
+- A port that starts other programs passes no `RECOMPLAUNCHER*` variable on to them.
 - `RECOMPLAUNCHER_MODE=bigpicture` starts full screen, and `RECOMPLAUNCHER_PAD` picks the first button pictures.
 - `settings` lists the port's main options from its settings file; ids and `saves` entries keep their order for good.
 - File names say system and processor, and a zip holds only what the player runs.
