@@ -15,6 +15,9 @@ description: Ship any product — a game port or an original game — through ho
   `project-state.md` says why one is inapplicable, and it configures, builds, lints, tests and
   packages through the project's own tooling owners. A project that releases locally keeps no
   workflows.
+- A C++ release built locally passes `tidy_cache.py release <repo> -p <build tree>` before its tag is made: clang-tidy
+  with the static analyzer, which everyday checks leave out, over what changed since the last tag. The project's
+  release tool calls it, so that no one has to remember it.
 - Where each platform builds:
   - Linux and Windows on the user's own Linux machines (the user-records devices file names them), never on
     hosted CI. Windows is cross-compiled with llvm-mingw (Clang for the MinGW

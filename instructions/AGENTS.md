@@ -133,7 +133,7 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 - clang-tidy runs on the changed sources of the project being changed, never on a whole project or its
   dependencies unless the user asks. Call it as `clang-tidy` from PATH, never by absolute path: that one is
   `tidy_cache.py`, which answers at once for a file whose inputs are unchanged. It leaves out the slow
-  `clang-analyzer-*` checks; a release check runs them with `TIDY_ANALYZER=1`.
+  `clang-analyzer-*` checks, which `tidy_cache.py release` runs before a release (`release`).
 - State lives in classes in project namespaces with RAII; no project functions in the global
   namespace, no C facade over a class, no `extern` globals, no function-local `static`
   (`cpp_policy.py` reports global-namespace functions, `extern` declarations and function-local

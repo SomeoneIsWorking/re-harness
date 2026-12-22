@@ -37,5 +37,6 @@ A header edit still repeats the check of every file that includes it.
   for C++20 modules, were left out at first; they are read now
 - [ ] opensu's repeat lint of an unchanged tree measured again with that fix
 - [ ] Other checks that run in containers reach the cache
+- [ ] The release tools of projects that release locally call `tidy_cache.py release`; psxport's covers the PSX titles
 - [ ] Repos whose checker names an absolute clang-tidy, or whose CMake cache holds one, use the one on PATH
 - [ ] A week of `tidy_cache.py stats` and transcript times compared with the measurement above

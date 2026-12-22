@@ -2,6 +2,8 @@
 """tidy_cache.py: clang-tidy that checks a file again only when something the check reads has changed.
 
     clang-tidy [clang-tidy options] FILE...     when installed under that name (`build_cache.py install`)
+    tidy_cache.py release REPO -p BUILD         a release's check: the sources changed since the last tag, analyzer
+                                                included; exits 1 on a finding
     tidy_cache.py stats                         hits, misses, calls it could not cache, and size
     tidy_cache.py gc [--days N]                 remove results unused for N days (default 30)
     tidy_cache.py --help                        this text
@@ -11,7 +13,7 @@ A result is reused when the clang-tidy binary, its options, the file's compile c
 one repository share results. A call the cache does not understand (--fix, --export-fixes, --list-checks, ...) goes
 to the real clang-tidy unchanged, as does everything when TIDY_CACHE_DISABLE is set.
 The Clang static analyzer (clang-analyzer-*) is left out, as it takes most of the time and finds little (re-harness
-plan 0009). TIDY_ANALYZER=1, or a --checks option that names it, brings it in; a release check runs with it.
+plan 0009). `release`, TIDY_ANALYZER=1 or a --checks option that names it brings it in.
 A header created later that would be found before the one used is not noticed, as in ccache's direct mode.
 Results live in $TIDY_CACHE_DIR, else ~/.cache/tidy-cache. Standard library only.
 """
@@ -26,6 +28,7 @@ import sys
 import tempfile
 import time
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 NAME = "clang-tidy"
@@ -33,6 +36,7 @@ FORMAT = 1
 RESULTS_PER_KEY = 8
 MAX_RESPONSE_FILES = 64
 ANALYZER = "clang-analyzer"
+HEADERS = (".h", ".hh", ".hpp", ".hxx", ".inl", ".inc")
 # Options that only select or filter findings; any other one sends the call to the real tool.
 VALUED = frozenset({"p", "checks", "warnings-as-errors", "header-filter", "exclude-header-filter", "config-file",
                     "config", "extra-arg", "extra-arg-before", "removed-arg", "format-style", "line-filter"})
@@ -347,15 +351,74 @@ def gc(store, days):
     return 0
 
 
+def git(repo, *arguments):
+    done = subprocess.run(["git", "-C", str(repo), *arguments], capture_output=True, text=True, check=False)
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def release_units(repo, database):
+    """The units changed since the last tag, and one unit that names each changed header; every unit without a tag."""
+    units = {os.path.realpath(os.path.join(e["directory"], e["file"])) for e in json.loads(database.read_text())}
+    tag = git(repo, "describe", "--tags", "--abbrev=0")
+    listed = git(repo, "diff", "--name-only", "--diff-filter=d", tag, "--") if tag else git(repo, "ls-files")
+    tracked = {os.path.realpath(repo / name) for name in git(repo, "ls-files").splitlines()}
+    changed = {os.path.realpath(repo / name) for name in listed.splitlines()}
+    chosen, own = units & changed, sorted(units & tracked)
+    texts = {unit: Path(unit).read_text(errors="replace") for unit in own}
+    unchecked = []
+    for header in sorted(path for path in changed if path.endswith(HEADERS)):
+        name = os.path.basename(header)
+        users = [unit for unit in own if name in texts[unit]]
+        if not users:
+            unchecked.append(os.path.relpath(header, repo))
+        elif not chosen.intersection(users):
+            chosen.add(users[0])
+    return tag, sorted(chosen), unchecked
+
+
+def release(repo, build, jobs):
+    database = build / "compile_commands.json"
+    if not database.is_file():
+        print(f"tidy_cache: {database} is missing; configure the build with CMAKE_EXPORT_COMPILE_COMMANDS",
+              file=sys.stderr)
+        return 2
+    tag, units, unchecked = release_units(repo.resolve(), database)
+    print(f"{len(units)} units {'changed since ' + tag if tag else 'in all, as there is no tag'}", flush=True)
+    for header in unchecked:
+        print(f"not checked, no unit names it: {header}")
+    # Under its other name this file is the front end.
+    front = [sys.executable, "-c", "import sys, tidy_cache; sys.exit(tidy_cache.tidy(sys.argv[1:]))"]
+    environment = {**os.environ, "TIDY_ANALYZER": "1", "PYTHONPATH": str(Path(__file__).resolve().parent)}
+
+    def check(unit):
+        return subprocess.run([*front, "-p", str(build), "--quiet", unit], env=environment, capture_output=True,
+                              text=True, errors="replace", check=False)
+
+    failed = 0
+    with ThreadPoolExecutor(jobs) as pool:
+        for unit, done in zip(units, pool.map(check, units), strict=True):
+            if done.returncode != 0:
+                failed += 1
+                print(f"FAILED {os.path.relpath(unit, repo.resolve())}\n{done.stdout or done.stderr}", flush=True)
+    print(f"{len(units) - failed} of {len(units)} units passed, analyzer included")
+    return 1 if failed else 0
+
+
 def main(argv=None):
     if Path(sys.argv[0]).name == NAME:
         return tidy(sys.argv[1:] if argv is None else argv)
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
+    releaser = commands.add_parser("release", help="check what changed since the last tag, analyzer included")
+    releaser.add_argument("repo", type=Path)
+    releaser.add_argument("-p", dest="build", type=Path, required=True, help="build tree with compile_commands.json")
+    releaser.add_argument("-j", dest="jobs", type=int, default=2, help="files checked at once (default 2)")
     commands.add_parser("stats", help="hits, misses and size")
     collector = commands.add_parser("gc", help="remove results not used lately")
     collector.add_argument("--days", type=int, default=30)
     args = parser.parse_args(argv)
+    if args.command == "release":
+        return release(args.repo, args.build, args.jobs)
     store = Store(cache_root())
     return stats(store) if args.command == "stats" else gc(store, args.days)
 

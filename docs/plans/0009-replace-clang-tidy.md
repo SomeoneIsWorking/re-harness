@@ -31,5 +31,6 @@ values, divisions by zero and the like.
 ## Decision
 
 Asked on 2026-12-22, the user left the choice to the agent. clang-tidy stays. `tools/tidy_cache.py` leaves the
-analyzer out of everyday checks and `TIDY_ANALYZER=1` runs it for a release. Each repo's `.clang-tidy` still names the
-analyzer, so hosted CI, which has no front end, runs it too.
+analyzer out of everyday checks. `tidy_cache.py release` turns it on by itself for a release built here, a step of the
+`release` skill. Each repo's `.clang-tidy` still names the analyzer, so a hosted workflow that runs clang-tidy runs
+it too.
