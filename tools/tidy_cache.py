@@ -10,6 +10,8 @@ A result is reused when the clang-tidy binary, its options, the file's compile c
 .clang-format that applies, and the content of the file and of each header it included are the same. Checkouts of
 one repository share results. A call the cache does not understand (--fix, --export-fixes, --list-checks, ...) goes
 to the real clang-tidy unchanged, as does everything when TIDY_CACHE_DISABLE is set.
+The Clang static analyzer (clang-analyzer-*) is left out, as it takes most of the time and finds little (re-harness
+plan 0009). TIDY_ANALYZER=1, or a --checks option that names it, brings it in; a release check runs with it.
 A header created later that would be found before the one used is not noticed, as in ccache's direct mode.
 Results live in $TIDY_CACHE_DIR, else ~/.cache/tidy-cache. Standard library only.
 """
@@ -30,6 +32,7 @@ NAME = "clang-tidy"
 FORMAT = 1
 RESULTS_PER_KEY = 8
 MAX_RESPONSE_FILES = 64
+ANALYZER = "clang-analyzer"
 # Options that only select or filter findings; any other one sends the call to the real tool.
 VALUED = frozenset({"p", "checks", "warnings-as-errors", "header-filter", "exclude-header-filter", "config-file",
                     "config", "extra-arg", "extra-arg-before", "removed-arg", "format-style", "line-filter"})
@@ -74,6 +77,8 @@ class Call:
                 self.add_option(argument, pending)
         if not self.files:
             raise NotCacheable("no file")
+        if not os.environ.get("TIDY_ANALYZER"):
+            self.leave_out_analyzer()
 
     def add_option(self, argument, pending):
         name, equals, value = argument.lstrip("-").partition("=")
@@ -92,6 +97,14 @@ class Call:
             self.options.append(argument)
         else:
             raise NotCacheable(argument)
+
+    def leave_out_analyzer(self):
+        given = [option for option in self.options if option.startswith("--checks=")]
+        if given and ANALYZER in given[-1]:
+            return
+        # clang-tidy adds --checks to the configuration's list and takes the last one given.
+        checks = given[-1].removeprefix("--checks=") + "," if given else ""
+        self.options += [f"--checks={checks}-{ANALYZER}-*", "--allow-no-checks"]
 
     def command_for(self, name):
         command = [*self.options]

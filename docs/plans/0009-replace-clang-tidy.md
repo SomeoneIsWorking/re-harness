@@ -1,7 +1,7 @@
 ---
 id: 0009
 title: A replacement for clang-tidy
-status: planned
+status: dropped
 created: 2026-12-22
 ---
 
@@ -24,7 +24,12 @@ CPU for two Lucent files, one run each on a loaded machine:
 The Clang static analyzer is most of the cost. Every other check together costs little more than parsing the file,
 which any replacement that understands C++ has to do too.
 
-## Open points
+Of 1,675 distinct findings in all agent transcripts to that day, 43 came from the analyzer. Most of those were dead
+stores, enum casts and floating-point loop counters; under half were null dereferences, uninitialized or moved-from
+values, divisions by zero and the like.
 
-- Whether the analyzer moves from every change to a rarer run. It is the part that follows paths to null
-  dereferences and leaks, so first count what it has found that the other checks did not.
+## Decision
+
+Asked on 2026-12-22, the user left the choice to the agent. clang-tidy stays. `tools/tidy_cache.py` leaves the
+analyzer out of everyday checks and `TIDY_ANALYZER=1` runs it for a release. Each repo's `.clang-tidy` still names the
+analyzer, so hosted CI, which has no front end, runs it too.
