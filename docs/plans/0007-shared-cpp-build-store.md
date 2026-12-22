@@ -100,7 +100,13 @@ these, no other project moves.
 - [x] The pilot's changes landed by psxport's agent: psxport 0f5a1b84, Tekken 3 7736b2c
 - [x] psxport d7ea4039 and Tekken 3 ed09b1e pin the tool in their `uv.lock`; Tekken 3's agent builds on Linux use it
 - [ ] psxport's other titles do too, and its launcher and release tools build with it
-- [ ] Linux builds against a pinned sysroot and Clang from the store, and a title's AppImage made without a container
+- [x] Linux builds against a pinned sysroot and Clang from the store, and a title's AppImage made without a container:
+  Tekken 3 ed09b1e with `--platform linux-release`, 2026-12-22, packaged on Fedora with psxport's `appimage.py`
+  - The first build took 484 s at -j2 (19 title files, 504 library compiles); newest glibc symbol 2.35; 6.8 MB
+  - In a VS fight (`warp 1/4/7` with Start tapped through the intro) the AppImage and the Fedora build ran the same
+    520,745,347 guest instructions, and two frames of the paused fight match in every pixel
+  - Not yet run on another distribution
+- [ ] psxport's Linux releases made this way in place of `appimage_container.py` (its agent)
 - [ ] Remaining projects moved, their duplicate trees removed
 
 ## Pilot results
