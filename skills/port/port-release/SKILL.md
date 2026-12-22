@@ -28,3 +28,21 @@ contain exactly one identity match, and the previous valid selection is kept on 
 - Minimum API 21 unless a runtime dependency needs more; guard newer calls; prefixes per API and ABI.
 - ARM64 means both Apple Silicon macOS and Android arm64-v8a, each with a real AArch64 backend
   qualified separately (executable memory, icache, ABI, signals, packaging, gameplay).
+
+## RecompLauncher
+
+RecompLauncher installs a port straight from its GitHub releases. Its guide is the owner of the format; read it
+whole before writing the file: `docs/ADD-SUPPORT.md`, `docs/DEVELOPERS.md` and `docs/SETUP-INPUTS.md` in
+`elripalda/RecompLauncher`, with the schema beside them. What a port needs:
+
+- `packaging/recomplauncher.json`, valid against the schema, in every release download: beside the program at the
+  top of each zip, and at the AppDir root of the AppImage. One only in the repo does nothing.
+- `start` and the player's copy as a required input with a `check` (`ids`: the disc's serial, or `dumps` with
+  verified values). An all-optional list of copies does not count as Easy Setup: a collection lists its games in
+  `games`, each naming its own `inputs`, `args` and `saves`.
+- Under the launcher everything the port writes goes to `RECOMPLAUNCHER_DATA`, and `saves` names it. `APPIMAGE` is
+  never set there: the AppImage runs unpacked from its `AppRun`, so test it that way.
+- With `RECOMPLAUNCHER=1` the port never checks for updates or replaces itself.
+- `RECOMPLAUNCHER_MODE=bigpicture` starts full screen, and `RECOMPLAUNCHER_PAD` picks the first button pictures.
+- `settings` lists the port's main options from its settings file; ids and `saves` entries keep their order for good.
+- File names say system and processor, and a zip holds only what the player runs.
