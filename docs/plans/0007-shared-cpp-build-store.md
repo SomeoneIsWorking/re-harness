@@ -108,6 +108,9 @@ these, no other project moves.
   - Not yet run on another distribution
 - [ ] psxport's Linux releases made this way in place of `appimage_container.py` (its agent)
 - [ ] Remaining projects moved, their duplicate trees removed
+  - target-platform e064da5 has OpenSSL and xz for Windows (zelda3d-revamped); lf2 sends ffmpeg and bzip2 next
+  - xmen2's `tools/windows_deps.py` and `dependency_archives.py` build their own SDL3, SDL3_image, FreeType, zlib,
+    OpenSSL and ffmpeg; its Windows build should take them from target-platform once ffmpeg is there
 
 ## Pilot results
 
