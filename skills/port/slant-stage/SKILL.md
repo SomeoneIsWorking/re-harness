@@ -46,5 +46,6 @@ changed it to still pictures (2026-11-24): nothing runs until a game is picked.
 
 `psxport`: `runtime/psx/host/picker_*`, `panel_art.*`, `runtime/psx/present/art_scene.*`, and each title's
 `GameRuntime::panelArt` (psx-tomba `game/core/assets/title_art.cpp`, psx-spyro `game/core/wad_wordmark.cpp`).
-The design record is psxport `docs/plans/static-title-picker.md`. `3ds/z3d-mods` still runs the earlier live
-stage.
+The design record is psxport `docs/plans/static-title-picker.md`. Zelda 3D (`3ds/z3d-mods`) does not use
+this format: the user gave it a picker of its own on 2026-12-22, a 3D item from the player's files for each
+game, the selected one turning in colour, the other still and grey. It applies to that app only.
