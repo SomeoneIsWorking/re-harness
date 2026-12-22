@@ -52,6 +52,8 @@ container builds named their compiler directly and skipped it.
 ## Open points
 
 - Whether the shared recipes (now `tools/cppbuild/recipes`) replace target-platform's `libraries.json`.
+- The tool runs on Linux hosts only. Players build from source on Windows and macOS too, and releases build on a Mac,
+  so a project keeps its CMake files, and two lists of sources, until the tool runs there.
 - Precompiled headers are reused within one tree only. With `-Xclang -fno-pch-timestamp` a second tree
   hits as well (measured 2026-12-22); RmlUi and SDL are the libraries that use them.
 
@@ -72,11 +74,12 @@ these, no other project moves.
 
 - [x] Compiles cached by default and checked at commit
 - [x] Shared Ubuntu build image cached; psxport, lf2 and xmen2 pin it
-- [ ] A full AppImage build run through the cached image
+- [x] A full AppImage build run through the cached image: Tekken 3 took 877 s with its libraries on two cores, and 33 s
+  from a clean build tree afterwards (271 of 277 compiles from the cache)
 - [x] `zelda3d-revamped`'s own build container cached (its 6365929; a clean rebuild went from 263 s to 7 s)
 - [ ] The 85 older trees that skip the cache (2026-12-22) reconfigured or removed; `build_cache.py check` lists them
-  - 49 were left that day: 25 below `psx/`, 14 in android-port, 6 in opensu, 2 in zelda3d-revamped (since adopted) and 2 in fumarole.
-    Each belongs to its repo's agent, which runs `build_cache.py adopt` when the tree is idle.
+  - 29 are left: 25 below `psx/`, 2 in fumarole and 2 in remote-biometry. Each belongs to its repo's agent, which runs
+    `build_cache.py adopt` when the tree is idle.
   - 14 of the adopted trees have only had their launcher set; their next build is the first to use it.
   - The containers of fumarole's linux-steamclient trees and of remote-biometry have no ccache and need it first.
 - [x] Store key and layout, the build tool and its dependency commands (`docs/cpp-build.md`)
@@ -85,7 +88,8 @@ these, no other project moves.
 - [x] A product generates sources, as a title with its own menu needs
 - [ ] A project gets the tool from its own `uv.lock`, for fresh clones and hosted CI: the package exists
   (`docs/cpp-build.md`, In a project); a build in a clean container is not shown yet
-- [ ] The pilot's changes landed in psxport and Tekken 3 by their agent, with the tool pinned in their `uv.lock`
+- [x] The pilot's changes landed by psxport's agent: psxport 0f5a1b84, Tekken 3 7736b2c
+- [ ] psxport and its titles pin the tool in their `uv.lock` and their launchers and release tools build with it
 - [ ] Remaining projects moved, their duplicate trees removed
 
 ## Pilot results
