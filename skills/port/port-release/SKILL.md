@@ -44,6 +44,8 @@ whole before writing the file: `docs/ADD-SUPPORT.md`, `docs/DEVELOPERS.md` and `
   `games`, each naming its own `inputs`, `args` and `saves`.
 - Under the launcher everything the port writes goes to `RECOMPLAUNCHER_DATA`, and `saves` names it. `APPIMAGE` is
   never set there: the AppImage runs unpacked from its `AppRun`, so test it that way.
+  A game with no saves in that folder starts from a copy of the player's existing ones, older save folders
+  included, and leaves the originals alone.
 - With `RECOMPLAUNCHER=1` the port never checks for updates or replaces itself.
 - A port that starts other programs passes no `RECOMPLAUNCHER*` variable on to them.
 - `RECOMPLAUNCHER_MODE=bigpicture` starts full screen, and `RECOMPLAUNCHER_PAD` picks the first button pictures.
