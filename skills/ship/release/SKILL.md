@@ -38,7 +38,7 @@ description: Ship any product — a game port or an original game — through ho
   `Łukasz` from a folder named with the same letter (`é` is in the Western code page and can pass with the
   fault present). A setup screen or an open window proves nothing about the game.
 - A Wine prefix is always made and used with `HOME` set to a folder of the test's own. With the real `HOME`, Wine
-  links the prefix's Downloads, Documents, Desktop, Music, Pictures and Videos to the user's real folders, and a
+  links the prefix's Downloads, Documents, Desktop, Music, Pictures, Videos and Templates to the user's real folders, and a
   test's cleanup deletes the user's files. An existing prefix is checked with `find <prefix>/drive_c/users -type l`;
   replace any link there with a plain folder.
 - The latest release follows `main`: the agent that lands a change a player would notice (a fix or a
