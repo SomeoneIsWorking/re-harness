@@ -52,8 +52,9 @@ def _merge(items, more) -> list:
     return [*items, *(item for item in more if item not in items)]
 
 
-def _pkg_config(package: str, *arguments: str) -> str:
-    done = subprocess.run(["pkg-config", *arguments, package], capture_output=True, text=True, check=False)
+def _pkg_config(environment: dict[str, str], package: str, *arguments: str) -> str:
+    done = subprocess.run(["pkg-config", *arguments, package], capture_output=True, text=True, check=False,
+                          env={**os.environ, **environment})
     if done.returncode != 0:
         raise Refused(f"pkg-config has no {package}; install its development package")
     return done.stdout.strip()
@@ -159,10 +160,11 @@ class Libraries:
 
     def _native(self, description, name, library) -> Built:
         public, private = self._uses(description, library.uses), self._uses(description, library.private_uses)
-        if library.pkg_config and self._toolchain.target:
-            raise Refused(f"{description.file}: library {name} asks this machine's pkg-config, which knows no other target")
-        packages = {package: [_pkg_config(package, "--modversion"), _pkg_config(package, "--cflags"),
-                              _pkg_config(package, "--libs")] for package in library.pkg_config}
+        system = self._toolchain.pkg_config
+        if library.pkg_config and system is None:
+            raise Refused(f"{description.file}: library {name} uses pkg-config, which has no packages for this platform")
+        packages = {package: [_pkg_config(system, package, query) for query in ("--modversion", "--cflags", "--libs")]
+                    for package in library.pkg_config}
         inputs = {path: description.existing(path).resolve() for path in library.inputs}
         for command in library.generate:
             inputs.update({f"{pattern}:{path.name}": path.resolve() for pattern in command.inputs

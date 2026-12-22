@@ -26,7 +26,7 @@ ANDROID_LINK = ["-Wl,--build-id=sha1", "-Wl,--no-rosegment", "-Wl,--no-undefined
 ANDROID_LIBRARIES = ["-latomic", "-lm"]
 # target-platform's Ubuntu 22.04 sysroot and pinned Clang: a Linux build that needs nothing installed.
 LINUX_RELEASE = "linux-release"
-LINUX_RELEASE_LINK = ["-fuse-ld=lld", "--rtlib=libgcc", "--unwindlib=libgcc", "-static-libstdc++"]
+LINUX_RELEASE_LINK = ["-stdlib=libc++", "-fuse-ld=lld", "--rtlib=libgcc", "--unwindlib=libgcc", "-static-libstdc++"]
 WINDOWS_LIBRARIES = ["-lkernel32", "-luser32", "-lgdi32", "-lwinspool", "-lshell32", "-lole32", "-loleaut32",
                      "-luuid", "-lcomdlg32", "-ladvapi32"]
 
@@ -49,6 +49,8 @@ class Toolchain:
     # Prefix of target-platform's pinned libraries, and the CMake arguments of a build against it.
     prefix: Path | None
     cmake: list[str]
+    # Environment under which pkg-config finds the target's packages; None where the target has none.
+    pkg_config: dict[str, str] | None
     identity: str
 
     @property
@@ -111,7 +113,7 @@ def select(platform: str, profile: str, target_platform: Path | None, store, has
     values = dict(item.removeprefix("-D").split("=", 1) for item in definitions)
     prefix = Path(values["CMAKE_PREFIX_PATH"]) if "CMAKE_PREFIX_PATH" in values else None
     flags, link, libraries, target, extra = list(PROFILES[profile]), [], [], [], []
-    resource_compiler, c_flags, cxx_flags = "", [], []
+    resource_compiler, c_flags, cxx_flags, pkg_config = "", [], [], None
     if platform == "linux":
         c, cxx, archiver = native.c, native.cxx, native.archiver
         c_flags, cxx_flags = native.c_flags, native.cxx_flags
@@ -121,6 +123,7 @@ def select(platform: str, profile: str, target_platform: Path | None, store, has
             flags = ["-g1" if flag == "-gline-tables-only" else flag for flag in flags]
         link += native.link_flags
         extra = [native.identity]
+        pkg_config = {}
         definitions += [f"-DCMAKE_C_COMPILER={c}", f"-DCMAKE_CXX_COMPILER={cxx}"]
     elif platform == LINUX_RELEASE:
         if "LINUX_SYSROOT" not in values:
@@ -131,6 +134,9 @@ def select(platform: str, profile: str, target_platform: Path | None, store, has
         cxx_flags = ["-stdlib=libc++"]
         link += LINUX_RELEASE_LINK
         extra = [Path(values["LINUX_SYSROOT"]).parent.name]
+        packages = [f"{values['LINUX_SYSROOT']}/usr/{place}/pkgconfig" for place in ("lib/x86_64-linux-gnu", "share")]
+        pkg_config = {"PKG_CONFIG_SYSROOT_DIR": values["LINUX_SYSROOT"], "PKG_CONFIG_LIBDIR": ":".join(packages),
+                      "PKG_CONFIG_PATH": ""}
     elif platform == "windows":
         if "LLVM_MINGW_ROOT" not in values:
             raise Refused("a Windows build needs a target-platform dependency")
@@ -161,6 +167,6 @@ def select(platform: str, profile: str, target_platform: Path | None, store, has
     if link and system(platform) == "linux":
         definitions += [f"-DCMAKE_{kind}_LINKER_FLAGS={shlex.join(link)}" for kind in ("EXE", "SHARED", "MODULE")]
     return Toolchain(system(platform), profile, launcher, c, cxx, archiver, resource_compiler, target, flags, c_flags,
-                     cxx_flags, link, libraries, prefix, definitions,
+                     cxx_flags, link, libraries, prefix, definitions, pkg_config,
                      digest([platform, compiler, [t for t in target if not t.startswith("--sysroot")], flags, link,
                              extra, _prefix_identity(prefix)]))
