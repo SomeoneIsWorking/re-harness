@@ -40,9 +40,24 @@ container builds named their compiler directly and skipped it.
 - Precompiled headers are reused within one tree only. With `-Xclang -fno-pch-timestamp` a second tree
   hits as well (measured 2026-12-22); RmlUi and SDL are the libraries that use them.
 
+## Pilot
+
+One small PSX title, built for Linux, Windows and Android. It passes when:
+
+- a second title on the same psxport revision and flags compiles no psxport, Lucent or third-party source;
+- a second build tree of the title adds little more disk than its own binaries;
+- an edit to the title's code compiles only the files it affects, and an edit to psxport reaches the title;
+- the title runs as it did under CMake.
+
+Build time and disk are measured on the CMake build first, for comparison. If the pilot fails one of
+these, no other project moves.
+
 ## Steps
 
 - [x] Compiles cached by default and checked at commit
-- [x] Container builds cached
-- [ ] Store and build tool proven on one small title for Linux, Windows and Android
+- [x] Shared Ubuntu build image cached; psxport, lf2 and xmen2 pin it
+- [ ] A full AppImage build run through the cached image
+- [ ] `zelda3d-revamped`'s own build container cached
+- [ ] The 85 older trees that skip the cache (2026-12-22) reconfigured or removed; `build_cache.py check` lists them
+- [ ] Store key and layout, then the build tool, proven by the pilot
 - [ ] Remaining projects moved, their duplicate trees removed
