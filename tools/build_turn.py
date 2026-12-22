@@ -12,8 +12,8 @@ Several jobs run at once. One starts when the cores it wants were idle over the 
 after a minute of waiting one idle core is enough. Its memory (--memory, by default 500 MB per job) has to be free too,
 beside what the running jobs declared, and nothing starts while programs stall for memory. When no other job runs, the
 machine's reserve is enough. A job that does not fit lets a later one that does go first. Among those that fit,
-projects alternate: the one whose last turn is oldest goes next, its own jobs in the order they came. An --alone job
-that has waited a minute lets no later job in before it.
+projects alternate: the one whose last turn is oldest goes next, its own jobs in the order they came. No job
+starts before an earlier one that has waited ten minutes, or an --alone one that has waited one.
 
 ~/agents/.build-turns/machine.json holds a machine's limits, all optional: "cores" jobs may use, "free_mb" to leave
 free, and "hold", a command (a list) whose exit status 0 means no new job starts for now.
@@ -39,6 +39,8 @@ INSIDE = "BUILD_TURN"
 MB_PER_JOB = 500
 # A waiter this old starts on any idle core.
 PATIENCE_S = 60
+# A waiter this old lets no later job in, or small ones could pass one that needs much memory for ever.
+OVERTAKEN_S = 600
 # A job this young may not have reached its declared load yet.
 RAMP_S = 20
 # Memory grows for longer: links come last.
@@ -114,7 +116,8 @@ def in_order(waiting: list[Job], last_turns: dict[str, float]) -> list[Job]:
 
 def next_job(waiting: list[Job], running: list[Job], last_turns: dict[str, float], machine: Machine,
              now: float) -> Job | None:
-    barrier = min((job.asked for job in waiting if job.alone and now - job.asked >= PATIENCE_S), default=now)
+    barrier = min((job.asked for job in waiting
+                   if now - job.asked >= (PATIENCE_S if job.alone else OVERTAKEN_S)), default=now)
     return next((job for job in in_order(waiting, last_turns)
                  if job.asked <= barrier and fits(job, running, machine, now)), None)
 
