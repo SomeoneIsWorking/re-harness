@@ -1,0 +1,38 @@
+# The libraries target-platform pins and builds beside each platform's toolchain.
+target_platform = "."
+
+[library.sdl3]
+kind = "pinned"
+[library.sdl3.on.linux]
+libs = ["lib/libSDL3.so"]
+link_options = ["-Wl,-rpath,{prefix}/lib"]
+[library.sdl3.on.windows]
+libs = ["lib/libSDL3.a", "-lm", "-lkernel32", "-luser32", "-lgdi32", "-lwinmm", "-limm32", "-lole32", "-loleaut32", "-lversion", "-luuid", "-ladvapi32", "-lsetupapi", "-lshell32", "-ldinput8"]
+[library.sdl3.on.android]
+libs = ["lib/libSDL3.so"]
+
+[library.sdl3_image]
+kind = "pinned"
+[library.sdl3_image.on.android]
+libs = ["lib/libSDL3_image.a", "lib/libpng.a", "lib/libwebp.a", "lib/libsharpyuv.a", "lib/libwebpdemux.a", "lib/libwebpmux.a"]
+[library.sdl3_image.on.linux]
+libs = ["lib/libSDL3_image.so"]
+[library.sdl3_image.on.windows]
+libs = ["lib/libSDL3_image.a"]
+
+[library.freetype]
+kind = "pinned"
+includes = ["include", "include/freetype2"]
+libs = ["lib/libfreetype.a"]
+
+# Desktop platforms take zlib from the system.
+[library.zlib]
+kind = "pinned"
+[library.zlib.on.windows]
+libs = ["lib/libzs.a"]
+
+# Only the NDK's libc++ lacks what std::format needs.
+[library.fmt]
+kind = "pinned"
+[library.fmt.on.android]
+libs = ["lib/libfmt.a"]

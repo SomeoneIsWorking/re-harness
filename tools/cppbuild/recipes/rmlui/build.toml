@@ -1,0 +1,11 @@
+# RmlUi's core and debugger, static, with the FreeType font engine.
+[dependencies]
+target-platform = { git = "https://github.com/SomeoneIsWorking/target-platform.git", ref = "main" }
+
+[library.rmlui]
+kind = "cmake"
+source = "."
+options = ["-DRMLUI_SAMPLES=OFF", "-DRMLUI_LUA_BINDINGS=OFF", "-DRMLUI_SVG_PLUGIN=OFF", "-DRMLUI_LOTTIE_PLUGIN=OFF", "-DRMLUI_FONT_ENGINE=freetype"]
+defines = ["RMLUI_STATIC_LIB"]
+libs = ["lib/librmlui_debugger.a", "lib/librmlui.a"]
+uses = ["freetype"]

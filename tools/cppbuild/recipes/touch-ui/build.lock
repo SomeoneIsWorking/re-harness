@@ -1,0 +1,17 @@
+{
+  "lucent": {
+    "git": "https://github.com/SomeoneIsWorking/lucent.git",
+    "ref": "main",
+    "revision": "0b3aac7aa0225913e7cc6fc25ddd69e86130dd2e"
+  },
+  "port-assets": {
+    "git": "https://github.com/SomeoneIsWorking/port-assets.git",
+    "ref": "main",
+    "revision": "725a1a212a6593f4f1b361305813e1b4cb408acf"
+  },
+  "target-platform": {
+    "git": "https://github.com/SomeoneIsWorking/target-platform.git",
+    "ref": "main",
+    "revision": "51b432a399484a6f65892df6936f360a662b72c2"
+  }
+}

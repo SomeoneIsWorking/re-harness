@@ -1,0 +1,15 @@
+[dependencies]
+target-platform = { git = "https://github.com/SomeoneIsWorking/target-platform.git", ref = "main" }
+rmlui = { git = "https://github.com/mikke89/RmlUi.git", ref = "6.3" }
+
+[library.setup_ui]
+inputs = ["include", "src"]
+includes = ["include"]
+sources = ["src/session.cpp", "src/view.cpp", "src/rml_sdl_renderer.cpp", "{out}/assets.cpp"]
+private_options = ["-Wall", "-Wextra", "-Wpedantic"]
+uses = ["rmlui", "sdl3"]
+
+[[library.setup_ui.generate]]
+command = ["python3", "tools/embed_assets.py", "--assets", "assets", "--source", "{out}/assets.cpp", "--header", "{out}/assets.h", "--title", "Setup", "--message", "Choose your files to continue.", "--hint", "", "--footer", ""]
+outputs = ["assets.cpp", "assets.h"]
+inputs = ["tools/embed_assets.py", "assets/*"]

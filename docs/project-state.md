@@ -7,7 +7,7 @@ drifted. Now one checkout is the authority and every agent home links to it.
 
 ## Current focus
 
-none
+Plan 0007: the shared C++ library store and build tool, at its pilot.
 
 ## Capability inventory
 
@@ -20,6 +20,7 @@ none
 | S005 | Reusable CLIs have one implementation under `tools/`, linked from skill packages | verified | S001 | G003 |
 | S006 | Codex, Claude, and generic agent homes converge instructions, skills, and tools through relative links | verified | S001–S005 | G001, G002, G003 |
 | S007 | Project records state their own progress and a commit hook checks them | verified | S005, S006 | G003 |
+| S008 | C++ projects build against one shared library store with declared, locked dependencies (`tools/cpp_build.py`) | partial: Linux and Windows builds of the pilot; no project moved, Android blocked (plan 0007) | S005 | G003 |
 
 ## Evidence
 

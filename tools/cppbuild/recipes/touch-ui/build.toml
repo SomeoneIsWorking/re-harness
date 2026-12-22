@@ -1,0 +1,16 @@
+[dependencies]
+target-platform = { git = "https://github.com/SomeoneIsWorking/target-platform.git", ref = "main" }
+lucent = { git = "https://github.com/SomeoneIsWorking/lucent.git", ref = "main" }
+port-assets = { git = "https://github.com/SomeoneIsWorking/port-assets.git", ref = "main" }
+
+[library.touch_ui]
+inputs = ["include", "src"]
+includes = ["include"]
+sources = ["src/controls.cpp", "src/layout.cpp", "{out}/embedded_icons.cpp"]
+private_options = ["-Wall", "-Wextra", "-Wpedantic"]
+uses = ["lucent", "sdl3"]
+
+[[library.touch_ui.generate]]
+command = ["python3", "tools/embed_svg.py", "--assets", "{port-assets}", "--source", "{out}/embedded_icons.cpp", "--header", "{out}/embedded_icons.h"]
+outputs = ["embedded_icons.cpp", "embedded_icons.h"]
+inputs = ["tools/embed_svg.py", "{port-assets}/sets/touch-controls/*"]

@@ -1,0 +1,65 @@
+# C++ builds: the shared library store
+
+`tools/cpp_build.py` builds a project from its `build.toml`. Libraries are compiled once below the store
+(`CPP_STORE_ROOT`, else `~/.cache/cpp-store`) and linked by every project; the project's own tree holds only its
+objects and `bin/<product>`. `cpp_build.py --help` lists the commands. Plan: `docs/plans/0007-shared-cpp-build-store.md`.
+
+| Module in `tools/cppbuild/` | Owns |
+|---|---|
+| `description.py` | the `build.toml` format, read for one platform |
+| `dependencies.py` | `build.lock`, restoring sources, the graph of checkouts in a build |
+| `manifest_edit.py` | `add` and `remove` in `[dependencies]` |
+| `toolchain.py` | compiler, flags and target prefix of a platform and profile |
+| `identity.py` | content hashes, whether files are committed, tool versions |
+| `store.py` | the store's directories, locks and collection |
+| `libraries.py` | finding or building a library, and what using it adds |
+| `product.py` | the project's own compile and link |
+| `ninja.py` | `build.ninja` and `compile_commands.json`, running Ninja |
+| `recipes/<dependency>/` | `build.toml` and `build.lock` of a dependency that has no `build.toml` of its own |
+
+## build.toml
+
+```toml
+[dependencies]
+lucent = { git = "https://github.com/SomeoneIsWorking/lucent.git", ref = "main" }
+psxport = { git = "...", ref = "main", checkout = ["external/psxport"] }   # used live where it exists
+
+[library.example]                 # what this checkout offers
+inputs = ["include", "src"]       # everything its compiles read; part of its key
+includes = ["include"]
+sources = ["src/example.cpp"]
+uses = ["lucent"]                 # public; private_uses is not passed on
+[library.example.on.windows]      # added on one platform
+link_libraries = ["-lws2_32"]
+
+[product.game]
+uses = ["example"]
+includes = ["game"]
+sources = ["game/main.cpp"]
+```
+
+The dataclasses in `description.py` list every field; an unknown one is refused. A library's `kind` is `native`
+(default), `cmake` (a third-party build run inside the store) or `pinned` (from target-platform's prefix).
+In paths and commands `{name}` is a dependency's checkout, `{out}` the library's generated directory,
+`{option.name}` a value from `[options]` that the user of a dependency may set.
+
+## Rules it keeps
+
+- **Key.** An entry's key covers the content of its inputs, its description and options, the compiler, target and
+  flags, host package versions and the keys of the libraries it uses. Checkout locations are not in it, so two
+  checkouts with the same content share an entry. Entries are read-only once published.
+- **Inputs are complete.** After a compile, a file it read inside a checkout that no library lists is an error.
+- **Uncommitted sources are not published.** They build incrementally in `work/`, one per checkout and
+  configuration, and are linked from there; other projects using that checkout link the same result.
+- **No private copies.** A project that lists a library's source, or a file outside itself, is refused.
+- **One of each dependency.** Each `build.lock` pins its own `build.toml`'s dependencies. A checkout's own dependency
+  replaces the one named by anything below it; two siblings that differ are refused until the project names it.
+- **A lock that does not match is refused**, with the command that updates it.
+
+A framework carries nothing of the product it is linked into: values that differ per product (its catalog, the
+build's identity) go in a template the product compiles (`[[library.<name>.product]]`).
+
+## Limits
+
+- Linux hosts; Linux, Windows and Android arm64 targets.
+- `cpp_build.py` is run from this repository; provisioning it in a fresh clone and in hosted CI is open.

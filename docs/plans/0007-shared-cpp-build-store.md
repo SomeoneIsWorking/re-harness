@@ -39,8 +39,9 @@ container builds named their compiler directly and skipped it.
    a lock file and `restore`:
    - `build.toml` names each direct dependency with its source (a git repository or a release archive) and
      version. A library's own `build.toml` names what it needs, so a project never lists those.
-   - `build.lock` holds the exact revision or checksum of every library in the graph and is committed. A build
-     restores what is missing by itself and fails when the lock and `build.toml` disagree.
+   - `build.lock` holds the exact revision or checksum of each dependency its `build.toml` names and is committed;
+     the rest of the graph follows from the libraries' own locks. A build restores what is missing by itself and
+     fails when a lock and its `build.toml` disagree.
    - Sources are fetched once into the store by revision and shared by every project, in place of submodules.
    - `add`, `remove`, `update` and `list` edit and show them; `list` prints who asked for each library.
    - One version of a library per build. Two different requests are refused with both requesters named, until
@@ -50,10 +51,8 @@ container builds named their compiler directly and skipped it.
 
 ## Open points
 
-- Where the shared recipes live, and whether they replace target-platform's `libraries.json`.
-
-- A framework being edited has no fixed revision: its dirty tree needs a working entry of its own.
-- Titles that compile framework sources with their own defines need those defines moved into the key.
+- Whether the shared recipes (now `tools/cppbuild/recipes`) replace target-platform's `libraries.json`.
+- Whether the tool moves to a repository of its own, which a fresh clone of a public project could fetch.
 - Projects others build from a fresh clone, and hosted CI, need the tool provisioned by `bootstrap.py`.
 - Precompiled headers are reused within one tree only. With `-Xclang -fno-pch-timestamp` a second tree
   hits as well (measured 2026-12-22); RmlUi and SDL are the libraries that use them.
@@ -78,6 +77,32 @@ these, no other project moves.
 - [ ] A full AppImage build run through the cached image
 - [ ] `zelda3d-revamped`'s own build container cached
 - [ ] The 85 older trees that skip the cache (2026-12-22) reconfigured or removed; `build_cache.py check` lists them
-- [ ] Store key and layout, then the build tool, proven by the pilot
-- [ ] Dependencies declared, locked and restored (design 5), tried on the pilot title and psxport's libraries
+- [x] Store key and layout, the build tool and its dependency commands (`docs/cpp-build.md`)
+- [ ] The pilot passed on all three platforms (results below)
+- [ ] The pilot's changes landed in psxport and Tekken 3 by their agent, with bootstrap.py provisioning the tool
 - [ ] Remaining projects moved, their duplicate trees removed
+
+## Pilot results
+
+Tekken 3 with C-12 as the second title, psxport 2276475f, 2026-12-22, in clones below `scratch/store-pilot`. ccache
+was off on both sides and `-j8` used. Other agents were building, so CPU time counts and wall time does not.
+
+| Cold build | Compiles | CPU | Build tree |
+|---|---|---|---|
+| CMake, Tekken 3 Linux | 271 | 556 s | 55 MB |
+| CMake, C-12 Linux | 281 | 576 s | 56 MB |
+| CMake, Tekken 3 Windows | 271 | 957 s | 233 MB |
+| Store empty, Tekken 3 Linux | 19 + 526 in libraries | 806 s | 14.2 MB, 13.1 MB of it the binary |
+| Store filled, C-12 Linux | 29, no library | not measured | 14.8 MB |
+| Store empty, Tekken 3 Windows | 19 + 526 in libraries | 1130 s | 62 MB, 57 MB of it the binary |
+
+The CMake rows had their third-party libraries already built in psxport's own cache; the store built its own.
+SDL, FreeType and the toolchains came ready from target-platform on both sides.
+
+- Second title: no psxport, Lucent or third-party compile. Second tree of Tekken 3: 1.1 MB beside its binary.
+- An edit to one title file compiles that file. An edit to one psxport file compiles it, relinks Tekken 3, and
+  C-12's next build links the same result. A no-op build takes 0.8 s.
+- A clone at another path without submodules restored its sources from `build.lock` and compiled no library, as the
+  store already had the same content.
+- Android: blocked. psxport main does not compile for Android under CMake either, because android-port pins an SDL
+  without the GPU timestamp API. psxport's agent has that fix.

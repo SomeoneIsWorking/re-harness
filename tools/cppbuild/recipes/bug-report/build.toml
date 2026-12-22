@@ -1,0 +1,11 @@
+[dependencies]
+target-platform = { git = "https://github.com/SomeoneIsWorking/target-platform.git", ref = "main" }
+lucent = { git = "https://github.com/SomeoneIsWorking/lucent.git", ref = "main" }
+rmlui = { git = "https://github.com/mikke89/RmlUi.git", ref = "6.3" }
+
+[library.bug_report]
+inputs = ["include", "src"]
+includes = ["include"]
+sources = ["src/form.cpp"]
+private_options = ["-Wall", "-Wextra", "-Wpedantic"]
+uses = ["rmlui", "lucent"]

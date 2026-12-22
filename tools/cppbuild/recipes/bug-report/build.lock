@@ -1,0 +1,17 @@
+{
+  "lucent": {
+    "git": "https://github.com/SomeoneIsWorking/lucent.git",
+    "ref": "main",
+    "revision": "0b3aac7aa0225913e7cc6fc25ddd69e86130dd2e"
+  },
+  "rmlui": {
+    "git": "https://github.com/mikke89/RmlUi.git",
+    "ref": "6.3",
+    "revision": "ba95ffe8bfb6370efb2cdcca927eaad4710c5413"
+  },
+  "target-platform": {
+    "git": "https://github.com/SomeoneIsWorking/target-platform.git",
+    "ref": "main",
+    "revision": "51b432a399484a6f65892df6936f360a662b72c2"
+  }
+}

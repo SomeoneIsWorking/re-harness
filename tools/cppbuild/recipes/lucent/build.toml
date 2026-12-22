@@ -1,0 +1,53 @@
+# Lucent's core library. The options are the environment names it reads for itself.
+[dependencies]
+target-platform = { git = "https://github.com/SomeoneIsWorking/target-platform.git", ref = "main" }
+
+[options]
+channel_env = "LUCENT_DEBUG"
+log_file_env = "LUCENT_LOG_FILE"
+
+[library.lucent]
+inputs = ["include", "src"]
+includes = ["include"]
+private_defines = ['LUCENT_CHANNEL_ENV="{option.channel_env}"', 'LUCENT_LOG_FILE_ENV="{option.log_file_env}"']
+private_options = ["-Wall", "-Wextra", "-Wpedantic"]
+sources = [
+  "src/config.cpp",
+  "src/content.cpp",
+  "src/count_histogram.cpp",
+  "src/cvar.cpp",
+  "src/http.cpp",
+  "src/bug_report.cpp",
+  "src/byte_stream.cpp",
+  "src/http_client.cpp",
+  "src/websocket.cpp",
+  "src/ipv4.cpp",
+  "src/json.cpp",
+  "src/line_socket.cpp",
+  "src/log.cpp",
+  "src/log_c.cpp",
+  "src/network_interfaces.cpp",
+  "src/operation_meter.cpp",
+  "src/platform.cpp",
+  "src/rollback/session.cpp",
+  "src/rotation.cpp",
+  "src/stop_signals.cpp",
+  "src/text.cpp",
+  "src/thread_work_counter.cpp",
+  "src/touch.cpp",
+  "src/udp_socket.cpp",
+  "src/url.cpp",
+  "src/version.cpp",
+  "src/work_clock.cpp",
+]
+
+[library.lucent.on.linux]
+link_options = ["-pthread"]
+
+[library.lucent.on.windows]
+link_libraries = ["-lpthread", "-lws2_32", "-liphlpapi"]
+
+[library.lucent.on.android]
+link_libraries = ["-llog"]
+defines = ["LUCENT_USE_FMT=1", "LUCENT_DISABLE_STD_FORMAT=1"]
+uses = ["fmt"]

@@ -1,0 +1,11 @@
+[dependencies]
+target-platform = { git = "https://github.com/SomeoneIsWorking/target-platform.git", ref = "main" }
+
+[library.msdfgen]
+kind = "cmake"
+source = "."
+options = ["-DMSDFGEN_USE_VCPKG=OFF", "-DMSDFGEN_USE_SKIA=OFF", "-DMSDFGEN_DISABLE_SVG=ON", "-DMSDFGEN_DISABLE_PNG=ON", "-DMSDFGEN_BUILD_STANDALONE=OFF", "-DMSDFGEN_INSTALL=ON"]
+includes = ["include", "include/msdfgen"]
+defines = ["MSDFGEN_PUBLIC=", "MSDFGEN_EXT_PUBLIC=", "MSDFGEN_EXTENSIONS", "MSDFGEN_USE_CPP11", "MSDFGEN_DISABLE_SVG", "MSDFGEN_DISABLE_PNG"]
+libs = ["lib/libmsdfgen-ext.a", "lib/libmsdfgen-core.a"]
+uses = ["freetype"]
