@@ -22,6 +22,7 @@ TOOL_NAMES = (
     "adb_pair.py",
     "agent_session.py",
     "build_cache.py",
+    "build_turn.py",
     "catalog.py",
     "cleanup-files",
     "codemap.py",

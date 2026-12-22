@@ -15,6 +15,7 @@ links all three into agent homes. Nothing in `tools/` reads this repo's docs.
 | `tools/catalog.py` | issue catalog: add, search, resolve `docs/issues/` entries; `check` validates issue and plan statuses and the goals and state docs |
 | `tools/model_hook.py` | Claude Code PreToolUse hook on Agent and Workflow calls: refuses Haiku |
 | `tools/build_cache.py` | ccache for every C and C++ compile: settings, CMake launcher default, uncached-tree check, commit hook |
+| `tools/build_turn.py` | Fair turns on a machine's heavy lock (`~/agents/.heavy.lock`): projects alternate, `--first`, `--wait`, `--list` |
 | `tools/tidy_cache.py` | The `clang-tidy` on PATH: reuses a file's findings until something its check reads changes |
 | `tools/cpp_build.py`, `tools/cppbuild/` | C++ builds without CMake: one library store, dependencies and their lock, project trees (`docs/cpp-build.md`) |
 | `tools/record_hook.py` | Claude Code PreToolUse hook on `git commit`: refuses records without a valid status, reminds when a fix or feature records nothing |

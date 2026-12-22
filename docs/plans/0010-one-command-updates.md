@@ -1,7 +1,7 @@
 ---
 id: 0010
 title: One command updates an installed copy, and builds queue fairly
-status: planned
+status: in-progress
 created: 2026-12-22
 ---
 
@@ -20,12 +20,13 @@ script skipped the step that fetches them, and the build stopped because gpu2d w
 2. **One update command per project.** It takes the installed copy to `main` with that machine's recorded options, and
    restarts it only when idle. It is tracked in the project and replaces the agents' own scripts.
 3. **One fair build queue per machine.** Builds wait in order, and a short one can be put first. The Ally's
-   `~/agents/turn.py` does this; Fedora's plain `flock` keeps no order. The tool belongs in `tools/`.
+   `~/agents/turn.py` does this; Fedora's plain `flock` keeps no order.
 
 A project on the shared store (plan 0007) gets the first for its libraries already: a build restores what its lock names.
 
 ## Steps
 
 - [ ] openSU does 1 and 2 in its own tools, as the first example
-- [ ] The queue as a shared tool, used on both machines
+- [x] The queue as a shared tool, `tools/build_turn.py`, grown from the Ally's `turn.py` and sharing its lock and tickets
+- [ ] Every agent's heavy builds go through it on both machines, and the Ally's `turn.py` is retired
 - [ ] Other projects with installed copies follow
