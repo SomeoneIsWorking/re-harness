@@ -35,7 +35,7 @@ A header edit still repeats the check of every file that includes it.
 - [x] The rule in the global instructions
 - [x] opensu's build image uses the cache (its c43d5e18c). Compile commands with a response file, which CMake writes
   for C++20 modules, were left out at first; they are read now
-- [ ] opensu's repeat lint of an unchanged tree measured again with that fix
+- [x] opensu's repeat lint of an unchanged tree: 74 files in 10 s (91 files took 649 s before the fix; loaded machine)
 - [ ] Other checks that run in containers reach the cache
 - [ ] The release tools of projects that release locally call `tidy_cache.py release`; psxport's covers the PSX titles
 - [ ] `.clang-tidy` files that miss required checks (2026-12-22, `cpp_policy.py --audit-config`, forks left out): pc/xmen2
