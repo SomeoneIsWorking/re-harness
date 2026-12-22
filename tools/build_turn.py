@@ -18,7 +18,8 @@ starts before an earlier one that has waited ten minutes, or an --alone one that
 ~/agents/.build-turns/machine.json holds a machine's limits, all optional: "cores" jobs may use, "free_mb" to leave
 free, and "hold", a command (a list) whose exit status 0 means no new job starts for now.
 
-A turn asked for inside a turn runs at once, as part of it. Nothing is paused or killed. The exit status is the
+A turn asked for inside a turn runs at once, as part of it. Nothing is paused or killed, so a hung job keeps what it
+declared: start one that may hang under `timeout 30m`. The exit status is the
 command's (128 + the signal's number when one ended it). State is in ~/agents/.build-turns. Linux, standard library only.
 """
 import argparse
