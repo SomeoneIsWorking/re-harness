@@ -53,8 +53,8 @@ class ProductBuild:
                    for source in product.sources]
         for source in self._templates(product, directory):
             objects.append(file.compile(source, f"obj/generated/{source.name}.o", flags, product.standard, made))
-        if self._icon and self._toolchain.platform == "windows":
-            objects.append(self._icon_resource(file, directory))
+        if self._toolchain.platform == "windows":
+            objects += self._resources(file, directory)
         output = self._output(name)
         file.link(str(output), objects, self._link_flags(product, used), self._link_libraries(used))
         file.write(directory)
@@ -89,12 +89,19 @@ class ProductBuild:
                 sources.append(path)
         return sources
 
-    def _icon_resource(self, file: ninja.NinjaFile, directory: Path) -> str:
-        script, resource = directory / "icon.rc", directory / "obj" / "icon.res"
-        ninja.write_if_changed(script, f'1 ICON "{self._icon}"\n')
-        file.generate([resource], [script, self._icon],
-                      [self._toolchain.resource_compiler, "-O", "coff", "-o", str(resource), str(script)])
-        return str(resource)
+    def _resources(self, file: ninja.NinjaFile, directory: Path) -> list[str]:
+        manifest = self._toolchain.utf8_manifest
+        scripts = {"utf8_manifest": (manifest, manifest.with_name("windows_utf8.manifest"))}
+        if self._icon:
+            scripts["icon"] = (directory / "icon.rc", self._icon)
+            ninja.write_if_changed(directory / "icon.rc", f'1 ICON "{self._icon}"\n')
+        resources = []
+        for name, (script, content) in scripts.items():
+            resource = directory / "obj" / f"{name}.res"
+            file.generate([resource], [script, content],
+                          [self._toolchain.resource_compiler, "-O", "coff", "-o", str(resource), str(script)])
+            resources.append(str(resource))
+        return resources
 
     def _output(self, name: str) -> Path:
         if self._toolchain.platform == "android":

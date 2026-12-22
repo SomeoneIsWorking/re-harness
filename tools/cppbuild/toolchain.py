@@ -40,6 +40,8 @@ class Toolchain:
     cxx: str
     archiver: str
     resource_compiler: str
+    # Resource script that makes file names UTF-8 in a Windows program.
+    utf8_manifest: Path | None
     target: list[str]
     compile_flags: list[str]
     c_flags: list[str]
@@ -113,7 +115,7 @@ def select(platform: str, profile: str, target_platform: Path | None, store, has
     values = dict(item.removeprefix("-D").split("=", 1) for item in definitions)
     prefix = Path(values["CMAKE_PREFIX_PATH"]) if "CMAKE_PREFIX_PATH" in values else None
     flags, link, libraries, target, extra = list(PROFILES[profile]), [], [], [], []
-    resource_compiler, c_flags, cxx_flags, pkg_config = "", [], [], None
+    resource_compiler, utf8_manifest, c_flags, cxx_flags, pkg_config = "", None, [], [], None
     if platform == "linux":
         c, cxx, archiver = native.c, native.cxx, native.archiver
         c_flags, cxx_flags = native.c_flags, native.cxx_flags
@@ -143,6 +145,9 @@ def select(platform: str, profile: str, target_platform: Path | None, store, has
         programs = Path(values["LLVM_MINGW_ROOT"]) / "bin"
         c, cxx = (str(programs / f"x86_64-w64-mingw32-{name}") for name in ("clang", "clang++"))
         archiver, resource_compiler = str(programs / "llvm-ar"), str(programs / "x86_64-w64-mingw32-windres")
+        utf8_manifest = Path(values["CMAKE_TOOLCHAIN_FILE"]).parents[1] / "windows_utf8_manifest.rc"
+        if not utf8_manifest.is_file():
+            raise Refused("a Windows build needs a target-platform with cmake/windows_utf8_manifest.rc; update its pin")
         link += ["-static", "-fuse-ld=lld"]
         libraries += WINDOWS_LIBRARIES
     else:
@@ -166,7 +171,7 @@ def select(platform: str, profile: str, target_platform: Path | None, store, has
                     *(f"-DCMAKE_{language}_COMPILER_LAUNCHER={found}" for language in ("C", "CXX") if found)]
     if link and system(platform) == "linux":
         definitions += [f"-DCMAKE_{kind}_LINKER_FLAGS={shlex.join(link)}" for kind in ("EXE", "SHARED", "MODULE")]
-    return Toolchain(system(platform), profile, launcher, c, cxx, archiver, resource_compiler, target, flags, c_flags,
-                     cxx_flags, link, libraries, prefix, definitions, pkg_config,
+    return Toolchain(system(platform), profile, launcher, c, cxx, archiver, resource_compiler, utf8_manifest, target, flags,
+                     c_flags, cxx_flags, link, libraries, prefix, definitions, pkg_config,
                      digest([platform, compiler, [t for t in target if not t.startswith("--sysroot")], flags, link,
                              extra, _prefix_identity(prefix)]))
