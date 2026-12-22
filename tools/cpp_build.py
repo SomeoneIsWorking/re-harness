@@ -2,7 +2,7 @@
 """cpp_build.py: build a C++ project against one shared store of libraries, without CMake in the project.
 
     cpp_build.py build [--project DIR] [--platform P] [--profile P] [--build DIR] [--target NAME] [--jobs N]
-    cpp_build.py run [--target NAME] [--built] [-- ARGUMENT...]  build a product for playing and start it
+    cpp_build.py run [--target NAME] [--built] [--plan] [-- ARGUMENT...]  build a product for playing and start it
     cpp_build.py add NAME (--git URL [--ref REF] | --url URL)   declare a dependency and lock it
     cpp_build.py remove NAME                                    drop it from build.toml and build.lock
     cpp_build.py update [NAME...]                               lock what the declared refs are now
@@ -16,9 +16,11 @@ Libraries are built once below the store (CPP_STORE_ROOT, else ~/.cache/cpp-stor
 objects and bin/<product>. Exit status 2 is a refusal, with the reason on stderr. Standard library only.
 """
 import argparse
+import json
 import os
 import sys
 import time
+from contextlib import redirect_stdout
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -70,7 +72,7 @@ def build_products(args):
 
 
 def run(args):
-    """Builds one product and becomes it, in the project's directory."""
+    """Builds one product and becomes it, in the project's directory; with --plan it prints how instead."""
     root = args.project.resolve()
     project = dependencies.Graph(open_store(), root, "linux").project
     products = project.products()
@@ -81,9 +83,14 @@ def run(args):
         raise Refused(f"no product {name}; build.toml has: {', '.join(products) or 'none'}")
     program = root / args.build / "bin" / name
     if not (args.built and program.is_file()):
-        program = build_products(args)[1][name]
+        # stdout is the plan's, or the product's own.
+        with redirect_stdout(sys.stderr):
+            program = build_products(args)[1][name]
     environment = {key: project.expand(value) for key, value in products[name].run_environment.items()}
-    sys.stdout.flush()
+    if args.plan:
+        print(json.dumps({"program": str(program), "arguments": args.arguments, "environment": environment,
+                          "cwd": str(root)}))
+        return 0
     os.chdir(root)
     os.execve(program, [str(program), *args.arguments], {**os.environ, **environment})
 
@@ -168,6 +175,8 @@ def main(argv=None):
     runner = command("run", run, "build a product for playing and start it")
     runner.add_argument("--target", type=lambda name: [name], default=[], help="the product (default: the only one)")
     runner.add_argument("--built", action="store_true", help="start the one already built, when there is one")
+    runner.add_argument("--plan", action="store_true",
+                        help="start nothing; print the program, arguments, added environment and directory as JSON")
     runner.add_argument("--jobs", "-j", type=int, default=len(os.sched_getaffinity(0)))
     runner.add_argument("arguments", nargs="*", help="passed to the product; put -- before them")
     # Its own tree: build/player may be a CMake one.

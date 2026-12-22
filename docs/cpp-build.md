@@ -74,7 +74,8 @@ a missing one is refused with the command that installs it. Work on the tool its
 C library are too, so a container may share the store with its host.
 
 `cpp-build run` builds the project's product with the player profile in `build/run` and starts it in the project's
-directory, with the variables of the product's `run_environment` set. `--built` starts the one already there. A
+directory, with the variables of the product's `run_environment` set. `--built` starts the one already there, and
+`--plan` prints the program, arguments, added environment and directory as JSON instead of starting it. A
 project's `run.sh` is then `exec uv run --frozen cpp-build run -- "$@"`.
 
 `--platform linux-release` builds with target-platform's pinned Clang against its Ubuntu 22.04 sysroot instead of this
