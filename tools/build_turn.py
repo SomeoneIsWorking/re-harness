@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Wait for a fair turn on this machine's heavy lock, then run a command.
+"""Run a heavy command as soon as this machine has cores and memory for it.
 
-    build_turn.py <project> <command> ...            e.g.  build_turn.py wwhd ninja -C build/agent -j12
-    build_turn.py --first <project> <command> ...    before the project's own waiting jobs
-    build_turn.py --wait 600 <project> <command> ... give up after 600 s of waiting, exit status 75
-    build_turn.py --list                             what runs and for how long, then who waits, in order
+    build_turn.py <project> <command> ...             e.g.  build_turn.py wwhd ninja -C build/agent -j8
+    build_turn.py --jobs 2 <project> <command> ...    for a command that names no -j itself
+    build_turn.py --first <project> <command> ...     before the project's own waiting jobs
+    build_turn.py --wait 600 <project> <command> ...  give up after 600 s of waiting, exit status 75
+    build_turn.py --list                              what runs, who waits, and what is free
 
-Projects alternate: of those waiting, the one whose last turn is oldest goes next; one project's jobs run in the order
-they came. The exit status is the command's (128 + the signal's number when one ended it). The lock is
-~/agents/.heavy.lock: a plain `flock` on it still excludes, but has no place in the queue. A waiter that dies loses
-its place, and a running command keeps the lock when this process is killed. A command inside a turn must not ask for
-another one. Standard library only.
+Several jobs run at once. One starts when its jobs fit beside those declared by the running ones, or fit the cores that
+are really idle; after a minute of waiting one idle core is enough. It also needs its memory (--memory, by default
+500 MB per job) above the 2 GB that stay free; when no other job runs, those 2 GB are enough. A job that does not fit
+lets a later one that does go first. Among those that fit, projects alternate: the one whose last turn is oldest goes next, its own jobs in the order they came.
+
+A turn asked for inside a turn runs at once, as part of it. Nothing is paused or killed. The exit status is the
+command's (128 + the signal's number when one ended it). State is in ~/agents/.build-turns. Linux, standard library only.
 """
 import argparse
 import fcntl
@@ -20,131 +23,181 @@ import re
 import subprocess
 import sys
 import time
-from dataclasses import dataclass
+from contextlib import contextmanager
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 GAVE_UP = 75
-FIRST = "first"
+INSIDE = "BUILD_TURN"
+RESERVED_MB = 2048
+MB_PER_JOB = 500
+# A waiter this old starts on any idle core.
+PATIENCE_S = 60
+# A job this young may not have reached its declared load yet.
+RAMP_S = 20
+# Memory grows for longer: links come last.
+MEMORY_RAMP_S = 60
+JOBS_OPTION = re.compile(r"(?:-j|--jobs|--parallel)(?:=?(\d+))?")
 
 
 @dataclass(frozen=True)
-class Ticket:
-    """`<time>@<project>@<pid>[-first].ticket`; its waiter holds a lock on it."""
-
-    path: Path
-
-    @property
-    def stamp(self) -> int:
-        return int(self.path.name.split("@")[0])
-
-    @property
-    def project(self) -> str:
-        return self.path.name.split("@")[1]
-
-    @property
-    def first(self) -> bool:
-        return self.path.stem.endswith(f"-{FIRST}")
+class Job:
+    project: str
+    command: str
+    jobs: int
+    memory_mb: int
+    first: bool
+    asked: float
+    started: float = 0.0
 
 
-def locked(path: Path) -> bool:
-    """Whether a process holds a lock on `path`."""
-    try:
-        with path.open() as file:
-            fcntl.flock(file, fcntl.LOCK_SH | fcntl.LOCK_NB)
-    except BlockingIOError:
+@dataclass(frozen=True)
+class Machine:
+    cores: int
+    idle_cores: float
+    available_mb: int
+
+
+def fits(job: Job, running: list[Job], machine: Machine, now: float) -> bool:
+    young = [other for other in running if now - other.started < RAMP_S]
+    promised = sum(other.memory_mb for other in running if now - other.started < MEMORY_RAMP_S)
+    if machine.available_mb < RESERVED_MB + (promised + job.memory_mb if running else 0):
+        return False
+    wanted = min(job.jobs, machine.cores)
+    if sum(other.jobs for other in running) + wanted <= machine.cores:
         return True
-    except FileNotFoundError:
-        pass
-    return False
+    idle = machine.idle_cores - sum(other.jobs for other in young)
+    return idle >= (1 if now - job.asked >= PATIENCE_S else wanted)
 
 
-class Queue:
-    def __init__(self, home: Path):
-        self._lock = home / ".heavy.lock"
-        self._turns = home / ".turns"
-        self._running = self._turns / "running.json"
-        self._turns.mkdir(parents=True, exist_ok=True)
+def in_order(waiting: list[Job], last_turns: dict[str, float]) -> list[Job]:
+    return sorted(waiting, key=lambda job: (last_turns.get(job.project, 0.0), not job.first, job.asked))
 
-    def waiting(self) -> list[Ticket]:
-        """Live tickets in the order they will run; abandoned ones are removed."""
-        live = []
-        for path in self._turns.glob("*.ticket"):
-            if locked(path):
-                live.append(Ticket(path))
-            else:
-                path.unlink(missing_ok=True)
-        return sorted(live, key=lambda ticket: (self._last_turn(ticket.project), not ticket.first, ticket.stamp))
 
-    def _last_turn(self, project: str) -> int:
-        try:
-            return (self._turns / f"{project}.last").stat().st_mtime_ns
-        except FileNotFoundError:
-            return 0
+def next_job(waiting: list[Job], running: list[Job], last_turns: dict[str, float], machine: Machine,
+             now: float) -> Job | None:
+    return next((job for job in in_order(waiting, last_turns) if fits(job, running, machine, now)), None)
 
-    def show(self) -> None:
-        if locked(self._lock):
-            print(self._runner())
-        for ticket in self.waiting():
-            print(f"waits   {ticket.project}  {(time.time_ns() - ticket.stamp) // 10**9} s  {ticket.path.read_text()}")
 
-    def _runner(self) -> str:
-        try:
-            running = json.loads(self._running.read_text())
-        except (FileNotFoundError, json.JSONDecodeError):
-            running = None
-        if not running or not self._holds(running["pid"]):
-            return "runs    something that took the lock without this tool"
-        return f"runs    {running['project']}  {int(time.time() - running['since'])} s  {running['command']}"
+class CpuMeter:
+    """Idle cores since the previous reading."""
 
-    def _holds(self, pid: int) -> bool:
-        """Whether `pid`, the command a turn started, still has the lock open."""
-        try:
-            return any(os.path.samefile(entry, self._lock) for entry in Path(f"/proc/{pid}/fd").iterdir()
-                       if entry.exists())
-        except OSError:
-            return False
+    def __init__(self):
+        self._last = self._read()
 
-    def run(self, project: str, command: list[str], first: bool, patience: float | None) -> int:
-        text = " ".join(command)[:200]
-        lock = self._wait(project, text, first, patience)
-        if lock is None:
-            print(f"[build-turn] no turn within {patience:g} s", file=sys.stderr)
-            return GAVE_UP
-        # The command keeps the lock even if this process is killed.
-        with subprocess.Popen(command, pass_fds=(lock,)) as job:
-            self._running.write_text(json.dumps({"project": project, "pid": job.pid, "since": time.time(),
-                                                 "command": text}))
-            status = job.wait()
-        return status if status >= 0 else 128 - status
+    @staticmethod
+    def _read() -> tuple[int, int]:
+        ticks = [int(value) for value in Path("/proc/stat").read_text().split("\n", 1)[0].split()[1:9]]
+        return ticks[3] + ticks[4], sum(ticks)
 
-    def _wait(self, project: str, text: str, first: bool, patience: float | None) -> int | None:
-        """The heavy lock's descriptor once it is this waiter's turn."""
-        started = time.monotonic()
-        path = self._turns / f"{time.time_ns()}@{project}@{os.getpid()}{f'-{FIRST}' if first else ''}.ticket"
-        # Locked under another name first, so no one sees it as an abandoned ticket.
+    def idle_cores(self) -> float:
+        idle, total = self._read()
+        before_idle, before_total = self._last
+        self._last = idle, total
+        return (idle - before_idle) / max(total - before_total, 1) * (os.cpu_count() or 1)
+
+
+def available_mb() -> int:
+    found = re.search(r"^MemAvailable:\s+(\d+)", Path("/proc/meminfo").read_text(), re.M)
+    return int(found[1]) // 1024
+
+
+class Turns:
+    """The jobs that wait and run, one file each. A job's processes hold a lock on its file, so a file no one has
+    locked belongs to a job that died."""
+
+    def __init__(self, folder: Path):
+        self._folder = folder
+        folder.mkdir(parents=True, exist_ok=True)
+
+    @contextmanager
+    def deciding(self):
+        with (self._folder / "deciding").open("w") as file:
+            fcntl.flock(file, fcntl.LOCK_EX)
+            yield
+
+    def read(self, kind: str) -> dict[Path, Job]:
+        found = {}
+        for path in self._folder.glob(f"*.{kind}"):
+            try:
+                with path.open() as file:
+                    try:
+                        fcntl.flock(file, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                    except BlockingIOError:
+                        found[path] = Job(**json.loads(file.read()))
+                    else:
+                        path.unlink(missing_ok=True)
+            except FileNotFoundError:
+                pass
+        return found
+
+    def last_turns(self) -> dict[str, float]:
+        return {path.stem: path.stat().st_mtime for path in self._folder.glob("*.last")}
+
+    def run(self, job: Job, command: list[str], patience: float | None) -> int:
+        path = self._folder / f"{time.time_ns()}-{os.getpid()}.waiting"
+        # Locked under another name first, so no one takes it for a dead job's.
         draft = path.with_suffix(".draft")
-        lock = os.open(self._lock, os.O_RDWR | os.O_CREAT, 0o644)
         with draft.open("w") as mine:
             fcntl.flock(mine, fcntl.LOCK_EX)
-            mine.write(text)
-            mine.flush()
+            self._write(mine, job)
             draft.rename(path)
             try:
-                while True:
-                    if (queue := self.waiting()) and queue[0].path == path:
-                        try:
-                            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                        except BlockingIOError:
-                            pass
-                        else:
-                            (self._turns / f"{project}.last").touch()
-                            return lock
-                    if patience is not None and time.monotonic() - started >= patience:
-                        os.close(lock)
-                        return None
-                    time.sleep(1)
+                running = self._wait(path, mine, job, patience)
+                if running is None:
+                    print(f"[build-turn] no turn within {patience:g} s", file=sys.stderr)
+                    return GAVE_UP
+                path = running
+                # The command holds the lock too, so it still counts when this process is killed.
+                done = subprocess.run(command, pass_fds=(mine.fileno(),), env={**os.environ, INSIDE: job.project},
+                                      check=False)
             finally:
                 path.unlink(missing_ok=True)
+        return done.returncode if done.returncode >= 0 else 128 - done.returncode
+
+    @staticmethod
+    def _write(file, job: Job) -> None:
+        file.seek(0)
+        file.write(json.dumps(asdict(job)))
+        file.truncate()
+        file.flush()
+
+    def _wait(self, path: Path, mine, job: Job, patience: float | None) -> Path | None:
+        """The job's file once it may run."""
+        meter = CpuMeter()
+        while True:
+            time.sleep(1)
+            machine = Machine(os.cpu_count() or 1, meter.idle_cores(), available_mb())
+            with self.deciding():
+                waiting = self.read("waiting")
+                chosen = next_job(list(waiting.values()), list(self.read("running").values()), self.last_turns(),
+                                  machine, time.time())
+                if chosen is not None and waiting.get(path) == chosen:
+                    self._write(mine, Job(**{**asdict(job), "started": time.time()}))
+                    (self._folder / f"{job.project}.last").touch()
+                    return path.rename(path.with_suffix(".running"))
+            if patience is not None and time.time() - job.asked >= patience:
+                return None
+
+    def show(self) -> None:
+        meter = CpuMeter()
+        time.sleep(1)
+        now = time.time()
+        print(f"{meter.idle_cores():.1f} of {os.cpu_count()} cores idle, {available_mb()} MB available")
+        for job in self.read("running").values():
+            print(f"runs    {job.project}  -j{job.jobs}  {int(now - job.started)} s  {job.command}")
+        for job in in_order(list(self.read("waiting").values()), self.last_turns()):
+            print(f"waits   {job.project}  -j{job.jobs}  {int(now - job.asked)} s  {job.command}")
+
+
+def jobs_named(command: list[str]) -> int | None:
+    """The number `-jN`, `-j N`, `--jobs N` or `--parallel N` gives in `command`."""
+    for index, argument in enumerate(command):
+        if found := JOBS_OPTION.fullmatch(argument):
+            value = found[1] or next(iter(command[index + 1:index + 2]), "")
+            if value.isdecimal():
+                return int(value)
+    return None
 
 
 def project_name(text: str) -> str:
@@ -155,19 +208,28 @@ def project_name(text: str) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--list", action="store_true", help="show the queue and exit")
+    parser.add_argument("--list", action="store_true", help="show the jobs and exit")
+    parser.add_argument("--jobs", type=int, help="cores the command uses (default: the -j it names)")
+    parser.add_argument("--memory", type=int, metavar="MB", help=f"memory it needs (default: {MB_PER_JOB} per job)")
     parser.add_argument("--first", action="store_true", help="go before the project's own waiting jobs")
     parser.add_argument("--wait", type=float, metavar="SECONDS", help="give up when no turn came in this time")
     parser.add_argument("project", nargs="?", type=project_name)
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
-    queue = Queue(Path.home() / "agents")
+    turns = Turns(Path.home() / "agents" / ".build-turns")
     if args.list:
-        queue.show()
+        turns.show()
         return 0
     if not args.project or not args.command:
         parser.error("a project and a command are needed")
-    return queue.run(args.project, args.command, args.first, args.wait)
+    jobs = args.jobs or jobs_named(args.command)
+    if not jobs:
+        parser.error("the command names no -j; say how many cores it uses with --jobs")
+    if os.environ.get(INSIDE):
+        return subprocess.run(args.command, check=False).returncode
+    memory = args.memory if args.memory is not None else jobs * MB_PER_JOB
+    job = Job(args.project, " ".join(args.command)[:200], jobs, memory, args.first, time.time())
+    return turns.run(job, args.command, args.wait)
 
 
 if __name__ == "__main__":

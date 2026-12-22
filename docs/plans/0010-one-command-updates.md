@@ -19,14 +19,16 @@ script skipped the step that fetches them, and the build stopped because gpu2d w
    fetches the pins; each does nothing when it is current. No step passes on stale pins.
 2. **One update command per project.** It takes the installed copy to `main` with that machine's recorded options, and
    restarts it only when idle. It is tracked in the project and replaces the agents' own scripts.
-3. **One fair build queue per machine.** Builds wait in order, and a short one can be put first. The Ally's
-   `~/agents/turn.py` does this; Fedora's plain `flock` keeps no order.
+3. **Builds share a machine without waiting for nothing.** The user's rule of 2026-09-30: no queue keeps a build waiting
+   while cores are idle; a cap on a build's jobs is fine. `tools/build_turn.py` starts a job as soon as its cores and
+   memory are free, several at once, with projects alternating. One lock per machine, as in the Ally's `turn.py` and
+   openSU's `heavy.lock`, breaks the rule.
 
 A project on the shared store (plan 0007) gets the first for its libraries already: a build restores what its lock names.
 
 ## Steps
 
 - [ ] openSU does 1 and 2 in its own tools, as the first example
-- [x] The queue as a shared tool, `tools/build_turn.py`, grown from the Ally's `turn.py` and sharing its lock and tickets
+- [x] The queue as a shared tool, `tools/build_turn.py`
 - [ ] Every agent's heavy builds go through it on both machines, and the Ally's `turn.py` is retired
 - [ ] Other projects with installed copies follow

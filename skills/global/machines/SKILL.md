@@ -21,7 +21,8 @@ description: "This machine and the user's other devices: game files, desktop sho
   after every change it ships lands on `main`. A running copy is left for the user to restart, and
   the report says it needs one.
 - A heavy build or run that shares a machine with other agents goes through
-  `build_turn.py <project> <command>`, which queues projects fairly; `--list` shows who runs and who waits.
+  `build_turn.py <project> <command>`, which starts it as soon as the cores and memory it declares are free (`--list`
+  shows who runs and waits). Never hold one lock for a whole machine: no build waits while cores are idle.
 - A container a tool starts is removed when its run ends, killed runs included (`podman run --rm`
   or cleanup in the tool), and no `pasta` process is left once `podman ps -a` is empty: an
   orphaned one floods SELinux denials and desktop alerts on Fedora.
