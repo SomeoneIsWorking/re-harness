@@ -2,8 +2,8 @@
 """tidy_cache.py: clang-tidy that checks a file again only when something the check reads has changed.
 
     clang-tidy [clang-tidy options] FILE...     when installed under that name (`build_cache.py install`)
-    tidy_cache.py release REPO -p BUILD         a release's check: the sources changed since the last tag, analyzer
-                                                included; exits 1 on a finding
+    tidy_cache.py release REPO -p BUILD         a release's check: the sources changed since the last tag, always
+                                                with the analyzer; exits 1 on a finding
     tidy_cache.py stats                         hits, misses, calls it could not cache, and size
     tidy_cache.py gc [--days N]                 remove results unused for N days (default 30)
     tidy_cache.py --help                        this text
@@ -376,6 +376,17 @@ def release_units(repo, database):
     return tag, sorted(chosen), unchecked
 
 
+def analyzer_options(tool, build, unit):
+    """The options that bring the analyzer in for `unit`, and what they run. A configuration that enables analyzer
+    checks keeps its own choice of them; any other gets them all."""
+    done = subprocess.run([tool, "-p", str(build), "--list-checks", unit], capture_output=True, text=True, check=False)
+    enabled = [line.strip() for line in done.stdout.splitlines() if line.startswith("    ")]
+    analyzer = sum(check.startswith(ANALYZER) for check in enabled)
+    if analyzer:
+        return [], f"{len(enabled)} checks, {analyzer} of them the analyzer's"
+    return [f"--checks={ANALYZER}-*"], f"{len(enabled)} checks and all of the analyzer's, which .clang-tidy leaves out"
+
+
 def release(repo, build, jobs):
     database = build / "compile_commands.json"
     if not database.is_file():
@@ -388,10 +399,21 @@ def release(repo, build, jobs):
         print(f"not checked, no unit names it: {header}")
     # Under its other name this file is the front end.
     front = [sys.executable, "-c", "import sys, tidy_cache; sys.exit(tidy_cache.tidy(sys.argv[1:]))"]
+    tool = real_tool()
+    if tool is None:
+        print("tidy_cache: no clang-tidy on PATH", file=sys.stderr)
+        return 2
+    added = {}
+    for unit in units:
+        folder = os.path.dirname(unit)
+        if folder not in added:
+            added[folder], ran = analyzer_options(tool, build, unit)
+            print(f"{os.path.relpath(folder, repo.resolve())}: {ran}", flush=True)
     environment = {**os.environ, "TIDY_ANALYZER": "1", "PYTHONPATH": str(Path(__file__).resolve().parent)}
 
     def check(unit):
-        return subprocess.run([*front, "-p", str(build), "--quiet", unit], env=environment, capture_output=True,
+        return subprocess.run([*front, "-p", str(build), "--quiet", "--warnings-as-errors=*",
+                               *added[os.path.dirname(unit)], unit], env=environment, capture_output=True,
                               text=True, errors="replace", check=False)
 
     failed = 0

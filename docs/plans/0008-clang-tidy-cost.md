@@ -38,5 +38,8 @@ A header edit still repeats the check of every file that includes it.
 - [ ] opensu's repeat lint of an unchanged tree measured again with that fix
 - [ ] Other checks that run in containers reach the cache
 - [ ] The release tools of projects that release locally call `tidy_cache.py release`; psxport's covers the PSX titles
+- [ ] `.clang-tidy` files that miss required checks (2026-12-22, `cpp_policy.py --audit-config`, forks left out): pc/xmen2
+  and gameboy/ffa enable no analyzer; kirbh, rgba, wails-cast-remote and wine-android have no file. `release` adds the
+  analyzer by itself, also there
 - [ ] Repos whose checker names an absolute clang-tidy, or whose CMake cache holds one, use the one on PATH
 - [ ] A week of `tidy_cache.py stats` and transcript times compared with the measurement above
