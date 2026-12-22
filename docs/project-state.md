@@ -20,7 +20,7 @@ Plan 0007: the shared C++ library store and build tool, at its pilot.
 | S005 | Reusable CLIs have one implementation under `tools/`, linked from skill packages | verified | S001 | G003 |
 | S006 | Codex, Claude, and generic agent homes converge instructions, skills, and tools through relative links | verified | S001–S005 | G001, G002, G003 |
 | S007 | Project records state their own progress and a commit hook checks them | verified | S005, S006 | G003 |
-| S008 | C++ projects build against one shared library store with declared, locked dependencies (`tools/cpp_build.py`) | partial: the pilot title runs as under CMake on Linux and, under Wine, Windows; Android builds but has not run, no project moved (plan 0007) | S005 | G003 |
+| S008 | C++ projects build against one shared library store with declared, locked dependencies (`tools/cpp_build.py`) | partial: the pilot title runs as under CMake on Linux and, under Wine, Windows; it also runs on an Android tablet; no project moved (plan 0007) | S005 | G003 |
 | S009 | clang-tidy repeats a file's check only when something it reads changed (`tools/tidy_cache.py`) | verified | S005 | G003 |
 
 ## Evidence

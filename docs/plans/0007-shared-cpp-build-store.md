@@ -54,6 +54,7 @@ container builds named their compiler directly and skipped it.
 - Whether the shared recipes (now `tools/cppbuild/recipes`) replace target-platform's `libraries.json`.
 - Whether the tool moves to a repository of its own, which a fresh clone of a public project could fetch.
 - Projects others build from a fresh clone, and hosted CI, need the tool provisioned by `bootstrap.py`.
+- psxport's `menu_skin.cmake` generates sources for a title; a product in `build.toml` cannot do that yet.
 - Precompiled headers are reused within one tree only. With `-Xclang -fno-pch-timestamp` a second tree
   hits as well (measured 2026-12-22); RmlUi and SDL are the libraries that use them.
 
@@ -82,7 +83,7 @@ these, no other project moves.
   - 14 of the adopted trees have only had their launcher set; their next build is the first to use it.
   - The containers of fumarole's linux-steamclient trees and of remote-biometry have no ccache and need it first.
 - [x] Store key and layout, the build tool and its dependency commands (`docs/cpp-build.md`)
-- [ ] The pilot passed on all three platforms (results below)
+- [x] The pilot passed on all three platforms (results below)
 - [ ] The pilot's changes landed in psxport and Tekken 3 by their agent, with bootstrap.py provisioning the tool
 - [ ] Remaining projects moved, their duplicate trees removed
 
@@ -119,6 +120,8 @@ SDL, FreeType and the toolchains came ready from target-platform on both sides.
   logged its exit; the cause is not known.
 - Android builds through the store since android-port 826a2d2: Tekken 3 with 19 compiled files and 526 in libraries,
   then C-12 with 29 and no library, 19 MB per tree. The first library had no `SDL_main`, as nothing in a shared
-  library's link asks for it; psxport's build.toml now does. Not packaged or run on a device yet.
+  library's link asks for it; psxport's build.toml now does. Packaged as an APK, Tekken 3 ran on the BKY-W09
+  tablet from its intro movie through character select into a stage 1 fight. psxport main did not compile for Android
+  under CMake at the pilot's revision, so there is no CMake run to compare it with.
   target-platform pins android-port and names the revision in the prefix path since its afcf325; psxport has not
   moved to it yet. The store's keys also take the receipt android-port writes, which covers older pins.
