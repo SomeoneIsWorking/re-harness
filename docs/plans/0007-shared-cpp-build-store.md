@@ -17,6 +17,9 @@ build costs little more disk than its own binaries, and dislikes CMake.
 Later the same day (desktop) the user added dependency management to the scope: naming, fetching and updating
 a library should be as easy as it is in dotnet, which CMake does not offer.
 
+The same day (desktop) the user said building in containers is not something they like: they came to it only because it
+was a way to get build dependencies without sudo.
+
 ## Measured on 2026-12-22
 
 207 CMake trees below `~/repo` hold 35 GB: 13 GB objects, 9 GB static libraries, 4 GB linked binaries,
@@ -48,6 +51,11 @@ container builds named their compiler directly and skipped it.
      the project itself picks one.
    - A local checkout can stand in for a dependency, as a project reference does, so a framework is edited live.
    - A library without a `build.toml` (SDL, RmlUi) gets a recipe kept once for every project.
+
+6. **No container and no root for a build's dependencies.** The store provides what a build needs as plain files: a
+   pinned Clang, and for Linux releases a pinned sysroot (the headers and libraries of Ubuntu 22.04, unpacked from its
+   packages), as it does llvm-mingw for Windows and the NDK for Android. A release built against the sysroot keeps the
+   glibc 2.35 floor that the container is there for now. Containers stay only where a project has not moved.
 
 ## Open points
 
@@ -90,6 +98,7 @@ these, no other project moves.
   (`docs/cpp-build.md`, In a project); a build in a clean container is not shown yet
 - [x] The pilot's changes landed by psxport's agent: psxport 0f5a1b84, Tekken 3 7736b2c
 - [ ] psxport and its titles pin the tool in their `uv.lock` and their launchers and release tools build with it
+- [ ] Linux builds against a pinned sysroot and Clang from the store, and a title's AppImage made without a container
 - [ ] Remaining projects moved, their duplicate trees removed
 
 ## Pilot results
