@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Keep another machine awake and mute while agents work on it, and only then.
+"""Keep another machine awake, mute and free of vibration while agents work on it, and only then.
 
     keep_awake.py install <ssh host>    copy this file there and start its watcher (a systemd system service)
-    keep_awake.py status  <ssh host>    is the watcher running, does it hold sleep off, and what it muted
+    keep_awake.py status  <ssh host>    is the watcher running, does it hold sleep off, what it muted
     keep_awake.py remove  <ssh host>    stop the watcher and take it away
     keep_awake.py watch                 the watcher itself, run on that machine by the service
-    keep_awake.py unmute                unmute what a stopped watcher left muted on this machine
+    keep_awake.py unmute                unmute and restore the vibration a stopped watcher left off on this machine
 
 Work is an open ssh session, a running job of build_turn.py or a held ~/agents/.heavy.lock. The watcher holds a logind sleep block from the first
 sign of work until GRACE_MINUTES after the last one, so the machine's own idle sleep then applies again. It runs as
@@ -13,6 +13,7 @@ root there, through passwordless sudo: logind may let a user's sleep request thr
 
 For the same time every sound output of the user's session is muted, one plugged in later too. An output the person
 unmutes meanwhile stays unmuted. When the work is over, the outputs muted here are unmuted, also after a power cut.
+A handheld's built-in pad has its vibration strength set to 0 in the same way, where its driver offers that setting.
 """
 
 from __future__ import annotations
@@ -38,6 +39,9 @@ FAR_UNIT = f"/etc/systemd/system/{UNIT}"
 WHO = "agents-keep-awake"
 # The outputs muted here: on disk, because the sound server remembers a mute across a restart.
 MUTED = Path("/var/lib/agents-keep-awake/muted.json")
+# The pads whose vibration was turned off here, and their strength before.
+STILLED = Path("/var/lib/agents-keep-awake/stilled.json")
+PADS = Path("/sys/bus/hid/devices")
 SERVICE = f"""[Unit]
 Description=Hold off sleep while agents work here
 
@@ -72,6 +76,55 @@ def ssh_open() -> bool:
     return found.returncode == 0
 
 
+def save(record: Path, value: object) -> None:
+    record.parent.mkdir(parents=True, exist_ok=True)
+    draft = record.with_suffix(".new")
+    draft.write_text(json.dumps(value))
+    draft.replace(record)
+
+
+class Stillness:
+    """The vibration of built-in pads whose driver has a `vibration_intensity`, off while agents work."""
+
+    def __init__(self, record: Path, pads: Path = PADS):
+        self._record = record
+        self._pads = pads
+        self._before: dict[str, str] = json.loads(record.read_text()) if record.is_file() else {}
+        self._seen = set()
+
+    def _settings(self) -> dict[str, Path]:
+        """By bus, vendor and product: the number after the dot changes from one start to the next."""
+        return {file.parent.name.split(".")[0]: file for file in self._pads.glob("*/vibration_intensity")}
+
+    @staticmethod
+    def _off(strength: str) -> str:
+        return " ".join("0" for _ in strength.split())
+
+    def hold(self) -> None:
+        for pad, file in self._settings().items():
+            # The driver starts at its own strength, so a pad that came back is a new one.
+            if file.resolve() in self._seen:
+                continue
+            strength = file.read_text().strip()
+            if strength != self._off(strength):
+                self._before[pad] = strength
+                save(self._record, self._before)
+                file.write_text(self._off(strength))
+                print(f"vibration off for {pad} (was {strength})", flush=True)
+            self._seen.add(file.resolve())
+
+    def release(self) -> None:
+        self._seen.clear()
+        for pad, file in self._settings().items():
+            if pad in self._before:
+                strength = self._before.pop(pad)
+                # A strength the person chose meanwhile stays.
+                if file.read_text().strip() == self._off(strength):
+                    file.write_text(strength)
+                    print(f"vibration back to {strength} for {pad}", flush=True)
+                save(self._record, self._before)
+
+
 class Mute:
     """The sound outputs of `home`'s owner, muted while agents work."""
 
@@ -100,10 +153,7 @@ class Mute:
 
     def _remember(self, muted: list[str]) -> None:
         self._muted = muted
-        self._record.parent.mkdir(parents=True, exist_ok=True)
-        draft = self._record.with_suffix(".new")
-        draft.write_text(json.dumps(muted))
-        draft.replace(self._record)
+        save(self._record, muted)
 
     def hold(self) -> None:
         for name, muted in self._outputs().items():
@@ -130,7 +180,7 @@ class Mute:
 
 
 def watch(home: Path) -> int:
-    mute = Mute(home, MUTED)
+    quiet = [Mute(home, MUTED), Stillness(STILLED)]
     block: subprocess.Popen | None = None
     last_work: float | None = None
     while True:
@@ -150,15 +200,17 @@ def watch(home: Path) -> int:
             block.wait()
             block = None
             print("no agent work: the machine may sleep", flush=True)
-        if wanted:
-            mute.hold()
-        else:
-            mute.release()
+        for part in quiet:
+            try:
+                part.hold() if wanted else part.release()
+            except OSError as error:  # a pad or output that left in between; the next round sees the new state
+                print(f"{type(part).__name__}: {error}", flush=True)
         time.sleep(POLL_SECONDS)
 
 
 def unmute(home: Path) -> int:
     Mute(home, MUTED).release()
+    Stillness(STILLED).release()
     return 0
 
 
@@ -178,7 +230,8 @@ def install(host: str) -> int:
 
 def status(host: str) -> int:
     return far(host, f"systemctl is-active {UNIT}; systemd-inhibit --list --no-pager | grep {WHO} "
-                     f"|| echo 'sleep is not held off'; echo \"muted: $(cat {MUTED} 2>/dev/null || echo none)\"")
+                     f"|| echo 'sleep is not held off'; echo \"muted: $(cat {MUTED} 2>/dev/null || echo none)\"; "
+                     f"echo \"vibration before: $(cat {STILLED} 2>/dev/null || echo unchanged)\"")
 
 
 def remove(host: str) -> int:
@@ -198,7 +251,7 @@ def main() -> int:
         command.add_argument("host", help="ssh host name")
         command.set_defaults(run=lambda options, action=action: action(options.host))
     for name, here, text in (("watch", watch, "run the watcher on this machine"),
-                             ("unmute", unmute, "unmute what a stopped watcher left muted here")):
+                             ("unmute", unmute, "undo what a stopped watcher left muted or still here")):
         command = commands.add_parser(name, help=text)
         command.add_argument("--home", type=Path, default=Path.home(), help="home that holds agents/")
         command.set_defaults(run=lambda options, here=here: here(options.home))
