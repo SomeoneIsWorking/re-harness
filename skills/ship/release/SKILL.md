@@ -54,6 +54,15 @@ description: Ship any product — a game port or an original game — through ho
     self-update. It refuses a package that GitHub does not attest as built by that workflow from the tag's commit,
     and writes `self-update.json` and `self-update.json.minisig`. Both go up to the draft before it is published; a
     published release without them updates nobody.
+  - Packages built on this PC (the PS1 ports' Linux and Windows files) are vouched for by their build instead, chosen
+    per file and never because an attestation failed: `release_signing.py build --tree REPO --output FILE -- COMMAND`
+    runs the packaging command from clean checkouts and records the file; tag that commit; `sign --built-here
+    PLATFORM=FILE` before anything is uploaded; upload to the draft; publish only when `compare` exits 0. A file
+    downloaded from GitHub is never signed this way. Hosted and local files may be in one release.
+  - A package that comes after publishing (a Mac file) is signed with `sign --apart`: upload its own list and signature
+    first and the package last, then `compare` again. The first list is never replaced. self-update's plan 0001 has the
+    steps and what they do not protect against.
+  - The updater looks for one exact file name, so a self-updating package's name never holds the version.
   - The working private key stays in `~/.config/port-signing/` on this PC, the spare one on the user's Mac. Neither is
     copied, put in GitHub's secrets or printed. Every product carries both public keys and accepts either.
   - After publishing, the previous release's own packages update themselves to the new one from the real page, on Linux
