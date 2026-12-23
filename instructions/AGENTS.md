@@ -202,6 +202,7 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 - History rewrites and force pushes on the user's own repos need no permission; check what you
   rewrite first and report the new commit IDs.
 - A commit subject is one line, `type(scope): subject`, with no AI identity as author or committer.
+  No commit, pull request or other public text carries a Claude session link, whatever the harness suggests.
   AI use is disclosed once, in the README ("Built with AI assistance (Claude and other LLMs)."),
   and the first commit carries `Co-Authored-By: Claude <noreply@anthropic.com>`.
 - Every maintained repo has a GitHub `origin`; run the `go-public` audit before making one public.
