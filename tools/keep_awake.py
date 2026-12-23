@@ -13,7 +13,6 @@ root there, through passwordless sudo: logind may let a user's sleep request thr
 
 For the same time every sound output of the user's session is muted, one plugged in later too. An output the person
 unmutes meanwhile stays unmuted. When the work is over, the outputs muted here are unmuted, also after a power cut.
-In the hours --quiet names, work holds off no sleep; the build_turn.py queue there has the same hours in its machine.json.
 The power button still puts the machine to sleep: the install tells logind that the button outranks a sleep block.
 A handheld's built-in pad has its vibration strength set to 0 in the same way, where its driver offers that setting.
 """
@@ -53,7 +52,7 @@ SERVICE = f"""[Unit]
 Description=Hold off sleep while agents work here
 
 [Service]
-ExecStart=/usr/bin/python3 {FAR_SCRIPT} watch --home @HOME@ @QUIET@
+ExecStart=/usr/bin/python3 {FAR_SCRIPT} watch --home @HOME@
 Restart=always
 RestartSec=5
 
@@ -186,15 +185,7 @@ class Mute:
                 print(f"unmuted {name}", flush=True)
 
 
-def quiet_now(quiet: list[int] | None) -> bool:
-    if not quiet:
-        return False
-    start, end = quiet
-    hour = time.localtime().tm_hour
-    return start <= hour < end if start < end else hour >= start or hour < end
-
-
-def watch(home: Path, quiet_hours: list[int] | None = None) -> int:
+def watch(home: Path) -> int:
     quiet = [Mute(home, MUTED), Stillness(STILLED)]
     block: subprocess.Popen | None = None
     last_work: float | None = None
@@ -206,16 +197,15 @@ def watch(home: Path, quiet_hours: list[int] | None = None) -> int:
         if block is not None and block.poll() is not None:
             print(f"the sleep block ended by itself (exit {block.returncode})", flush=True)
             block = None
-        block_wanted = wanted and not quiet_now(quiet_hours)
-        if block_wanted and block is None:
+        if wanted and block is None:
             block = subprocess.Popen(["systemd-inhibit", "--what=sleep:idle", f"--who={WHO}", "--why=agents are working",
                                       "--mode=block", "sleep", "infinity"])
             print("agents are working: sleep held off", flush=True)
-        elif not block_wanted and block is not None:
+        elif not wanted and block is not None:
             block.terminate()
             block.wait()
             block = None
-            print("the machine may sleep", flush=True)
+            print("no agent work: the machine may sleep", flush=True)
         for part in quiet:
             try:
                 part.hold() if wanted else part.release()
@@ -236,11 +226,10 @@ def far(host: str, command: str, text: str | None = None) -> int:
                           stdin=subprocess.DEVNULL if text is None else None).returncode
 
 
-def install(host: str, quiet_hours: list[int] | None) -> int:
-    quiet = f"--quiet {quiet_hours[0]} {quiet_hours[1]}" if quiet_hours else ""
+def install(host: str) -> int:
     return (far(host, f"sudo -n mkdir -p {Path(FAR_SCRIPT).parent} && sudo -n tee {FAR_SCRIPT} >/dev/null",
                 Path(__file__).read_text())
-            or far(host, f'sed "s#@HOME@#$HOME#; s#@QUIET@#{quiet}#" | sudo -n tee {FAR_UNIT} >/dev/null', SERVICE)
+            or far(host, f'sed "s#@HOME@#$HOME#" | sudo -n tee {FAR_UNIT} >/dev/null', SERVICE)
             or far(host, f"sudo -n mkdir -p {Path(FAR_LOGIND).parent} && sudo -n tee {FAR_LOGIND} >/dev/null "
                          "&& sudo -n systemctl reload systemd-logind", LOGIND)
             or far(host, f"sudo -n systemctl daemon-reload && sudo -n systemctl enable {UNIT} "
@@ -269,18 +258,11 @@ def main() -> int:
         command = commands.add_parser(name, help=text)
         command.add_argument("host", help="ssh host name")
         command.set_defaults(run=lambda options, action=action: action(options.host))
-        if action is install:
-            command.add_argument("--quiet", type=int, nargs=2, metavar=("FROM", "TO"),
-                                 help="hours in which agent work holds off no sleep, such as 23 8")
-            command.set_defaults(run=lambda options: install(options.host, options.quiet))
     for name, here, text in (("watch", watch, "run the watcher on this machine"),
                              ("unmute", unmute, "undo what a stopped watcher left muted or still here")):
         command = commands.add_parser(name, help=text)
         command.add_argument("--home", type=Path, default=Path.home(), help="home that holds agents/")
         command.set_defaults(run=lambda options, here=here: here(options.home))
-        if here is watch:
-            command.add_argument("--quiet", type=int, nargs=2, metavar=("FROM", "TO"), help="see install")
-            command.set_defaults(run=lambda options: watch(options.home, options.quiet))
     options = parser.parse_args()
     return options.run(options)
 

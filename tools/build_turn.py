@@ -19,10 +19,9 @@ projects alternate: the one whose last turn is oldest goes next, its own jobs in
 free, "hold", a command (a list) whose exit status 0 means no new job starts for now, and three that spare the drive:
 "cool_c", no job starts while an NVMe drive is warmer; "pause_c", running jobs stop at this temperature and go on once
 the drive is back at "cool_c"; "smart", a drive ("/dev/nvme0") whose SMART warning keeps jobs from starting (smartctl
-through passwordless sudo). "quiet", two hours ([23, 8]), is the machine's night: no job starts and running ones are
-paused until it is over.
+through passwordless sudo).
 
-A turn asked for inside a turn runs at once, as part of it. Only heat and the quiet hours pause a job (SIGSTOP to all its processes, in
+A turn asked for inside a turn runs at once, as part of it. Only heat pauses a job (SIGSTOP to all its processes, in
 containers too) and nothing is killed, so a hung job keeps what it declared: start one that may hang under
 `timeout 30m`. A job left paused by a killed queue process goes on with SIGCONT. The exit status is the
 command's (128 + the signal's number when one ended it). State is in ~/agents/.build-turns. Linux, standard library only.
@@ -90,17 +89,6 @@ class Limits:
     cool_c: float = math.inf
     pause_c: float = math.inf
     smart: str = ""
-    quiet: tuple[int, ...] = ()
-
-    def quiet_at(self, hour: int) -> bool:
-        if not self.quiet:
-            return False
-        start, end = self.quiet
-        return start <= hour < end if start < end else hour >= start or hour < end
-
-
-def quiet_now(limits: Limits) -> bool:
-    return limits.quiet_at(time.localtime().tm_hour)
 
 
 @dataclass(frozen=True)
@@ -258,20 +246,19 @@ class Processes:
 
 
 class Cooling:
-    """Pauses a running job while the drive is too hot, and in the quiet hours."""
+    """Pauses a running job while the drive is too hot."""
 
     def __init__(self, limits: Limits, processes: Processes):
         self._limits = limits
         self._processes = processes
         self._paused = False
 
-    def follow(self, heat: float, quiet: bool = False) -> None:
-        if not self._paused and (quiet or heat >= self._limits.pause_c):
-            reason = "quiet hours" if quiet else f"the drive is at {heat:.0f} C"
-            print(f"[build-turn] paused: {reason}", file=sys.stderr, flush=True)
+    def follow(self, heat: float) -> None:
+        if not self._paused and heat >= self._limits.pause_c:
+            print(f"[build-turn] paused: the drive is at {heat:.0f} C", file=sys.stderr, flush=True)
             self._paused = True
             self._processes.pause()
-        elif self._paused and not quiet and heat <= self._limits.cool_c:
+        elif self._paused and heat <= self._limits.cool_c:
             print(f"[build-turn] goes on: the drive is at {heat:.0f} C", file=sys.stderr, flush=True)
             self.end()
 
@@ -296,9 +283,9 @@ def run_cooled(command: list[str], file: int, mark: str, project: str, limits: L
         try:
             while True:
                 try:
-                    return process.wait(HEAT_CHECK_S if limits.pause_c < math.inf or limits.quiet else None)
+                    return process.wait(HEAT_CHECK_S if limits.pause_c < math.inf else None)
                 except subprocess.TimeoutExpired:
-                    cooling.follow(drive_heat(), quiet_now(limits))
+                    cooling.follow(drive_heat())
         except BaseException:
             process.kill()
             raise
@@ -351,7 +338,7 @@ class Turns:
         if not file.is_file():
             return Limits()
         values = json.loads(file.read_text())
-        return Limits(**{**values, "hold": tuple(values.get("hold", ())), "quiet": tuple(values.get("quiet", ()))})
+        return Limits(**{**values, "hold": tuple(values.get("hold", ()))})
 
     @contextmanager
     def deciding(self):
@@ -412,7 +399,7 @@ class Turns:
         while True:
             time.sleep(1)
             idle = meter.idle_cores()
-            if idle is not None and not quiet_now(limits) and not held() and not warned():
+            if idle is not None and not held() and not warned():
                 with self.deciding():
                     waiting = self.read("waiting")
                     chosen = next_job(list(waiting.values()), list(self.read("running").values()), self.last_turns(),
@@ -431,7 +418,7 @@ class Turns:
         print(f"{machine.idle_cores:.1f} of {machine.cores} cores idle, jobs may use {limits.cores}; "
               f"{machine.available_mb} MB available, {limits.free_mb} stay free; "
               f"memory stalls {machine.memory_stall:.0f}%{self._drive(machine)}"
-              f"{'; quiet hours' if quiet_now(limits) else ''}{'; on hold' if Hold(limits.hold)() else ''}{'; SMART warning' if SmartWarning(limits.smart)() else ''}")
+              f"{'; on hold' if Hold(limits.hold)() else ''}{'; SMART warning' if SmartWarning(limits.smart)() else ''}")
         running = list(self.read("running").values())
         for job in running:
             print(f"runs    {self._summary(job)}  {int(now - job.started)} s  {job.command}")
