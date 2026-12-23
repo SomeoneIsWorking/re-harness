@@ -12,6 +12,9 @@ frames fill the portrait cut and sit in a window ("laspect") over a blurred fill
 The mix is limited to a true peak under -1 dBFS; music_db and sfx_db set its loudness (about -14 LUFS for stores).
 A "caption" is one short line on a band at the foot of the landscape frame ("caption_at": "top" moves it, with the
 band only as wide as the words) and above the window of the portrait cut; the spec's "caption" names its font and colours.
+A shot of the same moment filmed more than one way: "wipe": {"src", "from", "to"} draws a line across the picture between
+those frames of the shot, "src" of the wipe behind it; "panels": [{"src", "label"?}] shows one window of each side by side
+("aspect" wide over high; placed by zoom, cx, cy), stacked in the portrait cut ("pcols" columns). The first one is heard.
 Each shot lasts whole beats of the music, so every cut falls on a beat. A shot is framed by "zoom" and
 its centre "cx", "cy" (0 to 1 of the frame); the portrait cut shows a window of it ("paspect", 4:5 by
 default, "pzoom", "px", "py", defaulting to the landscape centre) over a blurred fill.
@@ -58,7 +61,7 @@ def clip(src, first, count, vf, out, sfx_db):
 
 def window(width, height, zoom, cx, cy):
     """crop of width x height (in units of the frame height over zoom) centred at (cx, cy), kept inside the frame."""
-    return (f"crop=w=ih/{zoom}*{width / height:.6f}:h=ih/{zoom}:x='clip({cx}*iw-ow/2,0,iw-ow)':y='clip({cy}*ih-oh/2,0,ih-oh)',"
+    return (f"crop=w='min(ih/{zoom}*{width / height:.6f},iw)':h='min(ih/{zoom},iw/{width / height:.6f})':x='clip({cx}*iw-ow/2,0,iw-ow)':y='clip({cy}*ih-oh/2,0,ih-oh)',"
             f"scale={width}:{height}:flags=lanczos")
 
 
@@ -105,6 +108,56 @@ def caption(text, at, look, tall, out):
                     "-geometry", f"+0+{top + (band - int(points * 1.15)) // 2}", "-composite", str(out)], check=True)
 
 
+GAP = 8
+
+
+def wiped(shot, count, look, tall, out):
+    """The shot's window with its other take drawn over it from the left; cropped first, so a large take costs little."""
+    wipe = shot["wipe"]
+    part = f"clip((N-{wipe['from']})/{wipe['to'] - wipe['from']},0,1)"
+    colour = look.get("accent", "#f0c23c").replace("#", "0x")
+    size = (TALL[0], round(TALL[0] / shot.get("paspect", PANEL[0] / PANEL[1]) / 2) * 2) if tall else WIDE
+    framed = window(*size, shot.get("zoom", 1), shot.get("cx", 0.5), shot.get("cy", 0.5))
+    inputs = [arg for src in (shot["src"], wipe["src"]) for arg in ("-ss", f"{shot['frame'] / FPS:.6f}", "-i", str(src))]
+    ffmpeg(*inputs, "-filter_complex",
+           f"[0:v]{framed},setpts=N/({FPS}*TB),format=gbrp[a];[1:v]{framed},setpts=N/({FPS}*TB),format=gbrp[b];"
+           f"color=c={colour}:s={GAP}x{size[1]}:r={FPS}[l];[a][b]blend=all_expr='if(lt(X,{part}*W),B,A)'[c];"
+           f"[c][l]overlay=x='{part.replace('N', 'n')}*(W+{GAP})-{GAP}':shortest=1[v]",
+           "-map", "[v]", "-map", "0:a", "-frames:v", str(count), "-t", f"{count / FPS:.6f}", "-c:v", "libx264", "-crf", "8",
+           "-pix_fmt", "yuv444p", "-c:a", "pcm_s16le", str(out))
+    return {**{name: shot[name] for name in shot if name not in ("zoom", "cx", "cy")}, "src": out, "frame": 0}
+
+
+def panelled(shot, count, look, tall, out):
+    """A window of each panel's take on one frame, clear of the caption."""
+    panels = shot["panels"]
+    columns = shot.get("pcols", 1 if len(panels) == 2 else 2) if tall else len(panels)
+    rows = -(-len(panels) // columns)
+    # The caption's band: the top 290 of the portrait cut, the foot of the landscape one.
+    room = (TALL[0], TALL[1] - 290) if tall else (WIDE[0], WIDE[1] - 150)
+    width = (room[0] - GAP * (columns - 1)) // columns // 2 * 2
+    height = min(int(width / shot["aspect"]), (room[1] - GAP * (rows - 1)) // rows) // 2 * 2
+    size = TALL if tall else WIDE
+    top = (290 if tall else 0) + (room[1] - rows * height - GAP * (rows - 1)) // 2
+    inputs, chain = [], f"color=c={look.get('band', '#10142c').replace('#', '0x')}:s={size[0]}x{size[1]}:r={FPS}[at0];"
+    framed = window(width, height, shot.get("zoom", 1), shot.get("cx", 0.5), shot.get("cy", 0.5))
+    for i, panel in enumerate(panels):
+        inputs += ["-ss", f"{shot['frame'] / FPS:.6f}", "-i", str(panel["src"])]
+        x, y = (i % columns) * (width + GAP), top + (i // columns) * (height + GAP)
+        label = ""
+        if panel.get("label"):
+            line = out.with_name(f"{out.stem}-{i}.png")
+            subprocess.run(["magick", "-font", look.get("font", "Liberation-Sans-Bold"), "-pointsize", "40", "-fill", "white",
+                            "-background", look.get("band", "#10142c"), f"label:{panel['label']}", "-bordercolor",
+                            look.get("band", "#10142c"), "-border", "18x6", str(line)], check=True)
+            chain += f"movie={line}:loop=0,setpts=N/({FPS}*TB)[l{i}];"
+            label = f"[w{i}];[w{i}][l{i}]overlay=x=(W-w)/2:y=0:shortest=1"
+        chain += f"[{i}:v]{framed.replace('lanczos', shot.get('scaling', 'lanczos'))}{label}[p{i}];[at{i}][p{i}]overlay={x}:{y}[at{i + 1}];"
+    ffmpeg(*inputs, "-filter_complex", chain.rstrip(";"), "-map", f"[at{len(panels)}]", "-map", "0:a", "-frames:v", str(count),
+           "-t", f"{count / FPS:.6f}", "-c:v", "libx264", "-crf", "8", "-pix_fmt", "yuv444p", "-c:a", "pcm_s16le", str(out))
+    return {"src": out, "frame": 0}
+
+
 def cut(spec, out, tall):
     bpm = spec["bpm"]
     tall_source = spec.get("tall_source", False)
@@ -116,7 +169,14 @@ def cut(spec, out, tall):
     parts = []
     for i, shot in enumerate(shots):
         count = frames[i + 1] - frames[i]
-        vf = portrait(shot, tall_source) if tall else landscape(shot, tall_source)
+        made = work / f"{i:02d}-made.mov"
+        if "wipe" in shot:
+            shot = wiped(shot, count, spec.get("caption", {}), tall, made)
+        if "panels" in shot:
+            shot = {**shot, **panelled(shot, count, spec.get("caption", {}), tall, made)}
+            vf = "null"
+        else:
+            vf = portrait(shot, tall_source) if tall else landscape(shot, tall_source)
         part = work / f"{i:02d}-{shot['name']}.mkv"
         if "caption" in shot:
             line = work / f"{i:02d}-caption.png"

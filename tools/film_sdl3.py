@@ -16,6 +16,7 @@ Events, one a line, at a film frame counted from the program's start; # starts a
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -34,6 +35,25 @@ def build(folder: Path) -> Path:
     return library
 
 
+def key(first: int, last: int, name: str) -> str:
+    return f"{first} key {name} down\n{last} key {name} up\n"
+
+
+def touch(first: int, last: int, x: float, y: float, finger: int = 1) -> str:
+    return f"{first} finger {finger} down {x} {y}\n{last} finger {finger} up {x} {y}\n"
+
+
+def grow(first: int, last: int, start: tuple[int, int], end: tuple[int, int]) -> str:
+    """The window's size from one to the other, eased."""
+    lines = []
+    for frame in range(first, last + 1):
+        part = (frame - first) / (last - first)
+        part = part * part * (3 - 2 * part)
+        width, height = (round((a + (b - a) * part) / 2) * 2 for a, b in zip(start, end, strict=True))
+        lines.append(f"{frame} window {width} {height}\n")
+    return "".join(lines)
+
+
 def ordered(events: Path, folder: Path) -> Path:
     lines = [line.split("#")[0].split() for line in events.read_text().splitlines()]
     kept = sorted((words for words in lines if words), key=lambda words: int(words[0]))
@@ -43,7 +63,8 @@ def ordered(events: Path, folder: Path) -> Path:
 
 
 def film(out: Path | None, first: int, last: int, size: str, events: Path | None, command: list[str],
-         fingers: bool = False, fps: int = FPS, refresh: int | None = None, environment: dict[str, str] | None = None) -> None:
+         fingers: bool = False, fps: int = FPS, refresh: int | None = None, environment: dict[str, str] | None = None,
+         keep_log: Path | None = None) -> None:
     with tempfile.TemporaryDirectory(dir=out.parent if out else None, prefix="film-") as name:
         folder = Path(name)
         values = dict(environment or os.environ)
@@ -65,6 +86,8 @@ def film(out: Path | None, first: int, last: int, size: str, events: Path | None
         log = folder / "log"
         with log.open("w") as kept:
             status = subprocess.run(command, env=values, stdout=kept, stderr=subprocess.STDOUT, check=False).returncode
+        if keep_log:
+            shutil.copyfile(log, keep_log)
         said = [line for line in log.read_text(errors="replace").splitlines() if line.startswith("film: ")]
         if status or not said or "sound at" not in said[-1]:
             if encoder:
@@ -76,8 +99,10 @@ def film(out: Path | None, first: int, last: int, size: str, events: Path | None
             if encoder.wait():
                 sys.exit("film: ffmpeg failed")
             rate = said[-1].split("sound at ")[1].split()[0]
-            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(picture), "-f", "s16le", "-ar", rate, "-ac", "2",
-                            "-i", str(sound), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "pcm_s16le", str(out)], check=True)
+            # A program that never opened its sound is filmed silent.
+            heard = ["-f", "s16le", "-ar", rate, "-ac", "2", "-i", str(sound)] if rate != "0" else \
+                ["-f", "lavfi", "-t", f"{(last - first) / fps:.6f}", "-i", "anullsrc=r=48000:cl=stereo"]
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(picture), *heard, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "pcm_s16le", str(out)], check=True)
 
 
 def main() -> None:
@@ -89,10 +114,12 @@ def main() -> None:
     parser.add_argument("--refresh", type=int, help="the display rate the program is told; the film's own by default")
     parser.add_argument("--events", type=Path)
     parser.add_argument("--fingers", action="store_true", help="draw the script's fingers")
+    parser.add_argument("--log", type=Path, help="keep what the program printed")
     parser.add_argument("command", nargs="+")
     args = parser.parse_args()
     first, last = (int(part) for part in args.frames.split(":"))
-    film(None if args.out == "-" else Path(args.out).resolve(), first, last, args.size, args.events, args.command, args.fingers, args.fps, args.refresh)
+    film(None if args.out == "-" else Path(args.out).resolve(), first, last, args.size, args.events, args.command, args.fingers, args.fps, args.refresh,
+         keep_log=args.log)
 
 
 if __name__ == "__main__":

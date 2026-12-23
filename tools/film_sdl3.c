@@ -6,8 +6,9 @@
  * program queues, placed where the clock stood. Input comes from a script, as ordinary SDL events at
  * exact film frames. The window stays hidden and nothing is played aloud.
  *
- * It covers programs that push sound with SDL_PutAudioStreamData (16-bit stereo) and pace themselves
- * with SDL_Delay{NS,Precise} on the thread that presents. SDL_Delay is left alone: other threads poll with it.
+ * It covers programs that push sound with SDL_PutAudioStreamData (16-bit stereo) or give SDL a callback for it, and
+ * pace themselves on the thread that presents with SDL_Delay{NS,Precise}, or with nanosleep against CLOCK_MONOTONIC.
+ * SDL_Delay is left alone: other threads poll with it.
  *
  * Environment: FILM_VIDEO, FILM_AUDIO (files or pipes; absent = play the script, film nothing),
  * FILM_EVENTS, FILM_SIZE=WxH, FILM_FPS, FILM_REFRESH (Hz the program is told), FILM_FIRST, FILM_LAST,
@@ -20,6 +21,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/auxv.h>
+#include <time.h>
 #include <unistd.h>
 
 #define REAL(name) ((__typeof__(&name))real(#name))
@@ -59,6 +62,8 @@ static struct event *s_events;
 static size_t s_event_count, s_event_next;
 static struct { bool down; float x, y; } s_fingers[FINGERS];
 static SDL_Window *s_window;
+/* The stream of a program that hands over sound when asked; no device ever asks, the film does. */
+static struct { SDL_AudioStream *stream; SDL_AudioStreamCallback ask; void *user; int rate; Uint64 asked; bool playing; } s_pull;
 
 static void write_all(int fd, const void *data, size_t size) {
     const Uint8 *at = data;
@@ -217,6 +222,19 @@ static void send_events(void) {
     }
 }
 
+/* Asks for the sound of the time gone by since the last asking; time spent paused is skipped. */
+static void pull_sound(void) {
+    if (!s_pull.stream) {
+        return;
+    }
+    const Uint64 due = (s_now - NS) * (Uint64)s_pull.rate / NS;
+    if (s_pull.playing && due > s_pull.asked) {
+        const int bytes = (int)(due - s_pull.asked) * 4;
+        s_pull.ask(s_pull.user, s_pull.stream, bytes, bytes);
+    }
+    s_pull.asked = due;
+}
+
 /* The clock passes `until`; every film frame on the way gets its picture. */
 static void pass_time(Uint64 until) {
     for (;;) {
@@ -229,6 +247,7 @@ static void pass_time(Uint64 until) {
         if (s_frame >= s_first && s_video >= 0) {
             emit_picture();
         }
+        pull_sound();
         s_frame++;
         send_events();
         if (s_frame >= s_last) {
@@ -269,11 +288,34 @@ void SDL_DelayPrecise(Uint64 ns) {
     sleep_for(ns);
 }
 
+/* Only the program's own waits and readings move to the film's clock: SDL and the graphics driver share the thread. */
+static bool from_program(void *caller) {
+    Dl_info at, program;
+    return s_presenter && SDL_GetCurrentThreadID() == s_presenter && dladdr(caller, &at) &&
+           dladdr((void *)getauxval(AT_ENTRY), &program) && at.dli_fbase == program.dli_fbase;
+}
+int nanosleep(const struct timespec *wanted, struct timespec *left) {
+    if (!from_program(__builtin_return_address(0))) {
+        return REAL(nanosleep)(wanted, left);
+    }
+    pass_time(s_now + (Uint64)wanted->tv_sec * NS + (Uint64)wanted->tv_nsec);
+    return 0;
+}
+int clock_gettime(clockid_t clock, struct timespec *out) {
+    if (clock != CLOCK_MONOTONIC || !from_program(__builtin_return_address(0))) {
+        return REAL(clock_gettime)(clock, out);
+    }
+    out->tv_sec = (time_t)(s_now / NS);
+    out->tv_nsec = (long)(s_now % NS);
+    return 0;
+}
+
 /* A hidden window is filmed as one that is seen, on a display of the asked-for rate. */
 SDL_Window *SDL_CreateWindow(const char *title, int w, int h, SDL_WindowFlags flags) {
     start();
     /* Every size the program asks for afterwards is refused; only the script changes it. */
-    s_window = REAL(SDL_CreateWindow)(title, s_width, s_height, flags | SDL_WINDOW_HIDDEN);
+    s_window = REAL(SDL_CreateWindow)(title, s_width, s_height,
+                                      (flags | SDL_WINDOW_HIDDEN) & ~(SDL_WindowFlags)SDL_WINDOW_HIGH_PIXEL_DENSITY);
     s_presenter = SDL_GetCurrentThreadID();
     (void)w;
     (void)h;
@@ -304,6 +346,20 @@ const SDL_DisplayMode *SDL_GetCurrentDisplayMode(SDL_DisplayID display) {
     mode.refresh_rate_denominator = 1;
     return &mode;
 }
+/* The desktop's clipboard belongs to the user: the program copies to and pastes from the film's own. */
+static char *s_clipboard;
+bool SDL_SetClipboardText(const char *text) {
+    SDL_free(s_clipboard);
+    s_clipboard = SDL_strdup(text ? text : "");
+    return true;
+}
+char *SDL_GetClipboardText(void) {
+    return SDL_strdup(s_clipboard ? s_clipboard : "");
+}
+bool SDL_HasClipboardText(void) {
+    return s_clipboard && *s_clipboard;
+}
+
 bool SDL_SetRenderVSync(SDL_Renderer *renderer, int vsync) {
     (void)renderer;
     (void)vsync;
@@ -341,6 +397,41 @@ bool SDL_RenderPresent(SDL_Renderer *renderer) {
         keep_picture(renderer);
     }
     return REAL(SDL_RenderPresent)(renderer);
+}
+
+SDL_AudioStream *SDL_OpenAudioDeviceStream(SDL_AudioDeviceID device, const SDL_AudioSpec *spec,
+                                           SDL_AudioStreamCallback callback, void *user) {
+    if (!callback) {
+        return REAL(SDL_OpenAudioDeviceStream)(device, spec, callback, user);
+    }
+    start();
+    s_pull.stream = SDL_CreateAudioStream(spec, spec);
+    s_pull.ask = callback;
+    s_pull.user = user;
+    s_pull.rate = spec->freq;
+    s_pull.asked = (s_now - NS) * (Uint64)spec->freq / NS;
+    s_pull.playing = false; /* as SDL's own stream starts */
+    return s_pull.stream;
+}
+bool SDL_ResumeAudioStreamDevice(SDL_AudioStream *stream) {
+    if (stream != s_pull.stream) {
+        return REAL(SDL_ResumeAudioStreamDevice)(stream);
+    }
+    s_pull.playing = true;
+    return true;
+}
+bool SDL_PauseAudioStreamDevice(SDL_AudioStream *stream) {
+    if (stream != s_pull.stream) {
+        return REAL(SDL_PauseAudioStreamDevice)(stream);
+    }
+    s_pull.playing = false;
+    return true;
+}
+void SDL_DestroyAudioStream(SDL_AudioStream *stream) {
+    if (stream == s_pull.stream) {
+        s_pull.stream = NULL;
+    }
+    REAL(SDL_DestroyAudioStream)(stream);
 }
 
 int SDL_GetAudioStreamQueued(SDL_AudioStream *stream) {
