@@ -107,8 +107,9 @@ these, no other project moves.
     520,745,347 guest instructions, and two frames of the paused fight match in every pixel
   - Not yet run on another distribution
 - [ ] psxport's Linux releases made this way in place of `appimage_container.py` (its agent)
-- [ ] macOS libraries in target-platform: ffmpeg, OpenSSL and SDL3_ttf are in its branch `macos-libraries` (9581b2a),
-  waiting for lf2's hosted Mac and AppImage jobs (d1b86cd built on the Mac, TLS not yet tried); then Vulkan-Loader, which zelda3d-revamped's app needs beside MoltenVK
+- [x] ffmpeg, OpenSSL and SDL3_ttf for macOS in target-platform (9581b2a): LF2 builds, packages and passes its TLS test
+  with them on a hosted Mac (macOS 13.3 and later), and its AppImage builds in the Ubuntu 22.04 image
+- [ ] Vulkan-Loader for macOS in target-platform, which zelda3d-revamped's app needs beside MoltenVK
 - [ ] Remaining projects moved, their duplicate trees removed
   - target-platform has OpenSSL, xz, bzip2 and ffmpeg for Windows, built on request (zelda3d-revamped, lf2)
   - xmen2's `tools/windows_deps.py` and `dependency_archives.py` build their own SDL3, SDL3_image, FreeType, zlib,
