@@ -226,7 +226,7 @@ def cut(spec, out, tall):
         clip(card["landscape" if tall else "portrait"], card["frame"], count, f"{framed},{fades}", part, -60)
     parts.append(part)
     listing = work / "parts.txt"
-    listing.write_text("".join(f"file '{p.resolve()}'\n" for p in parts))
+    listing.write_text("".join(f"file {concat_quoted(p.resolve())}\n" for p in parts))
     joined = work / "joined.mkv"
     ffmpeg("-f", "concat", "-safe", "0", "-i", str(listing), "-c", "copy", str(joined))
     total = frames[-1] / FPS
@@ -239,8 +239,22 @@ def cut(spec, out, tall):
            f"[0:a][m]amix=inputs=2:duration=first:normalize=0,aresample=192000,alimiter=limit=0.87:level=false,aresample=48000[a]",
            "-map", "0:v", "-map", "[a]", *X264, *HD, "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p",
            "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(name))
+    # ffmpeg ends a concat early, with exit code 0, at a part it cannot open.
+    length = video_seconds(name)
+    if abs(length - total) > 0.1:
+        raise SystemExit(f"{name}: {length:.2f} s long, expected {total:.2f} s")
     sheet(name, frames, [s["name"] for s in shots] + ["card"], out, tall)
     return name
+
+
+def concat_quoted(path):
+    """The path as ffmpeg's concat list reads it, apostrophes included."""
+    return "'" + str(path).replace("'", "'\\''") + "'"
+
+
+def video_seconds(video):
+    return float(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration",
+                                 "-of", "csv=p=0", str(video)], check=True, capture_output=True, text=True).stdout)
 
 
 def sheet(video, frames, names, out, tall):
