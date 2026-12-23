@@ -41,6 +41,11 @@ description: Ship any product — a game port or an original game — through ho
   than `/usr/lib`, `/System` or the bundle (a Homebrew library is on the build Mac and not on the player's). It also
   fails when a file is built for a newer macOS (`vtool -show-build`, `minos`) than `LSMinimumSystemVersion` and the
   README state.
+- Only programs and libraries lie in a macOS app's `Contents/MacOS` and `Contents/Frameworks`; everything else goes to
+  `Contents/Resources`. codesign keeps any other file's signature in extended attributes, which unpacking without
+  `ditto` loses, so the updated app does not verify (LF2 v0.7.0's update failed this way, for one text file). The
+  build on the Mac runs self-update's `tools/mac_package.py ZIP` on the finished ZIP: it refuses such a file, unpacks
+  with plain `unzip` and runs `codesign --verify --deep --strict`. `release_signing.py sign` refuses such a file too.
 - The user gets no GitHub notice for a release of their own (the user, 2026-12-23), so a release is never created or
   published by the workflow's token (`github-actions[bot]`, which notifies every watcher). The agent creates it as the
   user, as a draft, before it pushes the tag: `gh release create <tag> --draft --title ... --notes-file ...`; the workflow only
