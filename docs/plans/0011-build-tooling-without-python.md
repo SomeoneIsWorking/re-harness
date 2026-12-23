@@ -56,8 +56,9 @@ runs on Windows and macOS hosts and more than one project family uses it.
   - macOS still goes through Python, and so do the shortcuts and remote install that start `build/player`.
 - [x] `build.toml` takes its sources from a file that CMake reads too (`docs/cpp-build.md`): psxport kept two lists, and a
   file missing from one broke its cpp-build link until bed4ef46
-- [ ] psxport's lists and those of its titles are such files (its agent)
-- [ ] psxport's other titles get a `build.toml` and follow (its agent)
+- [x] psxport's list and Tekken 3's are such files (psxport 1d1fc821), and Tekken 3's Windows program built by `cpp-build`
+  plays a fight under Wine
+- [ ] psxport's other titles get a `build.toml` with a source list and follow, each when its agent next works in it
 - [ ] The build tool runs on Windows and macOS hosts, and the launcher's Python goes with the CMake files
 - [ ] One native executable
 
