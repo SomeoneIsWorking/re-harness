@@ -13,7 +13,8 @@ after a minute of waiting one idle core is enough. Its memory (--memory, by defa
 beside what the running jobs declared, and nothing starts while programs stall for memory. When no other job runs, or
 after ten minutes of waiting, the machine's reserve is enough. A job that does not fit lets a later one that does go first. Among those that fit,
 projects alternate: the one whose last turn is oldest goes next, its own jobs in the order they came. An
---alone job that has waited a minute lets no later job in before it; no other job holds one back.
+--alone job that has waited a minute lets no later job in before it for five minutes, then lets them in for ten, and so
+on, so one long or hung job cannot stop the whole queue. No other job holds one back.
 
 ~/agents/.build-turns/machine.json holds a machine's limits, all optional: "cores" jobs may use, "free_mb" to leave
 free, "hold", a command (a list) whose exit status 0 means no new job starts for now, and three that spare the drive:
@@ -59,6 +60,9 @@ MARK = "BUILD_TURN_JOB"
 MB_PER_JOB = 500
 # A waiter this old starts on any idle core.
 PATIENCE_S = 60
+# An --alone waiter keeps later jobs out for the first part of each round.
+HOLD_BACK_S = 300
+HOLD_ROUND_S = 900
 # A waiter this old starts on the machine's reserve, or one that needs much memory could wait for ever.
 MEMORY_PATIENCE_S = 600
 # A job this young may not have reached its declared load yet.
@@ -161,9 +165,15 @@ def in_order(waiting: list[Job], last_turns: dict[str, float]) -> list[Job]:
     return sorted(waiting, key=lambda job: (last_turns.get(job.project, 0.0), not job.first, job.asked))
 
 
+def holds_back(job: Job, now: float) -> bool:
+    """Whether `job` keeps the jobs that asked after it waiting."""
+    held = now - job.asked - PATIENCE_S
+    return job.alone and held >= 0 and held % HOLD_ROUND_S < HOLD_BACK_S
+
+
 def next_job(waiting: list[Job], running: list[Job], last_turns: dict[str, float], machine: Machine,
              now: float) -> Job | None:
-    barrier = min((job.asked for job in waiting if job.alone and now - job.asked >= PATIENCE_S), default=now)
+    barrier = min((job.asked for job in waiting if holds_back(job, now)), default=now)
     return next((job for job in in_order(waiting, last_turns)
                  if job.asked <= barrier and fits(job, running, machine, now)), None)
 
