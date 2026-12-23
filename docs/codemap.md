@@ -31,6 +31,7 @@ links all three into agent homes. Nothing in `tools/` reads this repo's docs.
 | `tools/session_activity.py` | Whether a Claude Code session is quiet (no tool call, background task or shell running); installs the hooks that track tool calls |
 | `tools/perf_compare.py` | cost compare: two builds' run-end `[perf]` lines, per-line delta against each side's run-to-run spread |
 | `tools/perf_run.py` | cost of any command: N runs under `perf stat` (or per thread by `perf record`), `[perf]` lines and their spread |
+| `tools/disk_use.py` | who holds the drive's space, by agent and project; the low-space warning `build_turn.py` prints |
 | `tools/scratch_gc.py` | scratch cleanup honouring `.scratch-keep` |
 | `tools/cleanup-files` | remove an explicit list of in-tree files |
 | `tools/adb_pair.py` | Android wireless debugging: pair and connect a phone to adb by QR code over mDNS |

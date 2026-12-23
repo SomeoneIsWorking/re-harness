@@ -17,6 +17,8 @@ into tens of gigabytes. This tool removes stale scratch files safely:
 * A directory holding a ``.scratch-keep`` marker is protected with everything under
   it. Provisioned inputs that live in scratch (extracted discs, executables) carry
   the marker, so no sweep -- however broad its ``--days`` -- can remove them.
+* A mount inside a scratch (a document portal, a container's overlay) is skipped with
+  everything in it and named in the output.
 * It always prints what it scanned, what matched, and what it skipped -- a run
   that deletes nothing says so explicitly rather than looking like a no-op.
 """
@@ -25,8 +27,10 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import os
 import sys
 import time
+from dataclasses import dataclass, field
 from pathlib import Path
 
 GIB = 1073741824
@@ -35,6 +39,37 @@ KEEP_MARKER = ".scratch-keep"
 
 def human(size: int) -> str:
     return f"{size / GIB:.2f} GiB" if size >= GIB else f"{size / 1048576:.1f} MiB"
+
+
+@dataclass
+class Contents:
+    """What lies below a directory on its own file system; links count as files."""
+
+    files: list[Path] = field(default_factory=list)
+    directories: list[Path] = field(default_factory=list)
+    skipped: list[str] = field(default_factory=list)
+
+
+def contents(root: Path) -> Contents:
+    found, device, unread = Contents(), root.lstat().st_dev, [root]
+    while unread:
+        directory = unread.pop()
+        try:
+            if directory.lstat().st_dev != device:
+                found.skipped.append(f"{directory}: another file system")
+                continue
+            entries = list(os.scandir(directory))
+        except OSError as error:
+            found.skipped.append(f"{directory}: {error.strerror}")
+            continue
+        if directory != root:
+            found.directories.append(directory)
+        for entry in entries:
+            if entry.is_dir(follow_symlinks=False):
+                unread.append(Path(entry.path))
+            else:
+                found.files.append(Path(entry.path))
+    return found
 
 
 def resolve_targets(raw: str, repo_root: Path, whole_tree: bool) -> list[Path]:
@@ -56,8 +91,7 @@ def resolve_targets(raw: str, repo_root: Path, whole_tree: bool) -> list[Path]:
             raise ValueError(f"{target} has no project directory between it and {repo_root}; refusing")
         return [target]
     found = sorted(
-        d for d in target.rglob("scratch")
-        if d.is_dir() and not d.is_symlink() and d.parent != repo_root
+        d for d in contents(target).directories if d.name == "scratch" and d.parent != repo_root
     )
     # Keep only the top-most scratch of each nested chain (a scratch inside a
     # scratch, or one a build tree mirrored under an absolute path, is covered
@@ -66,11 +100,6 @@ def resolve_targets(raw: str, repo_root: Path, whole_tree: bool) -> list[Path]:
     if not top:
         raise ValueError(f"no 'scratch' directories found under {target}")
     return top
-
-
-def kept_roots(scratch: Path) -> list[Path]:
-    """Directories under ``scratch`` (or ``scratch`` itself) that carry the keep marker."""
-    return sorted(marker.parent for marker in scratch.rglob(KEEP_MARKER) if marker.is_file())
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -106,10 +135,9 @@ def main(argv: list[str] | None = None) -> int:
     for scratch in targets:
         scanned = scanned_bytes = matched = removed_bytes = kept_recent = protected = 0
         to_remove: list[Path] = []
-        marked = kept_roots(scratch)
-        for path in sorted(scratch.rglob("*")):
-            if path.is_dir() and not path.is_symlink():
-                continue
+        held = contents(scratch)
+        marked = [path.parent for path in held.files if path.name == KEEP_MARKER]
+        for path in sorted(held.files):
             scanned += 1
             rel = path.relative_to(scratch).as_posix()
             try:
@@ -133,6 +161,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"\n{scratch}")
         print(f"  scanned  {scanned} files ({human(scanned_bytes)})")
         print(f"  kept     {kept_recent} newer than {args.days:g}d, {protected} protected by --keep or {KEEP_MARKER}")
+        for skipped in held.skipped:
+            print(f"  skipped  {skipped}")
         if not to_remove:
             print(f"  {verb}  nothing (no files older than {args.days:g}d)")
             continue
@@ -147,8 +177,8 @@ def main(argv: list[str] | None = None) -> int:
                 path.unlink()
             except OSError as exc:
                 print(f"  ! {path}: {exc}", file=sys.stderr)
-        for path in sorted(scratch.rglob("*"), key=lambda p: len(p.parts), reverse=True):
-            if path.is_dir() and not path.is_symlink() and not any(path.iterdir()):
+        for path in sorted(held.directories, key=lambda p: len(p.parts), reverse=True):
+            if not any(path.iterdir()):
                 path.rmdir()
         grand_removed += removed_bytes
 

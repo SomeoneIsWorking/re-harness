@@ -260,6 +260,8 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 - Clean with `scratch_gc.py` or `cleanup-files`, never raw `rm` of broad paths.
 - Nothing unneeded keeps disk space: a tool that makes a run folder, copy or build tree removes it when its result has
   been kept, and finished work's worktrees, build trees and scratch go when the work lands.
+  `disk_use.py --for <project or agent>` shows what each holds, biggest first. When `build_turn.py` warns that the drive
+  is low, remove your own folders you no longer need before going on; another agent's are only reported to it.
 - Large CMake builds use Ninja; an unchanged rebuild compiles nothing.
 - No build pays twice for what it already did: downloads (packages, toolchains, sources) land in a
   persistent cache, a container installs its dependencies in a layer before the sources it builds

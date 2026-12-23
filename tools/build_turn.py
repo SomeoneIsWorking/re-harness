@@ -19,7 +19,8 @@ projects alternate: the one whose last turn is oldest goes next, its own jobs in
 free, "hold", a command (a list) whose exit status 0 means no new job starts for now, and three that spare the drive:
 "cool_c", no job starts while an NVMe drive is warmer; "pause_c", running jobs stop at this temperature and go on once
 the drive is back at "cool_c"; "smart", a drive ("/dev/nvme0") whose SMART warning keeps jobs from starting (smartctl
-through passwordless sudo).
+through passwordless sudo). "free_disk_gb" (60): with less free, `--list` and every new turn say so and name the biggest
+folders of the agent that asks (disk_use.py, which has to lie beside this file).
 
 The command gets its number of jobs as CMAKE_BUILD_PARALLEL_LEVEL (`cmake --build`), CARGO_BUILD_JOBS (cargo) and
 OMP_THREAD_LIMIT (`nproc`, OpenMP); a lower number the caller set stays. A -j in the command goes before them, and plain
@@ -47,6 +48,9 @@ from collections.abc import Mapping
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
+from typing import TextIO
+
+import disk_use
 
 GAVE_UP = 75
 INSIDE = "BUILD_TURN"
@@ -99,6 +103,7 @@ class Limits:
     cool_c: float = math.inf
     pause_c: float = math.inf
     smart: str = ""
+    free_disk_gb: float = disk_use.WANTED_FREE_GB
 
 
 @dataclass(frozen=True)
@@ -463,6 +468,7 @@ class Turns:
               f"{machine.available_mb} MB available, {limits.free_mb} stay free; "
               f"memory stalls {machine.memory_stall:.0f}%{self._drive(machine)}"
               f"{'; on hold' if Hold(limits.hold)() else ''}{'; SMART warning' if SmartWarning(limits.smart)() else ''}")
+        self.warn_of_disk("", sys.stdout)
         started = self.read("running")
         for path, job in started.items():
             working = sum(table.working(path.stem) for table in tables) / len(tables)
@@ -471,6 +477,10 @@ class Turns:
         for job in in_order(list(self.read("waiting").values()), self.last_turns()):
             print(f"waits   {self._summary(job)}  {int(now - job.asked)} s for {obstacle(job, running, machine, now)}  "
                   f"{job.command}")
+
+    def warn_of_disk(self, project: str, out: TextIO) -> None:
+        for line in disk_use.low_space(project, self.limits().free_disk_gb):
+            print(f"[build-turn] {line}", file=out, flush=True)
 
     @staticmethod
     def _drive(machine: Machine) -> str:
@@ -530,6 +540,7 @@ def main() -> int:
         return subprocess.run(args.command, env=with_jobs(os.environ, jobs), check=False).returncode
     memory = args.memory if args.memory is not None else jobs * MB_PER_JOB
     job = Job(args.project, " ".join(args.command)[:200], jobs, memory, args.first, time.time(), alone=args.alone)
+    turns.warn_of_disk(args.project, sys.stderr)
     return turns.run(job, args.command, args.wait)
 
 

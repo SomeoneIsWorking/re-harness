@@ -23,6 +23,7 @@ TOOL_NAMES = (
     "agent_session.py",
     "build_cache.py",
     "build_turn.py",
+    "disk_use.py",
     "catalog.py",
     "cleanup-files",
     "codemap.py",
