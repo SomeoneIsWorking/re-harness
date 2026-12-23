@@ -33,5 +33,8 @@ A project on the shared store (plan 0007) gets the first for its libraries alrea
 - [ ] That update run shown finishing on Fedora and the Ally
 - [x] The queue as a shared tool, `tools/build_turn.py`
 - [x] The Ally's `turn.py` hands its jobs to it, with a check that holds new ones while a game is in front
+- [x] It spares the drive (2026-12-23, the Ally's drive overheated under a night's jobs and dropped out): `cool_c` keeps
+  jobs from starting, `pause_c` stops running ones until it is cool, `smart` holds them on a SMART warning. Pausing
+  shown on this PC with made-up temperatures, for plain, detached and container processes
 - [ ] Every agent's heavy builds go through it on both machines
 - [ ] Other projects with installed copies follow

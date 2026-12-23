@@ -23,6 +23,8 @@ description: "This machine and the user's other devices: game files, desktop sho
 - A heavy build or run that shares a machine with other agents goes through
   `build_turn.py <project> <command>`, which starts it as soon as the cores and memory it declares are free (`--list`
   shows who runs and waits). Never hold one lock for a whole machine: no build waits while cores are idle.
+  Where `machine.json` sets `cool_c` and `pause_c` (a handheld), no job starts on a warm drive and a hot one pauses the
+  running jobs until it has cooled, so a job there must bear a pause of minutes.
 - A container a tool starts is removed when its run ends, killed runs included (`podman run --rm`
   or cleanup in the tool), and no `pasta` process is left once `podman ps -a` is empty: an
   orphaned one floods SELinux denials and desktop alerts on Fedora.

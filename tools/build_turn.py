@@ -16,17 +16,23 @@ projects alternate: the one whose last turn is oldest goes next, its own jobs in
 --alone job that has waited a minute lets no later job in before it; no other job holds one back.
 
 ~/agents/.build-turns/machine.json holds a machine's limits, all optional: "cores" jobs may use, "free_mb" to leave
-free, and "hold", a command (a list) whose exit status 0 means no new job starts for now.
+free, "hold", a command (a list) whose exit status 0 means no new job starts for now, and three that spare the drive:
+"cool_c", no job starts while an NVMe drive is warmer; "pause_c", running jobs stop at this temperature and go on once
+the drive is back at "cool_c"; "smart", a drive ("/dev/nvme0") whose SMART warning keeps jobs from starting (smartctl
+through passwordless sudo).
 
-A turn asked for inside a turn runs at once, as part of it. Nothing is paused or killed, so a hung job keeps what it
-declared: start one that may hang under `timeout 30m`. The exit status is the
+A turn asked for inside a turn runs at once, as part of it. Only heat pauses a job (SIGSTOP to all its processes, in
+containers too) and nothing is killed, so a hung job keeps what it declared: start one that may hang under
+`timeout 30m`. A job left paused by a killed queue process goes on with SIGCONT. The exit status is the
 command's (128 + the signal's number when one ended it). State is in ~/agents/.build-turns. Linux, standard library only.
 """
 import argparse
 import fcntl
 import json
+import math
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -37,6 +43,8 @@ from pathlib import Path
 
 GAVE_UP = 75
 INSIDE = "BUILD_TURN"
+# Names one job in the environment of its processes: a container's are no descendants of the queue's.
+MARK = "BUILD_TURN_JOB"
 MB_PER_JOB = 500
 # A waiter this old starts on any idle core.
 PATIENCE_S = 60
@@ -52,6 +60,10 @@ MIN_WINDOW_S = 3
 # Percent of the last 10 s in which some program waited for memory.
 MEMORY_STALL_LIMIT = 10.0
 HOLD_CHECK_S = 5
+HEAT_CHECK_S = 2
+SMART_CHECK_S = 300
+# smartctl's exit status: the drive did not open, the drive reports a failure.
+SMART_BAD = 0b1010
 JOBS_OPTION = re.compile(r"(?:-j|--jobs|--parallel)(?:=?(\d+))?")
 
 
@@ -74,6 +86,9 @@ class Limits:
     cores: int = os.cpu_count() or 1
     free_mb: int = 2048
     hold: tuple[str, ...] = ()
+    cool_c: float = math.inf
+    pause_c: float = math.inf
+    smart: str = ""
 
 
 @dataclass(frozen=True)
@@ -84,9 +99,12 @@ class Machine:
     total_mb: int
     available_mb: int
     memory_stall: float
+    drive_c: float = 0.0
 
 
 def fits(job: Job, running: list[Job], machine: Machine, now: float) -> bool:
+    if machine.drive_c > machine.limits.cool_c:
+        return False
     if running and (job.alone or any(other.alone for other in running)):
         return False
     return _memory_fits(job, running, machine, now) and _cores_fit(job, running, machine, now)
@@ -115,6 +133,8 @@ def _cores_fit(job: Job, running: list[Job], machine: Machine, now: float) -> bo
 
 def obstacle(job: Job, running: list[Job], machine: Machine, now: float) -> str:
     """What keeps `job` waiting, for people."""
+    if machine.drive_c > machine.limits.cool_c:
+        return "the drive to cool"
     if running and (job.alone or any(other.alone for other in running)):
         return "a job that runs alone"
     if not _memory_fits(job, running, machine, now):
@@ -163,7 +183,114 @@ def machine_now(limits: Limits, idle_cores: float) -> Machine:
     except OSError:  # a kernel without pressure accounting
         stall = None
     return Machine(limits, os.cpu_count() or 1, idle_cores, memory["MemTotal"], memory["MemAvailable"],
-                   float(stall[1]) if stall else 0.0)
+                   float(stall[1]) if stall else 0.0, drive_heat())
+
+
+def drive_heat(sensors: Path = Path("/sys/class/hwmon")) -> float:
+    """The warmest NVMe drive in degrees Celsius, infinite while one warns of its heat."""
+    warmest = 0.0
+    for sensor in sensors.glob("hwmon*"):
+        try:
+            if (sensor / "name").read_text().strip() != "nvme":
+                continue
+            if (sensor / "temp1_alarm").read_text().strip() != "0":
+                return math.inf
+            warmest = max(warmest, int((sensor / "temp1_input").read_text()) / 1000)
+        except OSError:  # a drive that is being reset, or a sensor without an alarm
+            continue
+    return warmest
+
+
+class Processes:
+    """One job's processes, all of them: those that carry its mark and their descendants."""
+
+    def __init__(self, mark: str, root: Path = Path("/proc")):
+        self._mark = f"{MARK}={mark}".encode()
+        self._root = root
+
+    def pause(self) -> None:
+        stopped: set[int] = set()
+        # Again until nothing new shows up: one may have forked before its stop.
+        while found := self._find() - stopped:
+            self._signal(found, signal.SIGSTOP)
+            stopped |= found
+
+    def go_on(self) -> None:
+        self._signal(self._find(), signal.SIGCONT)
+
+    def _find(self) -> set[int]:
+        found, children = set(), {}
+        for folder in self._root.glob("[0-9]*"):
+            try:
+                parent = int((folder / "stat").read_text().rpartition(")")[2].split()[1])
+                children.setdefault(parent, []).append(int(folder.name))
+                if self._mark in (folder / "environ").read_bytes().split(b"\0"):
+                    found.add(int(folder.name))
+            except OSError:  # gone, or another user's
+                continue
+        open_ends = list(found)
+        while open_ends:
+            for child in children.get(open_ends.pop(), ()):
+                if child not in found:
+                    found.add(child)
+                    open_ends.append(child)
+        return found
+
+    @staticmethod
+    def _signal(processes: set[int], number: signal.Signals) -> None:
+        for process in processes:
+            try:
+                os.kill(process, number)
+            except (ProcessLookupError, PermissionError):
+                pass
+
+
+class Cooling:
+    """Pauses a running job while the drive is too hot."""
+
+    def __init__(self, limits: Limits, processes: Processes):
+        self._limits = limits
+        self._processes = processes
+        self._paused = False
+
+    def follow(self, heat: float) -> None:
+        if not self._paused and heat >= self._limits.pause_c:
+            print(f"[build-turn] paused: the drive is at {heat:.0f} C", file=sys.stderr, flush=True)
+            self._paused = True
+            self._processes.pause()
+        elif self._paused and heat <= self._limits.cool_c:
+            print(f"[build-turn] goes on: the drive is at {heat:.0f} C", file=sys.stderr, flush=True)
+            self.end()
+
+    def end(self) -> None:
+        if self._paused:
+            self._processes.go_on()
+            self._paused = False
+
+
+def run_cooled(command: list[str], file: int, mark: str, project: str, limits: Limits) -> int:
+    """Runs `command`, which inherits `file`, and gives its return code."""
+    cooling = Cooling(limits, Processes(mark))
+
+    def leave(number: int, _frame) -> None:
+        cooling.end()
+        signal.signal(number, signal.SIG_DFL)
+        signal.raise_signal(number)
+
+    for number in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, leave)
+    with subprocess.Popen(command, pass_fds=(file,), env={**os.environ, INSIDE: project, MARK: mark}) as process:
+        try:
+            while True:
+                try:
+                    return process.wait(HEAT_CHECK_S if limits.pause_c < math.inf else None)
+                except subprocess.TimeoutExpired:
+                    cooling.follow(drive_heat())
+        except BaseException:
+            process.kill()
+            raise
+        finally:
+            cooling.end()
 
 
 class Hold:
@@ -179,6 +306,23 @@ class Hold:
             self._held = subprocess.run(self._command, stdout=subprocess.DEVNULL, check=False).returncode == 0
             self._checked = time.monotonic()
         return self._held
+
+
+class SmartWarning:
+    """Whether the drive's own health check warns, or the drive does not answer."""
+
+    def __init__(self, drive: str):
+        self._drive = drive
+        self._checked = float("-inf")
+        self._warns = False
+
+    def __call__(self) -> bool:
+        if self._drive and time.monotonic() - self._checked >= SMART_CHECK_S:
+            code = subprocess.run(["sudo", "-n", "smartctl", "-H", self._drive], stdout=subprocess.DEVNULL,
+                                  check=False).returncode
+            self._warns = bool(code & SMART_BAD)
+            self._checked = time.monotonic()
+        return self._warns
 
 
 class Turns:
@@ -235,11 +379,10 @@ class Turns:
                     return GAVE_UP
                 path = running
                 # The command holds the lock too, so it still counts when this process is killed.
-                done = subprocess.run(command, pass_fds=(mine.fileno(),), env={**os.environ, INSIDE: job.project},
-                                      check=False)
+                code = run_cooled(command, mine.fileno(), path.stem, job.project, self.limits())
             finally:
                 path.unlink(missing_ok=True)
-        return done.returncode if done.returncode >= 0 else 128 - done.returncode
+        return code if code >= 0 else 128 - code
 
     @staticmethod
     def _write(file, job: Job) -> None:
@@ -252,11 +395,11 @@ class Turns:
     def _wait(self, path: Path, mine, job: Job, patience: float | None) -> Path | None:
         """The job's file once it may run."""
         limits = self.limits()
-        meter, held = CpuMeter(), Hold(limits.hold)
+        meter, held, warned = CpuMeter(), Hold(limits.hold), SmartWarning(limits.smart)
         while True:
             time.sleep(1)
             idle = meter.idle_cores()
-            if idle is not None and not held():
+            if idle is not None and not held() and not warned():
                 with self.deciding():
                     waiting = self.read("waiting")
                     chosen = next_job(list(waiting.values()), list(self.read("running").values()), self.last_turns(),
@@ -274,13 +417,22 @@ class Turns:
         machine, now = machine_now(limits, meter.idle_cores() or 0.0), time.time()
         print(f"{machine.idle_cores:.1f} of {machine.cores} cores idle, jobs may use {limits.cores}; "
               f"{machine.available_mb} MB available, {limits.free_mb} stay free; "
-              f"memory stalls {machine.memory_stall:.0f}%{'; on hold' if Hold(limits.hold)() else ''}")
+              f"memory stalls {machine.memory_stall:.0f}%{self._drive(machine)}"
+              f"{'; on hold' if Hold(limits.hold)() else ''}{'; SMART warning' if SmartWarning(limits.smart)() else ''}")
         running = list(self.read("running").values())
         for job in running:
             print(f"runs    {self._summary(job)}  {int(now - job.started)} s  {job.command}")
         for job in in_order(list(self.read("waiting").values()), self.last_turns()):
             print(f"waits   {self._summary(job)}  {int(now - job.asked)} s for {obstacle(job, running, machine, now)}  "
                   f"{job.command}")
+
+    @staticmethod
+    def _drive(machine: Machine) -> str:
+        limits = machine.limits
+        if limits.cool_c == math.inf:
+            return ""
+        now = "warns of heat" if machine.drive_c == math.inf else f"{machine.drive_c:.0f} C"
+        return f"; drive {now}, jobs start up to {limits.cool_c:g} and pause at {limits.pause_c:g}"
 
     @staticmethod
     def _summary(job: Job) -> str:
