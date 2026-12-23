@@ -77,14 +77,34 @@ cat > /usr/local/bin/agent-quiet-run <<'QUIET'
 # Runs a command on the player's files without reaching the player's session (re-harness tools/agent_account.py).
 R=/run/user/$(id -u)
 G=$HOME/.local/lib/opensu/current/libexec/opensu/gamescope
+# Gamescope always exits 0, so the command's own status comes back through a file.
+STATUS=$(mktemp "$R/agent-quiet.XXXXXX") || exit 1
+trap 'rm -f "$STATUS"' EXIT
 set -- bwrap --bind / / --dev /dev --dev-bind /dev/dri/renderD128 /dev/dri/renderD128 -- "$@"
 # Gamescope wants to see the card, though headless it draws on the render node; the command itself does not get it.
 C=
 for c in /dev/dri/card*; do C="$C --dev-bind $c $c"; done
-exec bwrap --bind / / --dev /dev --dev-bind /dev/dri/renderD128 /dev/dri/renderD128 $C --proc /proc --ro-bind /sys /sys \
-  --tmpfs /run --dir "$R" --chmod 0700 "$R" --tmpfs /tmp --unshare-net --unshare-pid --unshare-ipc --die-with-parent \
+# The queue cannot pause a job of this account, so a hot drive freezes it here, at the queue's own limits.
+HOT=78000 COOL=70000 UNIT=agent-quiet-$$.scope FROZEN=
+heat() { cat /sys/class/nvme/nvme*/hwmon*/temp1_input 2>/dev/null | sort -n | tail -1; }
+trap 'systemctl --user thaw "$UNIT"; systemctl --user stop "$UNIT"; exit 130' INT TERM HUP
+exec 3<&0
+systemd-run --user --scope --quiet --collect --expand-environment=no --unit="$UNIT" \
+  bwrap --bind / / --dev /dev --dev-bind /dev/dri/renderD128 /dev/dri/renderD128 $C --proc /proc --ro-bind /sys /sys \
+  --tmpfs /run --dir "$R" --chmod 0700 "$R" --bind "$STATUS" /run/agent-status --tmpfs /tmp --unshare-net --unshare-pid --unshare-ipc --die-with-parent \
   --unsetenv DISPLAY --unsetenv WAYLAND_DISPLAY --unsetenv DBUS_SESSION_BUS_ADDRESS --setenv XDG_RUNTIME_DIR "$R" \
-  -- "$G" --backend headless -W 1280 -H 720 -- "$@"
+  -- "$G" --backend headless -W 1280 -H 720 -- sh -c '"$@"; echo $? > /run/agent-status' sh "$@" <&3 &
+while kill -0 $! 2>/dev/null; do
+  t=$(heat); t=${t:-0}
+  if [ -z "$FROZEN" ] && [ "$t" -ge $HOT ]; then
+    systemctl --user freeze "$UNIT" && FROZEN=1 && echo "agent-quiet-run: drive at $((t / 1000)) C, paused" >&2
+  elif [ -n "$FROZEN" ] && [ "$t" -le $COOL ]; then
+    systemctl --user thaw "$UNIT" && FROZEN= && echo "agent-quiet-run: drive at $((t / 1000)) C, going on" >&2
+  fi
+  sleep 1
+done
+wait $! || exit
+exit "$(grep . "$STATUS" || echo 1)"
 QUIET
 chmod 755 /usr/local/bin/agent-quiet-run
 systemctl daemon-reload
