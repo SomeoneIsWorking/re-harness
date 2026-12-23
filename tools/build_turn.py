@@ -21,6 +21,12 @@ free, "hold", a command (a list) whose exit status 0 means no new job starts for
 the drive is back at "cool_c"; "smart", a drive ("/dev/nvme0") whose SMART warning keeps jobs from starting (smartctl
 through passwordless sudo).
 
+The command gets its number of jobs as CMAKE_BUILD_PARALLEL_LEVEL (`cmake --build`), CARGO_BUILD_JOBS (cargo) and
+OMP_THREAD_LIMIT (`nproc`, OpenMP); a lower number the caller set stays. A -j in the command goes before them, and plain
+`ninja` reads none of them: give it -j or use `cmake --build`. A container sees them only when its podman command passes
+them on: `podman run --env CMAKE_BUILD_PARALLEL_LEVEL`, and `podman build --build-arg` with an ARG. `--list` says "OVER"
+beside a job with clearly more processes at work than it declared.
+
 A turn asked for inside a turn runs at once, as part of it. Only heat pauses a job (SIGSTOP to all its processes, in
 containers too) and nothing is killed, so a hung job keeps what it declared: start one that may hang under
 `timeout 30m`. A job left paused by a killed queue process goes on with SIGCONT. The exit status is the
@@ -37,6 +43,7 @@ import subprocess
 import sys
 import time
 from collections import deque
+from collections.abc import Mapping
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
@@ -64,6 +71,9 @@ HEAT_CHECK_S = 2
 SMART_CHECK_S = 300
 # smartctl's exit status: the drive did not open, the drive reports a failure.
 SMART_BAD = 0b1010
+# Where build programs read how many jobs to run.
+JOB_VARIABLES = ("CMAKE_BUILD_PARALLEL_LEVEL", "CARGO_BUILD_JOBS", "OMP_THREAD_LIMIT")
+SAMPLE_S = 0.25
 JOBS_OPTION = re.compile(r"(?:-j|--jobs|--parallel)(?:=?(\d+))?")
 
 
@@ -201,11 +211,46 @@ def drive_heat(sensors: Path = Path("/sys/class/hwmon")) -> float:
     return warmest
 
 
+class ProcessTable:
+    """The processes there are now, and which belong to a job: those that carry its mark and their descendants."""
+
+    def __init__(self, root: Path = Path("/proc")):
+        self._children: dict[int, list[int]] = {}
+        self._marked: dict[bytes, list[int]] = {}
+        self._working: set[int] = set()
+        name = f"{MARK}=".encode()
+        for folder in root.glob("[0-9]*"):
+            process = int(folder.name)
+            try:
+                state, parent = (folder / "stat").read_text().rpartition(")")[2].split()[:2]
+                self._children.setdefault(int(parent), []).append(process)
+                if state in "RD":
+                    self._working.add(process)
+                for entry in (folder / "environ").read_bytes().split(b"\0"):
+                    if entry.startswith(name):
+                        self._marked.setdefault(entry.removeprefix(name), []).append(process)
+            except OSError:  # gone, or another user's
+                continue
+
+    def of(self, mark: str) -> set[int]:
+        found = set(self._marked.get(mark.encode(), ()))
+        open_ends = list(found)
+        while open_ends:
+            for child in self._children.get(open_ends.pop(), ()):
+                if child not in found:
+                    found.add(child)
+                    open_ends.append(child)
+        return found
+
+    def working(self, mark: str) -> int:
+        return len(self.of(mark) & self._working)
+
+
 class Processes:
-    """One job's processes, all of them: those that carry its mark and their descendants."""
+    """One job's processes, all of them."""
 
     def __init__(self, mark: str, root: Path = Path("/proc")):
-        self._mark = f"{MARK}={mark}".encode()
+        self._mark = mark
         self._root = root
 
     def pause(self) -> None:
@@ -219,22 +264,7 @@ class Processes:
         self._signal(self._find(), signal.SIGCONT)
 
     def _find(self) -> set[int]:
-        found, children = set(), {}
-        for folder in self._root.glob("[0-9]*"):
-            try:
-                parent = int((folder / "stat").read_text().rpartition(")")[2].split()[1])
-                children.setdefault(parent, []).append(int(folder.name))
-                if self._mark in (folder / "environ").read_bytes().split(b"\0"):
-                    found.add(int(folder.name))
-            except OSError:  # gone, or another user's
-                continue
-        open_ends = list(found)
-        while open_ends:
-            for child in children.get(open_ends.pop(), ()):
-                if child not in found:
-                    found.add(child)
-                    open_ends.append(child)
-        return found
+        return ProcessTable(self._root).of(self._mark)
 
     @staticmethod
     def _signal(processes: set[int], number: signal.Signals) -> None:
@@ -268,7 +298,16 @@ class Cooling:
             self._paused = False
 
 
-def run_cooled(command: list[str], file: int, mark: str, project: str, limits: Limits) -> int:
+def with_jobs(environment: Mapping[str, str], jobs: int) -> dict[str, str]:
+    """`environment` with the variables that tell build programs to run `jobs` jobs, or the lower number it has."""
+    result = dict(environment)
+    for name in JOB_VARIABLES:
+        had = result.get(name, "")
+        result[name] = str(min(jobs, int(had)) if had.isdecimal() and int(had) else jobs)
+    return result
+
+
+def run_cooled(command: list[str], file: int, mark: str, job: Job, limits: Limits) -> int:
     """Runs `command`, which inherits `file`, and gives its return code."""
     cooling = Cooling(limits, Processes(mark))
 
@@ -279,7 +318,8 @@ def run_cooled(command: list[str], file: int, mark: str, project: str, limits: L
 
     for number in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(number, leave)
-    with subprocess.Popen(command, pass_fds=(file,), env={**os.environ, INSIDE: project, MARK: mark}) as process:
+    environment = {**with_jobs(os.environ, job.jobs), INSIDE: job.project, MARK: mark}
+    with subprocess.Popen(command, pass_fds=(file,), env=environment) as process:
         try:
             while True:
                 try:
@@ -379,7 +419,7 @@ class Turns:
                     return GAVE_UP
                 path = running
                 # The command holds the lock too, so it still counts when this process is killed.
-                code = run_cooled(command, mine.fileno(), path.stem, job.project, self.limits())
+                code = run_cooled(command, mine.fileno(), path.stem, job, self.limits())
             finally:
                 path.unlink(missing_ok=True)
         return code if code >= 0 else 128 - code
@@ -413,15 +453,21 @@ class Turns:
 
     def show(self) -> None:
         limits, meter = self.limits(), CpuMeter()
-        time.sleep(MIN_WINDOW_S)
+        tables = []
+        until = time.monotonic() + MIN_WINDOW_S
+        while time.monotonic() < until:
+            tables.append(ProcessTable())
+            time.sleep(SAMPLE_S)
         machine, now = machine_now(limits, meter.idle_cores() or 0.0), time.time()
         print(f"{machine.idle_cores:.1f} of {machine.cores} cores idle, jobs may use {limits.cores}; "
               f"{machine.available_mb} MB available, {limits.free_mb} stay free; "
               f"memory stalls {machine.memory_stall:.0f}%{self._drive(machine)}"
               f"{'; on hold' if Hold(limits.hold)() else ''}{'; SMART warning' if SmartWarning(limits.smart)() else ''}")
-        running = list(self.read("running").values())
-        for job in running:
-            print(f"runs    {self._summary(job)}  {int(now - job.started)} s  {job.command}")
+        started = self.read("running")
+        for path, job in started.items():
+            working = sum(table.working(path.stem) for table in tables) / len(tables)
+            print(f"runs    {self._summary(job)}{over(job.jobs, working)}  {int(now - job.started)} s  {job.command}")
+        running = list(started.values())
         for job in in_order(list(self.read("waiting").values()), self.last_turns()):
             print(f"waits   {self._summary(job)}  {int(now - job.asked)} s for {obstacle(job, running, machine, now)}  "
                   f"{job.command}")
@@ -437,6 +483,11 @@ class Turns:
     @staticmethod
     def _summary(job: Job) -> str:
         return f"{job.project}  -j{job.jobs} {job.memory_mb} MB{' alone' if job.alone else ''}"
+
+
+def over(jobs: int, working: float) -> str:
+    """A note when clearly more processes work than the job declared."""
+    return f"  OVER: {working:.0f} processes at work" if working >= max(jobs * 1.5, jobs + 2) else ""
 
 
 def jobs_named(command: list[str]) -> int | None:
@@ -476,7 +527,7 @@ def main() -> int:
     if not jobs:
         parser.error("the command names no -j; say how many cores it uses with --jobs")
     if os.environ.get(INSIDE):
-        return subprocess.run(args.command, check=False).returncode
+        return subprocess.run(args.command, env=with_jobs(os.environ, jobs), check=False).returncode
     memory = args.memory if args.memory is not None else jobs * MB_PER_JOB
     job = Job(args.project, " ".join(args.command)[:200], jobs, memory, args.first, time.time(), alone=args.alone)
     return turns.run(job, args.command, args.wait)

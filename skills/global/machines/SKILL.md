@@ -23,6 +23,9 @@ description: "This machine and the user's other devices: game files, desktop sho
 - A heavy build or run that shares a machine with other agents goes through
   `build_turn.py <project> <command>`, which starts it as soon as the cores and memory it declares are free (`--list`
   shows who runs and waits). Never hold one lock for a whole machine: no build waits while cores are idle.
+  It hands the command its number of jobs as `CMAKE_BUILD_PARALLEL_LEVEL`, `CARGO_BUILD_JOBS` and `OMP_THREAD_LIMIT`
+  (`nproc`). A build tool honours that number instead of naming every core, and passes it into any container it starts
+  (`podman run --env CMAKE_BUILD_PARALLEL_LEVEL`). Plain `ninja` ignores it: use `cmake --build` or give `-j`.
   Where `machine.json` sets `cool_c` and `pause_c` (a handheld), no job starts on a warm drive and a hot one pauses the
   running jobs until it has cooled, so a job there must bear a pause of minutes.
 - On a machine someone plays on, agents work through an account of their own that the system keeps from the speakers,

@@ -36,5 +36,9 @@ A project on the shared store (plan 0007) gets the first for its libraries alrea
 - [x] It spares the drive (2026-12-23, the Ally's drive overheated under a night's jobs and dropped out): `cool_c` keeps
   jobs from starting, `pause_c` stops running ones until it is cool, `smart` holds them on a SMART warning. Pausing
   shown on this PC with made-up temperatures, for plain, detached and container processes
+- [x] It hands its job count to the command (2026-12-23: container builds in 4-job turns ran 15 and 16 compilers), and
+  `--list` marks a job with clearly more processes at work than it declared. A build in a 2-job turn ran 2 compilers at
+  most, on the host and in a container given the variable. CPU affinity was left out: jobs pinned to the same cores would
+  wait while others are idle
 - [ ] Every agent's heavy builds go through it on both machines
 - [ ] Other projects with installed copies follow
