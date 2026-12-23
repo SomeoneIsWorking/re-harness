@@ -9,6 +9,19 @@ Weak hardware is met by removing redundant, repeated or resolution-scaled work, 
 load or by timing a run. Cost is counted in units that read the same on a busy host and a quiet one, so
 two builds are compared on any machine, paced or unpaced.
 
+## No ad hoc measurements
+
+The user wants measurement done with high effort (2026-12-23): one reliable tool that measures speed and names the hot
+spots, never a quick script, a glance at an fps counter or a single run.
+
+- Measure only with the tools listed here. What they cannot answer is a gap in the tool: extend the tool, prove the
+  extension, then measure.
+- A tool is proven before its numbers are used: a case with a known cost reads right, the same build compared with itself
+  shows no change, and a slowdown put in on purpose is found and blamed on the right place.
+- Every result states its uncertainty, the build, the scene and the machine, and can be repeated with one command.
+- A hot spot is named by its share of the frame, on the CPU and the GPU apart, down to the function, pass or shader that
+  can be changed. Which side limits the frame is settled before anything is optimised.
+
 ## Units
 
 - **CPU: user-space instructions retired**, per product thread, split by the program's own phases (per

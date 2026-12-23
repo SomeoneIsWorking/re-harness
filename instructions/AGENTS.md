@@ -164,6 +164,10 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
   `python3` in project tooling is a defect. Project tooling is modular Python, not shell.
 - Every runnable script and tool answers `--help` (argparse) with what it does, its arguments and
   its outputs, and exits 0 without side effects; agents try `--help` first.
+- Proper tools come before the work that leans on them: when a tool is missing or makeshift, build it and prove it on a
+  known case first, then do the work with it (user, 2026-12-23).
+- No ad hoc performance measurements: every speed claim and hot spot comes from the shared, proven tools of `perf-units`,
+  and a gap in them is filled there, not with a one-off script or timing.
 - A missing native package gets a refusal naming the exact install command per platform.
 - Provision missing tools yourself without root: project provisioning, then an official
   checksummed release under `~/dev/` or `~/.local/`, then `uv`/`cargo`/`npm`/Homebrew, then
