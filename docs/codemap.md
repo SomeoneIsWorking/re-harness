@@ -39,6 +39,7 @@ links all three into agent homes. Nothing in `tools/` reads this repo's docs.
 | `tools/keep_awake.py` | Holding off another machine's sleep while agents work on it over ssh, through a watcher it installs there |
 | `tools/steam_shortcut.py` | non-Steam shortcuts through a running Steam client's own API, locally or on `--host`, starting the client silently when none runs |
 | `tools/film_sdl3.py`, `tools/film_sdl3.c` | films an SDL3 program from inside: virtual clock, exact 60 fps and sound at any host load, hidden and silent, keys, touches and window sizes from a script |
+| `tools/film_slow.py`, `tools/film_slow.c` | films a program film_sdl3 cannot (SDL linked in, SDL_GPU or Vulkan, own threads): its clock runs several times slower, frames and sound go to a file, up to eight made-up controllers; not frame-exact |
 | `tools/trailer_cut.py` | trailers from recorded shots: cuts on the music's beats, captions, one moment filmed two ways (wipe, panels), end card, landscape and portrait |
 | `tools/play_api.py`, `tools/play_console.py` | Google Play publishing: API tracks and uploads, console web UI through WebLua |
 | `tools/install_skills.py` | installer: instruction, skill and tool links into agent homes, retired-link removal, the Claude Code hooks from `instructions/claude-hooks.json` merged into settings |
