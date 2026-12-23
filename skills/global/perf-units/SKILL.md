@@ -55,6 +55,10 @@ counter or a single run never does.
 - No meter in the program: `perf_run.py` (linked here) runs a command N times under `perf stat`
   (whole process, exact) or `--threads` (`perf record`, per thread name, each within one sample
   period), writes the lines and prints the spread.
+- Hot functions: `perf_run.py --functions N` ranks the N functions by their share of user cycles, with thread
+  and module, and states how much the list explains and how much lies in code without names (a game's own DLLs
+  under Wine). `--pid PID --seconds S` measures a program that already runs. Proven on a program whose two
+  functions do work 3:1. Kernel time is not in it.
 
 Per operation, a scope gives self (nested operations excluded) and inclusive per call, self per frame,
 calls per frame, and in .NET managed bytes per call. Wrap operations, not tiny helpers: a scope costs a
