@@ -44,6 +44,15 @@ The dataclasses in `description.py` list every field; an unknown one is refused.
 In paths and commands `{name}` is a dependency's checkout, `{out}` the generated directory,
 `{option.name}` a value from `[options]` that the user of a dependency may set.
 
+`"@<file>"` among `sources` stands for the paths in that file, one a line, `#` starting a comment. A project that also
+builds with CMake keeps its list there, so both builds compile the same sources:
+
+```cmake
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/sources.txt")
+file(STRINGS sources.txt sources REGEX "^[^#]")
+list(TRANSFORM sources REPLACE "[ \t]*#.*$" "")
+```
+
 A library or a product runs a script that writes sources with a `generate` table: `command`, its `outputs` below
 `{out}`, and its `inputs`, where a last part of `**` takes a whole folder. It lists the sources among them as
 `{out}/<name>`; headers there are on the include path.

@@ -51,10 +51,13 @@ runs on Windows and macOS hosts and more than one project family uses it.
 ## Steps
 
 - [x] `cpp-build run` builds a product and starts it (`docs/cpp-build.md`)
-- [ ] Tekken 3's `run.sh` uses it on Linux; `provision_executable.py` is gone and the game reads the disc itself
-  - psxport's agent has it as psxport plan 0251. The product already makes every check of `executable.json`; it still
-    has to accept a disc path as an argument, quotes and `~` in `.env`, and set its own default log file.
-- [ ] psxport's other titles follow
+- [x] Tekken 3's `run.sh` uses it on Linux; `provision_executable.py` is gone and the game reads the disc itself
+  - psx-tekken-3 8659e6a, 2026-12-23. A fresh clone with no psxport beside it fetched and built in 148 s.
+  - macOS still goes through Python, and so do the shortcuts and remote install that start `build/player`.
+- [x] `build.toml` takes its sources from a file that CMake reads too (`docs/cpp-build.md`): psxport kept two lists, and a
+  file missing from one broke its cpp-build link until bed4ef46
+- [ ] psxport's lists and those of its titles are such files (its agent)
+- [ ] psxport's other titles get a `build.toml` and follow (its agent)
 - [ ] The build tool runs on Windows and macOS hosts, and the launcher's Python goes with the CMake files
 - [ ] One native executable
 

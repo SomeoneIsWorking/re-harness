@@ -170,7 +170,7 @@ class Description:
         result = {}
         for name, library in self._library_tables.items():
             where = f"{self.file}: library.{name}"
-            library = _for_platform(library, self.platform, where)
+            library = self._with_listed_sources(_for_platform(library, self.platform, where))
             kind = library.pop("kind", "native")
             if kind not in KINDS:
                 raise Refused(f"{where}: unknown kind {kind}; known: {', '.join(KINDS)}")
@@ -178,8 +178,24 @@ class Description:
         return result
 
     def products(self) -> dict[str, Product]:
-        return {name: _record(Product, _for_platform(product, self.platform, f"{self.file}: product.{name}"),
-                              f"{self.file}: product.{name}") for name, product in self._product_tables.items()}
+        result = {}
+        for name, product in self._product_tables.items():
+            where = f"{self.file}: product.{name}"
+            result[name] = _record(Product, self._with_listed_sources(_for_platform(product, self.platform, where)), where)
+        return result
+
+    def _with_listed_sources(self, table):
+        """`@<file>` among `sources` stands for the paths in that file, one a line, which another build can read too."""
+        if "sources" not in table:
+            return table
+        sources = []
+        for source in table["sources"]:
+            if source.startswith("@"):
+                lines = (line.partition("#")[0].strip() for line in self.existing(source[1:]).read_text().splitlines())
+                sources += [line for line in lines if line]
+            else:
+                sources.append(source)
+        return {**table, "sources": sources}
 
     def options_in(self, text: str) -> str:
         for name, value in self.options.items():
