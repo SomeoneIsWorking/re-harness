@@ -5,10 +5,13 @@
     agent_account.py check   <agents' ssh host>    try every way out as that account; exit 1 when one is open
 
 The system itself refuses: sound cards, input devices and the display belong to the seated player's session, and the
-account has no seat, no device group and no sudo. Its programs get a sound server of their own with no sound card, so
+account has no seat, no device group and no root beyond reading a drive's health. Its programs get a sound server of their own with no sound card, so
 games run as usual and nobody hears them. It keeps the graphics card's render node and rootless podman. The player's
-ROM and Games folders are readable to it. Anything that changes the player's own files is done over the player's host,
-and nothing is run there.
+ROM and Games folders are readable to it.
+
+The player's own files are changed over the player's host. When an update has to run something as the player, such as a
+game's own setup step, it runs under `agent-quiet-run COMMAND...` there: no sound, pads, display, network or sudo, only
+the files and the render node, with a headless Gamescope for a window. Nothing else is run as the player.
 """
 
 from __future__ import annotations
@@ -33,6 +36,19 @@ restorecon -R "$D/.ssh" 2>/dev/null || true
 loginctl enable-linger "$A"
 setfacl -m "u:$A:x" "$H"
 for f in ROM Games; do [ ! -d "$H/$f" ] || setfacl -R -m "u:$A:rX" -m "d:u:$A:rX" "$H/$f"; done
+# openSU's own Gamescope, for headless runs.
+if [ -d "$H/.local/lib/opensu" ]; then
+  setfacl -m "u:$A:x" "$H/.local" "$H/.local/lib"
+  setfacl -R -m "u:$A:rX" -m "d:u:$A:rX" "$H/.local/lib/opensu"
+fi
+# build_turn.py asks for the drive's health, and nothing else needs root.
+S=$(command -v smartctl || true)
+if [ -n "$S" ]; then
+  echo "$A ALL=(root) NOPASSWD: $S -H /dev/nvme[0-9]" > /etc/sudoers.d/agent-smart.new
+  chmod 440 /etc/sudoers.d/agent-smart.new
+  visudo -cqf /etc/sudoers.d/agent-smart.new
+  mv /etc/sudoers.d/agent-smart.new /etc/sudoers.d/agent-smart
+fi
 cat > /etc/systemd/system/agent-account-ports.service <<UNIT
 [Unit]
 Description=Keep the agents' account off the player's local control ports
@@ -56,6 +72,21 @@ table inet agent_account {
     }
 }
 NFT
+cat > /usr/local/bin/agent-quiet-run <<'QUIET'
+#!/bin/sh
+# Runs a command on the player's files without reaching the player's session (re-harness tools/agent_account.py).
+R=/run/user/$(id -u)
+G=$HOME/.local/lib/opensu/current/libexec/opensu/gamescope
+set -- bwrap --bind / / --dev /dev --dev-bind /dev/dri/renderD128 /dev/dri/renderD128 -- "$@"
+# Gamescope wants to see the card, though headless it draws on the render node; the command itself does not get it.
+C=
+for c in /dev/dri/card*; do C="$C --dev-bind $c $c"; done
+exec bwrap --bind / / --dev /dev --dev-bind /dev/dri/renderD128 /dev/dri/renderD128 $C --proc /proc --ro-bind /sys /sys \
+  --tmpfs /run --dir "$R" --chmod 0700 "$R" --tmpfs /tmp --unshare-net --unshare-pid --unshare-ipc --die-with-parent \
+  --unsetenv DISPLAY --unsetenv WAYLAND_DISPLAY --unsetenv DBUS_SESSION_BUS_ADDRESS --setenv XDG_RUNTIME_DIR "$R" \
+  -- "$G" --backend headless -W 1280 -H 720 -- "$@"
+QUIET
+chmod 755 /usr/local/bin/agent-quiet-run
 systemctl daemon-reload
 systemctl enable agent-account-ports.service
 systemctl restart agent-account-ports.service

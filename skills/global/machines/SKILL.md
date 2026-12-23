@@ -25,6 +25,10 @@ description: "This machine and the user's other devices: game files, desktop sho
   shows who runs and waits). Never hold one lock for a whole machine: no build waits while cores are idle.
   Where `machine.json` sets `cool_c` and `pause_c` (a handheld), no job starts on a warm drive and a hot one pauses the
   running jobs until it has cooled, so a job there must bear a pause of minutes.
+- On a machine someone plays on, agents work through an account of their own that the system keeps from the speakers,
+  the pads and the screen (`agent_account.py install`, proven by `agent_account.py check <host>`). Silence never rests on
+  a flag in the product or on muting. The player's account is used only to install and to read the player's files, and an
+  install step that must run something there goes through `agent-quiet-run`.
 - A container a tool starts is removed when its run ends, killed runs included (`podman run --rm`
   or cleanup in the tool), and no `pasta` process is left once `podman ps -a` is empty: an
   orphaned one floods SELinux denials and desktop alerts on Fedora.
