@@ -139,8 +139,10 @@ Use a representative practical display size; a 4K capture is not itself a featur
 support belongs in the setup/status text when it is actually supported.
 Update the README in the same change whenever a user-facing feature, supported setup path, launcher,
 or visible enhancement changes. A release refreshes the Showcase too: screenshots that no longer look like the
-released version are retaken, and a published trailer is linked at the top of the section by its thumbnail (the
-user, 2026-12-23). Keep detailed evidence and unfinished coverage in the project's
+released version are retaken, and a published trailer opens the
+section (the user, 2026-12-23): `[![Watch the trailer](docs/screenshots/trailer.webp)](https://youtu.be/ID)`, a frame
+of it with a play button drawn on, then a line with its length and the upright version (Benefactor's README is the
+model). Keep detailed evidence and unfinished coverage in the project's
 state/evidence docs instead of turning the README into a work log.
 
 ## Ownership map
