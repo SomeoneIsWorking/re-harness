@@ -191,7 +191,7 @@ class Description:
         sources = []
         for source in table["sources"]:
             if source.startswith("@"):
-                lines = (line.partition("#")[0].strip() for line in self.existing(source[1:]).read_text().splitlines())
+                lines = (line.partition("#")[0].strip() for line in self.existing(source[1:]).read_text(encoding="utf-8").splitlines())
                 sources += [line for line in lines if line]
             else:
                 sources.append(source)

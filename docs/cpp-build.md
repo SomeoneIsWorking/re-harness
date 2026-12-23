@@ -49,7 +49,7 @@ builds with CMake keeps its list there, so both builds compile the same sources:
 
 ```cmake
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/sources.txt")
-file(STRINGS sources.txt sources REGEX "^[^#]")
+file(STRINGS sources.txt sources REGEX "^[^#]" ENCODING UTF-8)
 list(TRANSFORM sources REPLACE "[ \t]*#.*$" "")
 ```
 
