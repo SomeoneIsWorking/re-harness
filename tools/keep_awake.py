@@ -1,20 +1,27 @@
 #!/usr/bin/env python3
-"""Keep another machine awake while agents work on it, and only then.
+"""Keep another machine awake and mute while agents work on it, and only then.
 
     keep_awake.py install <ssh host>    copy this file there and start its watcher (a systemd system service)
-    keep_awake.py status  <ssh host>    is the watcher running, and is it holding sleep off now
+    keep_awake.py status  <ssh host>    is the watcher running, does it hold sleep off, and what it muted
     keep_awake.py remove  <ssh host>    stop the watcher and take it away
     keep_awake.py watch                 the watcher itself, run on that machine by the service
+    keep_awake.py unmute                unmute what a stopped watcher left muted on this machine
 
 Work is an open ssh session, a running job of build_turn.py or a held ~/agents/.heavy.lock. The watcher holds a logind sleep block from the first
 sign of work until GRACE_MINUTES after the last one, so the machine's own idle sleep then applies again. It runs as
 root there, through passwordless sudo: logind may let a user's sleep request through a block that same user holds.
+
+For the same time every sound output of the user's session is muted, one plugged in later too. An output the person
+unmutes meanwhile stays unmuted. When the work is over, the outputs muted here are unmuted, also after a power cut.
 """
 
 from __future__ import annotations
 
 import argparse
 import fcntl
+import json
+import os
+import pwd
 import subprocess
 import sys
 import time
@@ -29,6 +36,8 @@ UNIT = "agents-keep-awake.service"
 FAR_SCRIPT = "/usr/local/lib/agents/keep_awake.py"
 FAR_UNIT = f"/etc/systemd/system/{UNIT}"
 WHO = "agents-keep-awake"
+# The outputs muted here: on disk, because the sound server remembers a mute across a restart.
+MUTED = Path("/var/lib/agents-keep-awake/muted.json")
 SERVICE = f"""[Unit]
 Description=Hold off sleep while agents work here
 
@@ -63,7 +72,65 @@ def ssh_open() -> bool:
     return found.returncode == 0
 
 
+class Mute:
+    """The sound outputs of `home`'s owner, muted while agents work."""
+
+    def __init__(self, home: Path, record: Path):
+        self._owner = pwd.getpwuid(home.stat().st_uid)
+        self._record = record
+        self._muted: list[str] = json.loads(record.read_text()) if record.is_file() else []
+        # Outputs already dealt with in this stretch of work, so one the person unmutes is left alone.
+        self._seen = set(self._muted)
+
+    def _pactl(self, *arguments: str) -> str | None:
+        """None when the session has no sound server now."""
+        command = ["env", f"XDG_RUNTIME_DIR=/run/user/{self._owner.pw_uid}", "pactl", *arguments]
+        if os.geteuid() != self._owner.pw_uid:
+            command = ["runuser", "-u", self._owner.pw_name, "--", *command]
+        try:
+            done = subprocess.run(command, capture_output=True, text=True, timeout=5, check=False)
+        except subprocess.TimeoutExpired:
+            return None
+        return done.stdout if done.returncode == 0 else None
+
+    def _outputs(self) -> dict[str, bool]:
+        """Each output's name and whether it is muted."""
+        listed = self._pactl("-f", "json", "list", "sinks")
+        return {sink["name"]: sink["mute"] for sink in json.loads(listed)} if listed else {}
+
+    def _remember(self, muted: list[str]) -> None:
+        self._muted = muted
+        self._record.parent.mkdir(parents=True, exist_ok=True)
+        draft = self._record.with_suffix(".new")
+        draft.write_text(json.dumps(muted))
+        draft.replace(self._record)
+
+    def hold(self) -> None:
+        for name, muted in self._outputs().items():
+            if name in self._seen:
+                continue
+            if not muted:
+                # Recorded first: a mute no one remembers would stay for good.
+                self._remember([*self._muted, name])
+                if self._pactl("set-sink-mute", name, "1") is None:
+                    continue
+                print(f"muted {name}", flush=True)
+            self._seen.add(name)
+
+    def release(self) -> None:
+        """Unmute what was muted here; an output that is away now is unmuted when it comes back."""
+        self._seen.clear()
+        if not self._muted:
+            return
+        outputs = self._outputs()
+        for name in [name for name in self._muted if name in outputs]:
+            if self._pactl("set-sink-mute", name, "0") is not None:
+                self._remember([other for other in self._muted if other != name])
+                print(f"unmuted {name}", flush=True)
+
+
 def watch(home: Path) -> int:
+    mute = Mute(home, MUTED)
     block: subprocess.Popen | None = None
     last_work: float | None = None
     while True:
@@ -83,7 +150,16 @@ def watch(home: Path) -> int:
             block.wait()
             block = None
             print("no agent work: the machine may sleep", flush=True)
+        if wanted:
+            mute.hold()
+        else:
+            mute.release()
         time.sleep(POLL_SECONDS)
+
+
+def unmute(home: Path) -> int:
+    Mute(home, MUTED).release()
+    return 0
 
 
 def far(host: str, command: str, text: str | None = None) -> int:
@@ -102,11 +178,13 @@ def install(host: str) -> int:
 
 def status(host: str) -> int:
     return far(host, f"systemctl is-active {UNIT}; systemd-inhibit --list --no-pager | grep {WHO} "
-                     "|| echo 'sleep is not held off'")
+                     f"|| echo 'sleep is not held off'; echo \"muted: $(cat {MUTED} 2>/dev/null || echo none)\"")
 
 
 def remove(host: str) -> int:
-    return far(host, f"sudo -n systemctl disable --now {UNIT}; sudo -n unlink {FAR_UNIT}; "
+    return far(host, f"sudo -n systemctl disable --now {UNIT}; "
+                     f'sudo -n python3 {FAR_SCRIPT} unmute --home "$HOME"; '
+                     f"sudo -n unlink {FAR_UNIT}; "
                      f"sudo -n unlink {FAR_SCRIPT}; sudo -n systemctl daemon-reload")
 
 
@@ -114,14 +192,16 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     for name, action, text in (("install", install, "copy the watcher to a machine and start it"),
-                               ("status", status, "show whether it runs and holds sleep off"),
+                               ("status", status, "show whether it runs, holds sleep off and what it muted"),
                                ("remove", remove, "stop it and take it away")):
         command = commands.add_parser(name, help=text)
         command.add_argument("host", help="ssh host name")
         command.set_defaults(run=lambda options, action=action: action(options.host))
-    watcher = commands.add_parser("watch", help="run the watcher on this machine")
-    watcher.add_argument("--home", type=Path, default=Path.home(), help="home that holds agents/")
-    watcher.set_defaults(run=lambda options: watch(options.home))
+    for name, here, text in (("watch", watch, "run the watcher on this machine"),
+                             ("unmute", unmute, "unmute what a stopped watcher left muted here")):
+        command = commands.add_parser(name, help=text)
+        command.add_argument("--home", type=Path, default=Path.home(), help="home that holds agents/")
+        command.set_defaults(run=lambda options, here=here: here(options.home))
     options = parser.parse_args()
     return options.run(options)
 
