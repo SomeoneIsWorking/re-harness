@@ -239,7 +239,7 @@ def _line(folder: Folder, size: Size, home: Path) -> str:
 
 def report(known: dict[str, Folder], sizes: dict[str, Size], home: Path, owner: str | None, count: int) -> None:
     held = [(folder, sizes[path]) for path, folder in known.items()
-            if path in sizes and (owner is None or folder.owner == owner or folder.owner.startswith(owner + "/"))]
+            if path in sizes and (owner is None or owner in folder.owner.split("/"))]
     held.sort(key=lambda item: -item[1].size)
     print(f"{free_gb(home):.0f} GB free, {WANTED_FREE_GB} wanted; {sum(s.size for _, s in held) / GB:.0f} GB counted")
     unread = sum(1 for path in known if path not in sizes or not sizes[path].complete)
