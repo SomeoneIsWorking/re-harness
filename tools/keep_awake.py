@@ -13,6 +13,7 @@ root there, through passwordless sudo: logind may let a user's sleep request thr
 
 For the same time every sound output of the user's session is muted, one plugged in later too. An output the person
 unmutes meanwhile stays unmuted. When the work is over, the outputs muted here are unmuted, also after a power cut.
+The power button still puts the machine to sleep: the install tells logind that the button outranks a sleep block.
 A handheld's built-in pad has its vibration strength set to 0 in the same way, where its driver offers that setting.
 """
 
@@ -37,6 +38,11 @@ UNIT = "agents-keep-awake.service"
 FAR_SCRIPT = "/usr/local/lib/agents/keep_awake.py"
 FAR_UNIT = f"/etc/systemd/system/{UNIT}"
 WHO = "agents-keep-awake"
+FAR_LOGIND = "/etc/systemd/logind.conf.d/60-agents-power-button.conf"
+LOGIND = """# The power button sleeps the machine even while something holds sleep off.
+[Login]
+PowerKeyIgnoreInhibited=yes
+"""
 # The outputs muted here: on disk, because the sound server remembers a mute across a restart.
 MUTED = Path("/var/lib/agents-keep-awake/muted.json")
 # The pads whose vibration was turned off here, and their strength before.
@@ -224,6 +230,8 @@ def install(host: str) -> int:
     return (far(host, f"sudo -n mkdir -p {Path(FAR_SCRIPT).parent} && sudo -n tee {FAR_SCRIPT} >/dev/null",
                 Path(__file__).read_text())
             or far(host, f'sed "s#@HOME@#$HOME#" | sudo -n tee {FAR_UNIT} >/dev/null', SERVICE)
+            or far(host, f"sudo -n mkdir -p {Path(FAR_LOGIND).parent} && sudo -n tee {FAR_LOGIND} >/dev/null "
+                         "&& sudo -n systemctl reload systemd-logind", LOGIND)
             or far(host, f"sudo -n systemctl daemon-reload && sudo -n systemctl enable {UNIT} "
                          f"&& sudo -n systemctl restart {UNIT}"))
 
@@ -237,7 +245,7 @@ def status(host: str) -> int:
 def remove(host: str) -> int:
     return far(host, f"sudo -n systemctl disable --now {UNIT}; "
                      f'sudo -n python3 {FAR_SCRIPT} unmute --home "$HOME"; '
-                     f"sudo -n unlink {FAR_UNIT}; "
+                     f"sudo -n unlink {FAR_UNIT}; sudo -n unlink {FAR_LOGIND}; sudo -n systemctl reload systemd-logind; "
                      f"sudo -n unlink {FAR_SCRIPT}; sudo -n systemctl daemon-reload")
 
 
