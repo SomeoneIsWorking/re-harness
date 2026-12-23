@@ -38,13 +38,18 @@ renderer and prepares its models in the editor; here the models come from a fini
    understand each game's camera and objects.
 3. Draw the lighter version in the same draw call's place.
 
+## Merging, for games held back by their number of draws
+
+A simpler model is still one draw. In Astro Bot on the PC a draw distance of 35 m made 26% fewer draws and gave 23% more fps (`astrobot-linux`
+plan 0007), but scenery vanished. Merging distant still objects into one simple model could keep the scenery and still save the draws. The renderer
+has to know which objects belong together and leave out their own draws, so it is likelier in Astro Bot's renderer than in DXVK for any game.
+
 ## What can go wrong
 
 - A game draws one object several times a frame (depth, colour, shadows). Every pass has to use the same version, or holes and flicker appear.
 - Copies of one model share its data, so near and far copies have to be told apart.
 - Switching shows as a pop unless the difference stays below about a pixel.
 - Animated models, and models whose triangles are cut loose at every texture seam, simplify badly and are left alone.
-
 - Foliage moved by the wind is animated in its shader, so its cost may stay high unless fewer vertices remain, and it is the case Astro Bot needs.
 
 ## First
