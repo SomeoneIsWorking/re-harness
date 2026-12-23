@@ -41,6 +41,8 @@ description: Ship any product — a game port or an original game — through ho
   than `/usr/lib`, `/System` or the bundle (a Homebrew library is on the build Mac and not on the player's). It also
   fails when a file is built for a newer macOS (`vtool -show-build`, `minos`) than `LSMinimumSystemVersion` and the
   README state.
+- For a macOS app that is not notarized, the README and release notes give the first start as System Settings >
+  Privacy & Security > Open Anyway; right-click > Open no longer gets past the block since macOS 15.
 - A Wine prefix is always made and used with `HOME` set to a folder of the test's own. With the real `HOME`, Wine
   links the prefix's Downloads, Documents, Desktop, Music, Pictures, Videos and Templates to the user's real folders, and a
   test's cleanup deletes the user's files. An existing prefix is checked with `find <prefix>/drive_c/users -type l`;
