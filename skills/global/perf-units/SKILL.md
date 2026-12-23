@@ -9,12 +9,14 @@ Weak hardware is met by removing redundant, repeated or resolution-scaled work, 
 load or by timing a run. Cost is counted in units that read the same on a busy host and a quiet one, so
 two builds are compared on any machine, paced or unpaced.
 
-## No ad hoc measurements
+## Proven tools over quick measurements
 
 The user wants measurement done with high effort (2026-12-23): one reliable tool that measures speed and names the hot
-spots, never a quick script, a glance at an fps counter or a single run.
+spots. A quick measurement is allowed where it suffices, such as a large, obvious effect or a yes/no question. It does not
+suffice to find hot spots, to compare builds whose difference is near the noise, or to decide what to optimise; an fps
+counter or a single run never does.
 
-- Measure only with the tools listed here. What they cannot answer is a gap in the tool: extend the tool, prove the
+- For those, measure with the tools listed here. What they cannot answer is a gap in the tool: extend the tool, prove the
   extension, then measure.
 - A tool is proven before its numbers are used: a case with a known cost reads right, the same build compared with itself
   shows no change, and a slowdown put in on purpose is found and blamed on the right place.
