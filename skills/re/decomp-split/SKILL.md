@@ -38,6 +38,8 @@ a new title or subsystem.
   README says bring your own disc and carries the AI-assistance line. Split the user's own files
   (copied out of the provisioned directory, never modified there); splat's SHA-1 check against the
   build is the proof. Disc copies and split output stay gitignored.
+- An Xbox 360 executable splits with jeff, a decomp-toolkit fork, through re-harness `tools/xex_split.py`: the
+  decomp holds `config/images.toml` and the symbol map, and the tool compares every emitted byte with the image.
 
 ## 2. What moves
 
@@ -84,7 +86,7 @@ the symbol map first.
 
 The README's Progress section gives, per image and in all, the share of functions in matched C (by
 count and by code bytes), named in the symbol map, and described by a doc under `docs/`. For a
-splat decomp `tools/decomp_progress.py <decomp> --write` (re-harness) counts it over the local split
+splat or jeff decomp `tools/decomp_progress.py <decomp> --write` (re-harness) counts it over the local split
 and rewrites the section; a decomp of another layout reports the same three shares its own way. A
 commit that adds matched C, names or notes refreshes it.
 

@@ -1,4 +1,4 @@
-"""decomp_progress.py <decomp> [--write]: a splat decomp's progress, as percentages of its functions.
+"""decomp_progress.py <decomp> [--write]: a splat or jeff decomp's progress, as percentages of its functions.
 
 Per image (each `asm/<image>/` the split wrote) and in all:
 
@@ -6,7 +6,7 @@ Per image (each `asm/<image>/` the split wrote) and in all:
 - named: functions whose start address the symbol map (`config/symbols/<image>.txt`) names;
 - noted: functions whose address or symbol-map name a doc under `docs/` mentions.
 
-The functions are the split's `glabel`s with the address and size of their instructions, so the images must be
+The functions are the split's `glabel`s (splat) or `.fn`s (jeff, `tools/xex_split.py`) with the address and size of their instructions, so the images must be
 split (bring your own disc, as the decomp's README says). `--write` puts the table in the README between
 `<!-- progress -->` and `<!-- /progress -->`, adding a Progress section when there is none.
 """
@@ -21,6 +21,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 GLABEL = re.compile(r"^glabel\s+(\S+)")
+JEFF_FUNCTION = re.compile(r"^\.fn (?:\"([^\"]+)\"|([^\s,]+)),")
+JEFF_INSTRUCTION = re.compile(r"^/\* ([0-9A-F]{8}) [0-9A-F]{8}  (?:[0-9A-F]{2} ){4}\*/")
 INSTRUCTION = re.compile(r"^\s*/\*\s+[0-9A-Fa-f]+\s+([0-9A-Fa-f]{8})\s+[0-9A-Fa-f]{8}\s+\*/")
 SYMBOL = re.compile(r"^\s*([A-Za-z_]\w*)\s*=\s*(0x[0-9A-Fa-f]+)\s*;")
 INCLUDE_ASM = re.compile(r"INCLUDE_ASM\s*\(\s*\"[^\"]*\"\s*,\s*(\w+)\s*\)")
@@ -43,13 +45,13 @@ def read_functions(image: Image, asm: Path) -> None:
     for path in sorted(asm.rglob("*.s")):
         label, start, count = None, None, 0
         for line in path.read_text(errors="replace").splitlines():
-            glabel = GLABEL.match(line)
+            glabel = GLABEL.match(line) or JEFF_FUNCTION.match(line)
             if glabel:
                 if start is not None:
                     image.functions[start] = count * 4
-                label, start, count = glabel.group(1), None, 0
+                label, start, count = glabel.group(1) or glabel.group(2), None, 0
                 continue
-            instruction = INSTRUCTION.match(line)
+            instruction = INSTRUCTION.match(line) or JEFF_INSTRUCTION.match(line)
             if instruction and label is not None:
                 if start is None:
                     start = int(instruction.group(1), 16)

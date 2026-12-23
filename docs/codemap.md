@@ -23,6 +23,8 @@ links all three into agent homes. Nothing in `tools/` reads this repo's docs.
 | `tools/cpp_policy.py` | C++ ownership scan: global functions, extern, block statics, stray main, retired calls; config audit |
 | `tools/libclang_ast.py` | libclang ctypes binding: parse a unit, first-party declarations, qualified watched references |
 | `tools/unit_cache.py` | per-unit result cache keyed by command and every file the parse read |
+| `tools/xex_split.py` | Xbox 360 decomp split: jeff over the pinned XEX with the decomp's names, every byte compared with the image |
+| `tools/decomp_progress.py` | a decomp's Progress section: functions in C, named and noted, from a splat or jeff split |
 | `tools/go_public.py` | history audit: assets, home paths, private references; filter-repo rules |
 | `tools/godot_templates.py` | Godot release builds: stamp the fork's export templates into every Android, Linux and macOS preset |
 | `tools/agent_session.py` | Claude Code background sessions: start one per project, list with versions, update and respawn, auto-update on a timer |
