@@ -1,0 +1,21 @@
+Checks: >
+  bugprone-*,
+  clang-analyzer-*,
+  performance-*,
+  readability-braces-around-statements
+WarningsAsErrors: '*'
+FormatStyle: file
+CheckOptions:
+  # Running out of memory ends the process, so an allocation failure is not an escaping exception.
+  - key: bugprone-exception-escape.IgnoredExceptions
+    value: 'bad_alloc,bad_array_new_length'
+  - key: readability-braces-around-statements.ShortStatementLines
+    value: '0'
+  - key: bugprone-easily-swappable-parameters.MinimumLength
+    value: '3'
+  # A positive literal mask or shift count carries no sign; signed variables still count.
+  - key: bugprone-signed-bitwise.IgnorePositiveIntegerLiterals
+    value: 'true'
+  # `value()` is the checked access: it throws on an empty optional, which fails fast.
+  - key: bugprone-unchecked-optional-access.IgnoreValueCalls
+    value: 'true'

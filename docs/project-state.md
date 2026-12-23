@@ -22,6 +22,7 @@ Plan 0007: the shared C++ library store and build tool, at its pilot.
 | S007 | Project records state their own progress and a commit hook checks them | verified | S005, S006 | G003 |
 | S008 | C++ projects build against one shared library store with declared, locked dependencies (`tools/cpp_build.py`) | partial: the pilot title runs as under CMake on Linux and, under Wine, Windows; it also runs on an Android tablet; no project moved (plan 0007) | S005 | G003 |
 | S009 | clang-tidy repeats a file's check only when something it reads changed (`tools/tidy_cache.py`) | verified | S005 | G003 |
+| S010 | Any project can find what a Vulkan game's frame costs on the graphics chip and compare two versions (`tools/frame_cost.py`) | partial: Linux; Android is only read about | S005 | G003 |
 
 ## Evidence
 
@@ -31,4 +32,5 @@ Plan 0007: the shared C++ library store and build tool, at its pilot.
   `re_frontier.py`).
 - S006: `uv run --no-project python tools/install_skills.py check` reports 0 problems.
 - S009: plan 0008 has the measurement.
+- S010: `docs/frame-cost.md`, Proof.
 - S007: plan 0003; `instructions/claude-hooks.json` installed and checked by `install_skills.py`.

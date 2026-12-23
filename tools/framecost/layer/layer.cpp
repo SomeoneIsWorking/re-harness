@@ -1,0 +1,681 @@
+// The Vulkan side of frame_cost: stands between a game and its driver, hands each pass, compute
+// shader and draw to the Recorder, and changes the compute shaders of variant B.
+#include <cstring>
+#include <format>
+#include <fstream>
+#include <iterator>
+#include <memory>
+#include <shared_mutex>
+#include <span>
+#include <string_view>
+
+#include <vulkan/vk_layer.h>
+#include <vulkan/vulkan.h>
+
+#include "picture.hpp"
+#include "recorder.hpp"
+
+// Every call the layer stands in for.
+#define FRAME_COST_CALLS(X)                                                                        \
+    X(DestroyDevice)                                                                               \
+    X(BeginCommandBuffer)                                                                          \
+    X(EndCommandBuffer)                                                                            \
+    X(CmdBeginRendering)                                                                           \
+    X(CmdEndRendering)                                                                             \
+    X(CmdBeginRenderPass)                                                                          \
+    X(CmdEndRenderPass)                                                                            \
+    X(CmdBeginRenderPass2)                                                                         \
+    X(CmdEndRenderPass2)                                                                           \
+    X(CmdDispatch)                                                                                 \
+    X(CmdDispatchIndirect)                                                                         \
+    X(CmdBindPipeline)                                                                             \
+    X(CmdDraw)                                                                                     \
+    X(CmdDrawIndexed)                                                                              \
+    X(CmdDrawMultiEXT)                                                                             \
+    X(CmdDrawMultiIndexedEXT)                                                                      \
+    X(CmdDrawIndirect)                                                                             \
+    X(CmdDrawIndexedIndirect)                                                                      \
+    X(CmdDrawIndirectCount)                                                                        \
+    X(CmdDrawIndexedIndirectCount)                                                                 \
+    X(CreateShaderModule)                                                                          \
+    X(CreateComputePipelines)                                                                      \
+    X(CreateImageView)                                                                             \
+    X(QueueSubmit)                                                                                 \
+    X(QueueSubmit2)                                                                                \
+    X(GetDeviceQueue)                                                                              \
+    X(GetDeviceQueue2)                                                                             \
+    X(CreateSwapchainKHR)                                                                          \
+    X(QueuePresentKHR)
+
+namespace frame_cost {
+namespace {
+
+struct Next {
+#define X(name) PFN_vk##name name{nullptr};
+    FRAME_COST_CALLS(X)
+#undef X
+};
+
+/// A compute pipeline as the game made it, and what variant B binds in its place.
+struct Compute {
+    Recorder::WorkId work{Recorder::between};
+    VkPipeline changed{VK_NULL_HANDLE};
+    bool skipped{false};
+};
+
+struct Device {
+    VkDevice handle{VK_NULL_HANDLE};
+    PFN_vkGetDeviceProcAddr procAddr{nullptr};
+    Next next;
+    Settings settings;
+    std::unique_ptr<Recorder> recorder;
+    std::unique_ptr<Pictures> pictures;
+
+    std::shared_mutex mutex;
+    std::unordered_map<VkImageView, VkFormat> views;
+    std::unordered_map<VkShaderModule, std::uint64_t> modules;
+    std::unordered_map<VkPipeline, Compute> computes;
+    std::unordered_map<VkCommandBuffer, Compute> bound;
+};
+
+/// All the layer knows; Vulkan's entry points are plain functions, so there is one.
+struct Layer {
+    PFN_vkGetInstanceProcAddr instanceProcAddr{nullptr};
+    VkInstance instance{VK_NULL_HANDLE};
+    std::optional<Settings> settings;
+    std::shared_mutex mutex;
+    /// By the loader's dispatch table, the first word of every handle a device gave out.
+    std::unordered_map<const void*, std::unique_ptr<Device>> devices;
+};
+
+Layer layer;
+
+template <typename Handle> const void* tableOf(Handle handle) {
+    return *reinterpret_cast<const void* const*>(handle);
+}
+
+template <typename Handle> Device& deviceOf(Handle handle) {
+    thread_local const void* nearest = nullptr;
+    thread_local Device* device = nullptr;
+    const void* table = tableOf(handle);
+    if (table != nearest || device == nullptr) {
+        const std::shared_lock lock{layer.mutex};
+        device = layer.devices.at(table).get();
+        nearest = table;
+    }
+    return *device;
+}
+
+std::uint64_t hashOf(std::span<const std::byte> bytes) {
+    std::uint64_t hash = 1469598103934665603U;
+    for (const std::byte byte : bytes) {
+        hash = (hash ^ static_cast<std::uint64_t>(byte)) * 1099511628211U;
+    }
+    return hash;
+}
+
+/// The shader's hash; its code is kept in `shaders/`, for its name in the report.
+std::uint64_t keep(const Device& device, const VkShaderModuleCreateInfo& info) {
+    const std::span code{reinterpret_cast<const std::byte*>(info.pCode), info.codeSize};
+    const std::uint64_t hash = hashOf(code);
+    const std::filesystem::path file =
+        device.settings.folder / "shaders" / std::format("{:016x}.spv", hash);
+    std::error_code ec;
+    if (!std::filesystem::exists(file, ec)) {
+        std::ofstream{file, std::ios::binary}.write(reinterpret_cast<const char*>(info.pCode),
+                                                    static_cast<std::streamsize>(info.codeSize));
+    }
+    return hash;
+}
+
+// NOLINTBEGIN(bugprone-easily-swappable-parameters): Vulkan's own signatures.
+VkResult VKAPI_CALL BeginCommandBuffer(VkCommandBuffer commands,
+                                       const VkCommandBufferBeginInfo* info) {
+    Device& device = deviceOf(commands);
+    device.recorder->begin(commands);
+    return device.next.BeginCommandBuffer(commands, info);
+}
+
+VkResult VKAPI_CALL EndCommandBuffer(VkCommandBuffer commands) {
+    Device& device = deviceOf(commands);
+    device.recorder->end(commands);
+    return device.next.EndCommandBuffer(commands);
+}
+
+void VKAPI_CALL CmdBeginRendering(VkCommandBuffer commands, const VkRenderingInfo* info) {
+    Device& device = deviceOf(commands);
+    Work work{.kind = Work::Kind::Pass,
+              .width = info->renderArea.extent.width,
+              .height = info->renderArea.extent.height,
+              .layers = info->layerCount,
+              .depth = info->pDepthAttachment != nullptr &&
+                       info->pDepthAttachment->imageView != VK_NULL_HANDLE};
+    for (const VkRenderingAttachmentInfo& colour :
+         std::span{info->pColorAttachments, info->colorAttachmentCount}) {
+        if (colour.imageView == VK_NULL_HANDLE) {
+            continue;
+        }
+        if (work.colours++ == 0) {
+            const std::shared_lock lock{device.mutex};
+            const auto view = device.views.find(colour.imageView);
+            work.format = view == device.views.end() ? 0 : view->second;
+        }
+    }
+    device.recorder->startWork(commands, device.recorder->idOf(work));
+    device.next.CmdBeginRendering(commands, info);
+}
+
+void VKAPI_CALL CmdEndRendering(VkCommandBuffer commands) {
+    Device& device = deviceOf(commands);
+    device.next.CmdEndRendering(commands);
+    device.recorder->endWork(commands);
+}
+
+void beginPass(Device& device, VkCommandBuffer commands, const VkRenderPassBeginInfo& info) {
+    device.recorder->startWork(commands,
+                               device.recorder->idOf({.kind = Work::Kind::Pass,
+                                                      .width = info.renderArea.extent.width,
+                                                      .height = info.renderArea.extent.height}));
+}
+
+void VKAPI_CALL CmdBeginRenderPass(VkCommandBuffer commands, const VkRenderPassBeginInfo* info,
+                                   VkSubpassContents contents) {
+    Device& device = deviceOf(commands);
+    beginPass(device, commands, *info);
+    device.next.CmdBeginRenderPass(commands, info, contents);
+}
+
+void VKAPI_CALL CmdEndRenderPass(VkCommandBuffer commands) {
+    Device& device = deviceOf(commands);
+    device.next.CmdEndRenderPass(commands);
+    device.recorder->endWork(commands);
+}
+
+void VKAPI_CALL CmdBeginRenderPass2(VkCommandBuffer commands, const VkRenderPassBeginInfo* info,
+                                    const VkSubpassBeginInfo* subpass) {
+    Device& device = deviceOf(commands);
+    beginPass(device, commands, *info);
+    device.next.CmdBeginRenderPass2(commands, info, subpass);
+}
+
+void VKAPI_CALL CmdEndRenderPass2(VkCommandBuffer commands, const VkSubpassEndInfo* info) {
+    Device& device = deviceOf(commands);
+    device.next.CmdEndRenderPass2(commands, info);
+    device.recorder->endWork(commands);
+}
+
+void VKAPI_CALL CmdBindPipeline(VkCommandBuffer commands, VkPipelineBindPoint point,
+                                VkPipeline pipeline) {
+    Device& device = deviceOf(commands);
+    if (point == VK_PIPELINE_BIND_POINT_COMPUTE) {
+        const std::unique_lock lock{device.mutex};
+        const auto known = device.computes.find(pipeline);
+        const Compute compute = known == device.computes.end() ? Compute{} : known->second;
+        device.bound[commands] = compute;
+        if (compute.changed != VK_NULL_HANDLE && device.recorder->changed()) {
+            pipeline = compute.changed;
+        }
+    }
+    device.next.CmdBindPipeline(commands, point, pipeline);
+}
+
+/// Runs `dispatch` as the bound compute shader's work, or leaves it out where variant B does.
+template <typename Dispatch>
+void compute(Device& device, VkCommandBuffer commands, const Dispatch& dispatch) {
+    Compute bound;
+    {
+        const std::shared_lock lock{device.mutex};
+        const auto found = device.bound.find(commands);
+        bound = found == device.bound.end() ? Compute{} : found->second;
+    }
+    if (bound.skipped && device.recorder->changed()) {
+        return;
+    }
+    device.recorder->startWork(commands, bound.work);
+    dispatch();
+    device.recorder->endWork(commands);
+}
+
+void VKAPI_CALL CmdDispatch(VkCommandBuffer commands, std::uint32_t x, std::uint32_t y,
+                            std::uint32_t z) {
+    Device& device = deviceOf(commands);
+    compute(device, commands, [&] {
+        device.next.CmdDispatch(commands, x, y, z);
+    });
+}
+
+void VKAPI_CALL CmdDispatchIndirect(VkCommandBuffer commands, VkBuffer buffer,
+                                    VkDeviceSize offset) {
+    Device& device = deviceOf(commands);
+    compute(device, commands, [&] {
+        device.next.CmdDispatchIndirect(commands, buffer, offset);
+    });
+}
+
+void VKAPI_CALL CmdDraw(VkCommandBuffer commands, std::uint32_t vertices, std::uint32_t instances,
+                        std::uint32_t firstVertex, std::uint32_t firstInstance) {
+    Device& device = deviceOf(commands);
+    device.recorder->draws(commands, 1, std::uint64_t{vertices} * instances);
+    device.next.CmdDraw(commands, vertices, instances, firstVertex, firstInstance);
+}
+
+void VKAPI_CALL CmdDrawIndexed(VkCommandBuffer commands, std::uint32_t indices,
+                               std::uint32_t instances, std::uint32_t firstIndex,
+                               std::int32_t vertexOffset, std::uint32_t firstInstance) {
+    Device& device = deviceOf(commands);
+    device.recorder->draws(commands, 1, std::uint64_t{indices} * instances);
+    device.next.CmdDrawIndexed(commands, indices, instances, firstIndex, vertexOffset,
+                               firstInstance);
+}
+
+/// Entry `index` of an array whose entries lie `stride` bytes apart.
+template <typename Entry>
+const Entry& entryAt(const Entry* first, std::uint32_t index, std::uint32_t stride) {
+    return *reinterpret_cast<const Entry*>(reinterpret_cast<const std::byte*>(first) +
+                                           std::size_t{index} * stride);
+}
+
+void VKAPI_CALL CmdDrawMultiEXT(VkCommandBuffer commands, std::uint32_t count,
+                                const VkMultiDrawInfoEXT* draws, std::uint32_t instances,
+                                std::uint32_t firstInstance, std::uint32_t stride) {
+    Device& device = deviceOf(commands);
+    std::uint64_t vertices = 0;
+    for (std::uint32_t i = 0; i < count; ++i) {
+        vertices += entryAt(draws, i, stride).vertexCount;
+    }
+    device.recorder->draws(commands, count, vertices * instances);
+    device.next.CmdDrawMultiEXT(commands, count, draws, instances, firstInstance, stride);
+}
+
+void VKAPI_CALL CmdDrawMultiIndexedEXT(VkCommandBuffer commands, std::uint32_t count,
+                                       const VkMultiDrawIndexedInfoEXT* draws,
+                                       std::uint32_t instances, std::uint32_t firstInstance,
+                                       std::uint32_t stride, const std::int32_t* vertexOffset) {
+    Device& device = deviceOf(commands);
+    std::uint64_t indices = 0;
+    for (std::uint32_t i = 0; i < count; ++i) {
+        indices += entryAt(draws, i, stride).indexCount;
+    }
+    device.recorder->draws(commands, count, indices * instances);
+    device.next.CmdDrawMultiIndexedEXT(commands, count, draws, instances, firstInstance, stride,
+                                       vertexOffset);
+}
+
+// How many vertices an indirect draw has only the graphics chip knows.
+void VKAPI_CALL CmdDrawIndirect(VkCommandBuffer commands, VkBuffer buffer, VkDeviceSize offset,
+                                std::uint32_t count, std::uint32_t stride) {
+    Device& device = deviceOf(commands);
+    device.recorder->draws(commands, count, 0);
+    device.next.CmdDrawIndirect(commands, buffer, offset, count, stride);
+}
+
+void VKAPI_CALL CmdDrawIndexedIndirect(VkCommandBuffer commands, VkBuffer buffer,
+                                       VkDeviceSize offset, std::uint32_t count,
+                                       std::uint32_t stride) {
+    Device& device = deviceOf(commands);
+    device.recorder->draws(commands, count, 0);
+    device.next.CmdDrawIndexedIndirect(commands, buffer, offset, count, stride);
+}
+
+void VKAPI_CALL CmdDrawIndirectCount(VkCommandBuffer commands, VkBuffer buffer, VkDeviceSize offset,
+                                     VkBuffer countBuffer, VkDeviceSize countOffset,
+                                     std::uint32_t most, std::uint32_t stride) {
+    Device& device = deviceOf(commands);
+    device.recorder->draws(commands, 1, 0);
+    device.next.CmdDrawIndirectCount(commands, buffer, offset, countBuffer, countOffset, most,
+                                     stride);
+}
+
+void VKAPI_CALL CmdDrawIndexedIndirectCount(VkCommandBuffer commands, VkBuffer buffer,
+                                            VkDeviceSize offset, VkBuffer countBuffer,
+                                            VkDeviceSize countOffset, std::uint32_t most,
+                                            std::uint32_t stride) {
+    Device& device = deviceOf(commands);
+    device.recorder->draws(commands, 1, 0);
+    device.next.CmdDrawIndexedIndirectCount(commands, buffer, offset, countBuffer, countOffset,
+                                            most, stride);
+}
+
+VkResult VKAPI_CALL CreateShaderModule(VkDevice handle, const VkShaderModuleCreateInfo* info,
+                                       const VkAllocationCallbacks* allocator,
+                                       VkShaderModule* made) {
+    Device& device = deviceOf(handle);
+    const VkResult result = device.next.CreateShaderModule(handle, info, allocator, made);
+    if (result == VK_SUCCESS) {
+        const std::uint64_t hash = keep(device, *info);
+        const std::unique_lock lock{device.mutex};
+        device.modules[*made] = hash;
+    }
+    return result;
+}
+
+/// The stage's shader, from its module or from the code given in its place.
+std::uint64_t shaderOf(Device& device, const VkPipelineShaderStageCreateInfo& stage) {
+    if (stage.module != VK_NULL_HANDLE) {
+        const std::shared_lock lock{device.mutex};
+        const auto module = device.modules.find(stage.module);
+        return module == device.modules.end() ? 0 : module->second;
+    }
+    for (auto* link = static_cast<const VkBaseInStructure*>(stage.pNext); link != nullptr;
+         link = link->pNext) {
+        if (link->sType == VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO) {
+            return keep(device, *reinterpret_cast<const VkShaderModuleCreateInfo*>(link));
+        }
+    }
+    return 0;
+}
+
+/// `original` with the SPIR-V in `file` as its shader, or null when that fails.
+VkPipeline replacementOf(Device& device, VkComputePipelineCreateInfo original,
+                         const std::filesystem::path& file) {
+    std::ifstream in{file, std::ios::binary};
+    const std::string bytes{std::istreambuf_iterator<char>{in}, {}};
+    std::vector<std::uint32_t> code(bytes.size() / sizeof(std::uint32_t));
+    std::memcpy(code.data(), bytes.data(), code.size() * sizeof(std::uint32_t));
+    VkShaderModuleCreateInfo info{};
+    info.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
+    info.codeSize = code.size() * sizeof(std::uint32_t);
+    info.pCode = code.data();
+    VkShaderModule module = VK_NULL_HANDLE;
+    VkPipeline made = VK_NULL_HANDLE;
+    if (code.empty() ||
+        device.next.CreateShaderModule(device.handle, &info, nullptr, &module) != VK_SUCCESS) {
+        return VK_NULL_HANDLE;
+    }
+    original.stage.module = module;
+    original.stage.pNext = nullptr;
+    if (device.next.CreateComputePipelines(device.handle, VK_NULL_HANDLE, 1, &original, nullptr,
+                                           &made) != VK_SUCCESS) {
+        return VK_NULL_HANDLE;
+    }
+    return made;
+}
+
+VkResult VKAPI_CALL CreateComputePipelines(VkDevice handle, VkPipelineCache cache,
+                                           std::uint32_t count,
+                                           const VkComputePipelineCreateInfo* infos,
+                                           const VkAllocationCallbacks* allocator,
+                                           VkPipeline* made) {
+    Device& device = deviceOf(handle);
+    const VkResult result =
+        device.next.CreateComputePipelines(handle, cache, count, infos, allocator, made);
+    for (std::uint32_t i = 0; result >= VK_SUCCESS && i < count; ++i) {
+        const std::uint64_t shader = shaderOf(device, infos[i].stage);
+        Compute compute{.work =
+                            device.recorder->idOf({.kind = Work::Kind::Compute, .shader = shader}),
+                        .skipped = device.settings.skipped.contains(shader)};
+        if (const auto file = device.settings.replaced.find(shader);
+            file != device.settings.replaced.end()) {
+            compute.changed = replacementOf(device, infos[i], file->second);
+        }
+        const std::unique_lock lock{device.mutex};
+        device.computes[made[i]] = compute;
+    }
+    return result;
+}
+
+VkResult VKAPI_CALL CreateImageView(VkDevice handle, const VkImageViewCreateInfo* info,
+                                    const VkAllocationCallbacks* allocator, VkImageView* made) {
+    Device& device = deviceOf(handle);
+    const VkResult result = device.next.CreateImageView(handle, info, allocator, made);
+    if (result == VK_SUCCESS &&
+        (info->subresourceRange.aspectMask & VK_IMAGE_ASPECT_COLOR_BIT) != 0) {
+        const std::unique_lock lock{device.mutex};
+        device.views[*made] = info->format;
+    }
+    return result;
+}
+
+VkResult VKAPI_CALL QueueSubmit(VkQueue queue, std::uint32_t count, const VkSubmitInfo* submits,
+                                VkFence fence) {
+    Device& device = deviceOf(queue);
+    const VkResult result = device.next.QueueSubmit(queue, count, submits, fence);
+    for (const VkSubmitInfo& submit : std::span{submits, count}) {
+        for (VkCommandBuffer commands :
+             std::span{submit.pCommandBuffers, submit.commandBufferCount}) {
+            device.recorder->submitted(commands);
+        }
+    }
+    return result;
+}
+
+VkResult VKAPI_CALL QueueSubmit2(VkQueue queue, std::uint32_t count, const VkSubmitInfo2* submits,
+                                 VkFence fence) {
+    Device& device = deviceOf(queue);
+    const VkResult result = device.next.QueueSubmit2(queue, count, submits, fence);
+    for (const VkSubmitInfo2& submit : std::span{submits, count}) {
+        for (const VkCommandBufferSubmitInfo& commands :
+             std::span{submit.pCommandBufferInfos, submit.commandBufferInfoCount}) {
+            device.recorder->submitted(commands.commandBuffer);
+        }
+    }
+    return result;
+}
+
+VkResult VKAPI_CALL QueuePresentKHR(VkQueue queue, const VkPresentInfoKHR* info) {
+    Device& device = deviceOf(queue);
+    device.recorder->presented();
+    device.pictures->beforePresent(queue, *info);
+    return device.next.QueuePresentKHR(queue, info);
+}
+
+void VKAPI_CALL GetDeviceQueue(VkDevice handle, std::uint32_t family, std::uint32_t index,
+                               VkQueue* got) {
+    Device& device = deviceOf(handle);
+    device.next.GetDeviceQueue(handle, family, index, got);
+    device.pictures->queue(*got, family);
+}
+
+void VKAPI_CALL GetDeviceQueue2(VkDevice handle, const VkDeviceQueueInfo2* info, VkQueue* got) {
+    Device& device = deviceOf(handle);
+    device.next.GetDeviceQueue2(handle, info, got);
+    device.pictures->queue(*got, info->queueFamilyIndex);
+}
+
+VkResult VKAPI_CALL CreateSwapchainKHR(VkDevice handle, const VkSwapchainCreateInfoKHR* info,
+                                       const VkAllocationCallbacks* allocator,
+                                       VkSwapchainKHR* made) {
+    Device& device = deviceOf(handle);
+    const VkSwapchainCreateInfoKHR asked = Pictures::readable(*info);
+    const VkResult result = device.next.CreateSwapchainKHR(handle, &asked, allocator, made);
+    if (result == VK_SUCCESS) {
+        device.pictures->swapchain(*made, asked);
+    }
+    return result;
+}
+// NOLINTEND(bugprone-easily-swappable-parameters)
+
+void VKAPI_CALL DestroyDevice(VkDevice handle, const VkAllocationCallbacks* allocator) {
+    Device& device = deviceOf(handle);
+    // The entry stays, since another thread may hold it as its nearest.
+    device.next.DestroyDevice(handle, allocator);
+}
+
+/// The loader's link to the next layer in a create call's chain.
+template <typename Info> Info* linkIn(const void* chain, VkStructureType type) {
+    for (auto* link = static_cast<const VkBaseInStructure*>(chain); link != nullptr;
+         link = link->pNext) {
+        auto* info = reinterpret_cast<Info*>(const_cast<VkBaseInStructure*>(link));
+        if (link->sType == type && info->function == VK_LAYER_LINK_INFO) {
+            return info;
+        }
+    }
+    return nullptr;
+}
+
+VkResult VKAPI_CALL CreateInstance(const VkInstanceCreateInfo* info,
+                                   const VkAllocationCallbacks* allocator, VkInstance* made) {
+    auto* link = linkIn<VkLayerInstanceCreateInfo>(info->pNext,
+                                                   VK_STRUCTURE_TYPE_LOADER_INSTANCE_CREATE_INFO);
+    if (link == nullptr) {
+        return VK_ERROR_INITIALIZATION_FAILED;
+    }
+    layer.settings = Settings::forThisProgram();
+    layer.instanceProcAddr = link->u.pLayerInfo->pfnNextGetInstanceProcAddr;
+    link->u.pLayerInfo = link->u.pLayerInfo->pNext;
+    const auto create = reinterpret_cast<PFN_vkCreateInstance>(
+        layer.instanceProcAddr(VK_NULL_HANDLE, "vkCreateInstance"));
+    const VkResult result = create(info, allocator, made);
+    if (result == VK_SUCCESS) {
+        layer.instance = *made;
+    }
+    return result;
+}
+
+/// Whether the game asked for host query reset itself.
+bool resetsQueries(const void* chain) {
+    for (auto* link = static_cast<const VkBaseInStructure*>(chain); link != nullptr;
+         link = link->pNext) {
+        if (link->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES) {
+            return reinterpret_cast<const VkPhysicalDeviceVulkan12Features*>(link)
+                       ->hostQueryReset == VK_TRUE;
+        }
+        if (link->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_HOST_QUERY_RESET_FEATURES) {
+            return reinterpret_cast<const VkPhysicalDeviceHostQueryResetFeatures*>(link)
+                       ->hostQueryReset == VK_TRUE;
+        }
+    }
+    return false;
+}
+
+template <typename Function>
+Function instanceCall(PFN_vkGetInstanceProcAddr from, const char* name) {
+    return reinterpret_cast<Function>(from(layer.instance, name));
+}
+
+VkResult VKAPI_CALL CreateDevice(VkPhysicalDevice physical, const VkDeviceCreateInfo* info,
+                                 const VkAllocationCallbacks* allocator, VkDevice* made) {
+    auto* link =
+        linkIn<VkLayerDeviceCreateInfo>(info->pNext, VK_STRUCTURE_TYPE_LOADER_DEVICE_CREATE_INFO);
+    if (link == nullptr) {
+        return VK_ERROR_INITIALIZATION_FAILED;
+    }
+    const PFN_vkGetInstanceProcAddr instanceProcAddr =
+        link->u.pLayerInfo->pfnNextGetInstanceProcAddr;
+    const PFN_vkGetDeviceProcAddr deviceProcAddr = link->u.pLayerInfo->pfnNextGetDeviceProcAddr;
+    link->u.pLayerInfo = link->u.pLayerInfo->pNext;
+
+    VkPhysicalDeviceHostQueryResetFeatures reset{};
+    reset.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_HOST_QUERY_RESET_FEATURES;
+    reset.pNext = const_cast<void*>(info->pNext);
+    reset.hostQueryReset = VK_TRUE;
+    VkDeviceCreateInfo asked = *info;
+    std::vector<const char*> extensions(
+        info->ppEnabledExtensionNames, info->ppEnabledExtensionNames + info->enabledExtensionCount);
+    if (layer.settings && !resetsQueries(info->pNext)) {
+        asked.pNext = &reset;
+        // A game made for Vulkan before 1.2 has the call only through its extension.
+        extensions.push_back(VK_EXT_HOST_QUERY_RESET_EXTENSION_NAME);
+        asked.enabledExtensionCount = static_cast<std::uint32_t>(extensions.size());
+        asked.ppEnabledExtensionNames = extensions.data();
+    }
+    const VkResult result = instanceCall<PFN_vkCreateDevice>(instanceProcAddr, "vkCreateDevice")(
+        physical, &asked, allocator, made);
+    if (result != VK_SUCCESS) {
+        return result;
+    }
+
+    auto device = std::make_unique<Device>();
+    device->handle = *made;
+    device->procAddr = deviceProcAddr;
+    const auto call = [&](const char* name) {
+        return deviceProcAddr(*made, name);
+    };
+#define X(name)                                                                                    \
+    device->next.name = reinterpret_cast<PFN_vk##name>(call("vk" #name));                          \
+    if (device->next.name == nullptr) {                                                            \
+        device->next.name = reinterpret_cast<PFN_vk##name>(call("vk" #name "KHR"));                \
+    }
+    FRAME_COST_CALLS(X)
+#undef X
+    PFN_vkVoidFunction resetPool = call("vkResetQueryPool");
+    if (resetPool == nullptr) {
+        resetPool = call("vkResetQueryPoolEXT");
+    }
+    if (layer.settings) {
+        device->settings = *layer.settings;
+        std::error_code ec;
+        std::filesystem::create_directories(device->settings.folder / "shaders", ec);
+        VkPhysicalDevicePCIBusInfoPropertiesEXT pci{};
+        pci.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PCI_BUS_INFO_PROPERTIES_EXT;
+        VkPhysicalDeviceProperties2 properties{};
+        properties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
+        properties.pNext = &pci;
+        instanceCall<PFN_vkGetPhysicalDeviceProperties2>(
+            instanceProcAddr, "vkGetPhysicalDeviceProperties2")(physical, &properties);
+        const Calls calls{
+            .createQueryPool = reinterpret_cast<PFN_vkCreateQueryPool>(call("vkCreateQueryPool")),
+            .resetQueryPool = reinterpret_cast<PFN_vkResetQueryPool>(resetPool),
+            .getQueryPoolResults =
+                reinterpret_cast<PFN_vkGetQueryPoolResults>(call("vkGetQueryPoolResults")),
+            .cmdWriteTimestamp =
+                reinterpret_cast<PFN_vkCmdWriteTimestamp>(call("vkCmdWriteTimestamp")),
+            .cmdBeginQuery = reinterpret_cast<PFN_vkCmdBeginQuery>(call("vkCmdBeginQuery")),
+            .cmdEndQuery = reinterpret_cast<PFN_vkCmdEndQuery>(call("vkCmdEndQuery"))};
+        device->recorder = std::make_unique<Recorder>(
+            device->settings, calls, *made, properties.properties.limits.timestampPeriod,
+            Sensors{pci.pciDomain, pci.pciBus, pci.pciDevice, pci.pciFunction});
+        VkPhysicalDeviceMemoryProperties memory{};
+        instanceCall<PFN_vkGetPhysicalDeviceMemoryProperties>(
+            instanceProcAddr, "vkGetPhysicalDeviceMemoryProperties")(physical, &memory);
+        device->pictures =
+            std::make_unique<Pictures>(device->settings.folder, *made, deviceProcAddr, memory);
+    }
+    const std::unique_lock lock{layer.mutex};
+    layer.devices[tableOf(*made)] = std::move(device);
+    return result;
+}
+
+/// The layer's own function for `name`, for the measured program alone.
+PFN_vkVoidFunction ownCall(std::string_view name) {
+    if (!layer.settings) {
+        return nullptr;
+    }
+#define X(call)                                                                                    \
+    if (name == "vk" #call || name == "vk" #call "KHR") {                                          \
+        return reinterpret_cast<PFN_vkVoidFunction>(call);                                         \
+    }
+    FRAME_COST_CALLS(X)
+#undef X
+    return nullptr;
+}
+
+PFN_vkVoidFunction VKAPI_CALL getDeviceProcAddr(VkDevice device, const char* name) {
+    const PFN_vkVoidFunction next = deviceOf(device).procAddr(device, name);
+    const PFN_vkVoidFunction own = ownCall(name);
+    return next != nullptr && own != nullptr ? own : next;
+}
+
+PFN_vkVoidFunction VKAPI_CALL getInstanceProcAddr(VkInstance instance, const char* name) {
+    const std::string_view asked{name};
+    if (asked == "vkGetInstanceProcAddr") {
+        return reinterpret_cast<PFN_vkVoidFunction>(getInstanceProcAddr);
+    }
+    if (asked == "vkGetDeviceProcAddr") {
+        return reinterpret_cast<PFN_vkVoidFunction>(getDeviceProcAddr);
+    }
+    if (asked == "vkCreateInstance") {
+        return reinterpret_cast<PFN_vkVoidFunction>(CreateInstance);
+    }
+    if (asked == "vkCreateDevice") {
+        return reinterpret_cast<PFN_vkVoidFunction>(CreateDevice);
+    }
+    if (const PFN_vkVoidFunction own = ownCall(asked)) {
+        return own;
+    }
+    return layer.instanceProcAddr == nullptr ? nullptr : layer.instanceProcAddr(instance, name);
+}
+
+} // namespace
+} // namespace frame_cost
+
+// The names frame_cost.json gives the Vulkan loader.
+extern "C" __attribute__((visibility("default"))) PFN_vkVoidFunction VKAPI_CALL
+frameCostGetInstanceProcAddr(VkInstance instance, const char* name) {
+    return frame_cost::getInstanceProcAddr(instance, name);
+}
+
+extern "C" __attribute__((visibility("default"))) PFN_vkVoidFunction VKAPI_CALL
+frameCostGetDeviceProcAddr(VkDevice device, const char* name) {
+    return frame_cost::getDeviceProcAddr(device, name);
+}

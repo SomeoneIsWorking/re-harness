@@ -1,12 +1,12 @@
 ---
 name: perf-units
-description: Measure a program's cost in units host load does not move (instructions retired per thread and phase, deterministic GPU work counts per present, allocations) and its pacing from the presenter's own schedule, then compare two builds against their run-to-run spread. Use for any performance, weak-hardware or "is this faster" question, before removing expensive work, or when a change might scale CPU work with resolution.
+description: Measure a program's cost in units host load does not move (instructions retired per thread and phase, deterministic GPU work counts per present, allocations), a game's graphics frame time per pass and shader, and its pacing from the presenter's own schedule, then compare two builds against their run-to-run spread. Use for any performance, weak-hardware or "is this faster" question, before removing expensive work, or when a change might scale CPU work with resolution.
 ---
 
 # Load-independent cost units
 
 Weak hardware is met by removing redundant, repeated or resolution-scaled work, never by generating host
-load or by timing a run. Cost is counted in units that read the same on a busy host and a quiet one, so
+load or by timing a run with a clock. Cost is counted in units that read the same on a busy host and a quiet one, so
 two builds are compared on any machine, paced or unpaced.
 
 ## Proven tools over quick measurements
@@ -35,7 +35,10 @@ counter or a single run never does.
 - **GPU: deterministic work counts per present**, counted on the CPU as the work is recorded: draws,
   pipeline binds, render passes, texture copies, triangles, pixels covered at internal resolution, copy
   pixels, upload bytes. They follow from the input, the internal resolution and the canvas, never from
-  the host. GPU timestamps are a supplement where the API has them, not the comparison.
+  the host. They say how much work there is, not how long the chip takes for it.
+- **GPU time per pass and shader**, from the chip's own timestamps, for a game on Vulkan or DXVK: `frame_cost.py`
+  (Graphics frame time, below). It depends on the chip and its clock, so only runs at like clocks are compared, with
+  their spread.
 - **Allocations**: count and bytes per frame, where a hot path is suspected.
 - Report per-frame/per-present p50, p99 and max plus the exact run total, at run end, one line each.
 
@@ -60,6 +63,8 @@ counter or a single run never does.
   under Wine). `--pid PID --seconds S` measures a program that already runs. Proven on a program whose two
   functions do work 3:1. Kernel time is not in it.
 
+- Graphics frame time of a game: `frame_cost.py` (linked here), the section below.
+
 Per operation, a scope gives self (nested operations excluded) and inclusive per call, self per frame,
 calls per frame, and in .NET managed bytes per call. Wrap operations, not tiny helpers: a scope costs a
 few hundred instructions while on (two counter reads), one branch while off. Scopes nest on one thread;
@@ -68,6 +73,33 @@ an out-of-order close or a scope open at a frame boundary is an error.
 A run is deterministic before it is measured: seed every random source the screen touches (the game's
 and the engine's global one), and run .NET with `DOTNET_TieredCompilation=0`, since tiering compiles
 on the wall clock and moves managed counts between runs.
+
+## Graphics frame time
+
+Use `frame_cost.py` to learn what limits a game's frame, which passes and shaders take the graphics chip's time, and
+whether a change made them cheaper. It works on any 64-bit Vulkan game on Linux without touching its code, and on D3D
+games under Wine through DXVK or vkd3d. The processor's side stays with `perf_run.py --functions`.
+
+```text
+frame_cost.py run --out scratch/frame-cost/a1 --program Game.exe -- COMMAND...   one start; close the game to end it
+frame_cost.py hotspots scratch/frame-cost/a1                                     the limit, then the costs by share
+frame_cost.py compare --a A1 A2 --b B1 B2                                        B against A, with the uncertainty
+```
+
+- A comparison takes at least two starts of each variant, in the order A B B A, at the same spot. One start of each is
+  refused: it cannot show how far two starts of the same files lie apart.
+- Compare only starts in the same lasting power state. A chip may draw more for some minutes after a start; wait until
+  that boost is over, on a handheld above all. Runs whose clocks or draws differ too much are refused;
+  the clocks are known on AMD chips only, so elsewhere hold them still yourself.
+- Read only the batches at the spot (`--last N`); a run also holds the loading and the menus.
+- A compute shader left out or replaced is compared within one start (`alternate=1`, then `switched`): quicker and
+  sharper.
+- It costs four starts of the game, each with its way to the spot and its wait. The layer's own cost was too small to
+  measure on the test game; `untimed=1` measures it in another.
+- A pass can look cheaper than it is, since overlapping work is counted where it ends. The whole frame's figure has no
+  such error.
+
+Settings, how it works, its proof and Android: re-harness `docs/frame-cost.md`.
 
 ## Pacing
 
@@ -106,7 +138,8 @@ on the wall clock and moves managed counts between runs.
 
 ## Rules
 
-- Never ms budgets, wall-clock tests, frame-time thresholds or generated host load.
+- Never ms budgets, wall-clock tests, frame-time thresholds or generated host load. `frame_cost.py` gives ms to rank and
+  compare work, never as a limit for a test.
 - New work is efficient when it first lands, not after the user reports lag: written the cheap way
   from the start, following the project's documented drawing and update patterns (batched draws,
   geometry built once, nothing redone per frame that hasn't changed, nothing processed off screen).

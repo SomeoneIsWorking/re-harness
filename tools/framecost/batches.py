@@ -1,0 +1,96 @@
+"""The layer's `batches.jsonl` as runs: each line one batch of frames, with what every pass cost."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+from statistics import fmean
+
+WAITING = "waiting"
+UNTIMED = "untimed"
+
+
+@dataclass(frozen=True)
+class Thread:
+    """A thread's time a frame: on a processor core, and ready to run without one."""
+
+    ms: float = 0.0
+    waited_ms: float = 0.0
+
+
+@dataclass(frozen=True)
+class Batch:
+    variant: str
+    wall_ms: float
+    core_mhz: float
+    memory_mhz: float
+    celsius: float
+    watts: float
+    missed: int
+    ms: dict[str, float]
+    draws: float
+    triangles: float
+    busy: float = 0.0
+    threads: dict[str, Thread] = field(default_factory=dict)
+
+    @property
+    def work_ms(self) -> float:
+        """The graphics chip's work in a frame, waiting left out."""
+        return sum(ms for name, ms in self.ms.items() if name != WAITING)
+
+
+@dataclass(frozen=True)
+class Run:
+    """One start of the game, or one variant of a run that switched between two."""
+
+    name: str
+    batches: list[Batch] = field(default_factory=list)
+
+    def mean_ms(self, work: str) -> float:
+        return fmean(batch.ms.get(work, 0.0) for batch in self.batches)
+
+    def mean_work_ms(self) -> float:
+        return fmean(batch.work_ms for batch in self.batches)
+
+    def mean(self, figure: str) -> float:
+        return fmean(getattr(batch, figure) for batch in self.batches)
+
+    def threads(self) -> dict[str, Thread]:
+        names = {name for batch in self.batches for name in batch.threads}
+        each = {name: [b.threads.get(name, Thread()) for b in self.batches] for name in names}
+        return {
+            name: Thread(fmean(t.ms for t in seen), fmean(t.waited_ms for t in seen))
+            for name, seen in each.items()
+        }
+
+    def works(self) -> set[str]:
+        return {name for batch in self.batches for name in batch.ms}
+
+
+def parse(line: str) -> Batch:
+    raw = json.loads(line)
+    works = raw["works"]
+    return Batch(
+        variant=raw["variant"],
+        wall_ms=raw["wallMs"],
+        core_mhz=raw["coreMhz"],
+        memory_mhz=raw["memoryMhz"],
+        celsius=raw["celsius"],
+        watts=raw["watts"],
+        missed=raw["missed"],
+        ms={work["name"]: work["ms"] for work in works},
+        draws=sum(work["draws"] for work in works),
+        triangles=sum(work["triangles"] for work in works),
+        busy=raw["busyPercent"] / 100,
+        threads={
+            f"{thread['name']} ({thread['id']})": Thread(thread["ms"], thread["waitedMs"])
+            for thread in raw["threads"]
+        },
+    )
+
+
+def read(file: Path, name: str | None = None, last: int | None = None) -> Run:
+    """The run in `file`, or its last `last` batches."""
+    batches = [parse(line) for line in file.read_text().splitlines() if line.strip()]
+    return Run(name or file.parent.name, batches[-last:] if last else batches)

@@ -1,0 +1,15 @@
+{
+  "file_format_version": "1.2.0",
+  "layer": {
+    "name": "VK_LAYER_reharness_frame_cost",
+    "type": "GLOBAL",
+    "library_path": "./libframe_cost.so",
+    "api_version": "1.4.0",
+    "implementation_version": "1",
+    "description": "Times each pass of one program's frames",
+    "functions": {
+      "vkGetInstanceProcAddr": "frameCostGetInstanceProcAddr",
+      "vkGetDeviceProcAddr": "frameCostGetDeviceProcAddr"
+    }
+  }
+}

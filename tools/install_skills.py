@@ -28,6 +28,7 @@ TOOL_NAMES = (
     "cleanup-files",
     "codemap.py",
     "cpp_policy.py",
+    "frame_cost.py",
     "go_public.py",
     "godot_templates.py",
     "perf_compare.py",
