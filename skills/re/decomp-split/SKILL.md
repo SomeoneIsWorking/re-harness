@@ -74,9 +74,10 @@ a new title or subsystem.
 
 ## 4. Generated constants
 
-Write the port's plan `docs/plans/NNNN-addresses-from-the-decomp-symbol-map.md`: one generator in
-the shared framework reads the splat symbol files into constants under `build/`, and the plan lists
-the hand-written address headers it replaces, in order. Until it lands, new addresses still go to
+Write the port's plan `docs/plans/NNNN-addresses-from-the-decomp-symbol-map.md`: the shared
+`symbol-constants` repository, pinned by the title, turns the splat symbol files into C++ or C headers under
+`build/` (addresses, structure sizes, field offsets), and the plan lists the hand-written address headers it
+replaces, in order. No port or framework has a generator of its own. Until the plan lands, new addresses still go to
 the symbol map first.
 
 ## 5. Progress
