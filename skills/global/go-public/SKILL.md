@@ -97,6 +97,9 @@ loop while fixing, then a final full `scan` before publishing.
    OTHER remote branches (old `worktree-*`, backups, `master`) still expose the full
    pre-scrub history publicly. `git ls-remote` the origin and
    `git push origin --delete <branch>` every ref that isn't the clean one.
+   GitHub also keeps serving the replaced commits by ID, and the repo's activity page lists them. When the old
+   history held data that must not be public, keep a local bundle, then delete the repo and create it again
+   from the clean history; no `-old` copy stays on GitHub (the user, 2026-12-24).
 7. **FLIP THE VISIBILITY — this is the step people forget.** Scrubbing content and
    force-pushing does NOT make a repo public; "public" is a GitHub *setting*. A repo
    whose history is clean but whose visibility is still Private is not published.
