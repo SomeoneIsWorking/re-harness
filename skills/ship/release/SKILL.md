@@ -64,6 +64,13 @@ description: Ship any product — a game port or an original game — through ho
     runs the packaging command from clean checkouts and records the file; tag that commit; `sign --built-here
     PLATFORM=FILE` before anything is uploaded; upload to the draft; publish only when `compare` exits 0. A file
     downloaded from GitHub is never signed this way. Hosted and local files may be in one release.
+  - Built on another of the user's Linux computers, a file comes here with `release_signing.py fetch COMPUTER FILE
+    FOLDER`, which also takes the record its build left there; `sign --checkout REPO` then reads the tag in the
+    repository here. Neither the signed list nor any public text says which computer it was.
+  - A release tool that does all this: Benefactor's `tools/release.py` and `tools/release_build.py`. It commits the
+    version, clones that commit with the shared code at its pins, builds in the clone (`--builder`, `--through` for
+    another computer), plays exactly those files, and only then pushes and tags; a failure takes the commit back.
+    Compile with `-fmacro-prefix-map=<source>/=`, or the program names the user's folder in its messages.
   - A package that comes after publishing (a Mac file) is signed with `sign --apart`: upload its own list and signature
     first and the package last, then `compare` again. The first list is never replaced. self-update's plan 0001 has the
     steps and what they do not protect against.
