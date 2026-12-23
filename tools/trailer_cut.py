@@ -11,7 +11,7 @@ A card filmed in one shape only goes into the other cut framed like a shot. "tal
 frames fill the portrait cut and sit in a window ("laspect") over a blurred fill in the landscape cut.
 The mix is limited to a true peak under -1 dBFS; music_db and sfx_db set its loudness (about -14 LUFS for stores).
 A "caption" is one short line on a band at the foot of the landscape frame ("caption_at": "top" moves it, with the
-band only as wide as the words) and above the window of the portrait cut; the spec's "caption" names its font and colours.
+band only as wide as the words; "above": true makes the picture smaller, so that the band hides none of it) and above the window of the portrait cut; the spec's "caption" names its font and colours.
 A shot of the same moment filmed more than one way: "wipe": {"src", "from", "to"} draws a line across the picture between
 those frames of the shot, "src" of the wipe behind it; "panels": [{"src", "label"?}] shows one window of each side by side
 ("aspect" wide over high; placed by zoom, cx, cy), stacked in the portrait cut ("pcols" columns). The first one is heard.
@@ -36,6 +36,10 @@ FPS = 60
 WIDE = (1920, 1080)
 TALL = (1080, 1920)
 PANEL = (1080, 1350)
+# The caption's band at the foot of the landscape cut.
+BAND = 150
+# Every part says how its colours are meant: a caption's picture otherwise turned its shot, and not the card, to full range.
+HD = ["-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
 JOBS = 2
 MEMORY_MB = 900  # measured: 623 with 1080p takes, 792 with 4K ones
 X264 = ["-c:v", "libx264", "-threads", str(JOBS), "-x264-params", "rc-lookahead=12:sync-lookahead=0"]
@@ -67,9 +71,9 @@ def clip(src, first, count, vf, out, sfx_db):
     seconds = count / FPS
     fade = 0.012
     ffmpeg("-ss", f"{first / FPS:.6f}", "-i", str(src), "-frames:v", str(count), "-t", f"{seconds:.6f}",
-           "-vf", f"{vf},fps={FPS},format=yuv420p", "-af",
+           "-vf", f"{vf},fps={FPS},scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-af",
            f"aresample=48000,apad,atrim=0:{seconds:.6f},volume={sfx_db}dB,afade=t=in:d={fade},afade=t=out:st={seconds - fade:.6f}:d={fade}",
-           *X264, "-preset", "medium", "-crf", "12", "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", str(out))
+           *X264, *HD, "-preset", "medium", "-crf", "12", "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", str(out))
 
 
 def window(width, height, zoom, cx, cy):
@@ -87,6 +91,11 @@ def fill(width, height):
 
 def landscape(shot, tall_source=False):
     """The frame placed by zoom, cx, cy; a tall game's frame is a window ("laspect", 9:16 by default) over a blurred fill."""
+    if shot.get("above"):
+        height = WIDE[1] - BAND
+        width = round(height * WIDE[0] / WIDE[1] / 2) * 2
+        fg = window(width, height, shot.get("zoom", 1), shot.get("cx", 0.5), shot.get("cy", 0.5))
+        return f"split[a][b];[a]{fill(*WIDE)}[bg];[b]{fg}[fg];[bg][fg]overlay={(WIDE[0] - width) // 2}:0"
     if not tall_source:
         return window(*WIDE, shot.get("zoom", 1), shot.get("cx", 0.5), shot.get("cy", 0.5))
     width = round(WIDE[1] * shot.get("laspect", 9 / 16) / 2) * 2
@@ -112,7 +121,7 @@ def caption(text, at, look, tall, out):
     width, height = TALL if tall else WIDE
     font = ["-font", look.get("font", "Liberation-Sans-Bold")]
     points = 84 if tall else 72
-    band = 170 if tall else 150
+    band = 170 if tall else BAND
     label = [*font, "-pointsize", str(points), "-fill", look.get("text", "white"), "-background", "none", f"label:{text}"]
     size = subprocess.run(["magick", *label, "-format", "%w %h", "info:"], check=True, capture_output=True, text=True).stdout.split()
     if int(size[0]) > width * 0.92:
@@ -154,7 +163,7 @@ def panelled(shot, count, look, tall, out):
     columns = shot.get("pcols", 1 if len(panels) == 2 else 2) if tall else len(panels)
     rows = -(-len(panels) // columns)
     # The caption's band: the top 290 of the portrait cut, the foot of the landscape one.
-    room = (TALL[0], TALL[1] - 290) if tall else (WIDE[0], WIDE[1] - 150)
+    room = (TALL[0], TALL[1] - 290) if tall else (WIDE[0], WIDE[1] - BAND)
     width = (room[0] - GAP * (columns - 1)) // columns // 2 * 2
     height = min(int(width / shot["aspect"]), (room[1] - GAP * (rows - 1)) // rows) // 2 * 2
     size = TALL if tall else WIDE
@@ -228,7 +237,7 @@ def cut(spec, out, tall):
            f"[1:a]aresample=48000,atrim=0:{total:.6f},volume={music_db}dB,afade=t=out:st={total - 1.2:.6f}:d=1.2[m];"
            # Limited 4x oversampled, auto level off, so the AAC file's true peak stays under -1 dBFS.
            f"[0:a][m]amix=inputs=2:duration=first:normalize=0,aresample=192000,alimiter=limit=0.87:level=false,aresample=48000[a]",
-           "-map", "0:v", "-map", "[a]", *X264, "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p",
+           "-map", "0:v", "-map", "[a]", *X264, *HD, "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p",
            "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(name))
     sheet(name, frames, [s["name"] for s in shots] + ["card"], out, tall)
     return name
