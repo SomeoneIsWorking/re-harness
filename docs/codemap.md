@@ -38,6 +38,8 @@ links all three into agent homes. Nothing in `tools/` reads this repo's docs.
 | `tools/agent_account.py` | The agents' own account on a machine someone plays on, which cannot reach the speakers, pads or screen; the check that proves it; `agent-quiet-run` for install steps on the player's files |
 | `tools/keep_awake.py` | Holding off another machine's sleep while agents work on it over ssh, through a watcher it installs there |
 | `tools/steam_shortcut.py` | non-Steam shortcuts through a running Steam client's own API, locally or on `--host`, starting the client silently when none runs |
+| `tools/film_sdl3.py`, `tools/film_sdl3.c` | films an SDL3 program from inside: virtual clock, exact 60 fps and sound at any host load, hidden and silent, keys, touches and window sizes from a script |
+| `tools/trailer_cut.py` | trailers from recorded shots: cuts on the music's beats, captions, end card, landscape and portrait |
 | `tools/play_api.py`, `tools/play_console.py` | Google Play publishing: API tracks and uploads, console web UI through WebLua |
 | `tools/install_skills.py` | installer: instruction, skill and tool links into agent homes, retired-link removal, the Claude Code hooks from `instructions/claude-hooks.json` merged into settings |
 

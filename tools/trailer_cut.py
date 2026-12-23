@@ -4,11 +4,14 @@
 Writes <out>/trailer-landscape.mp4, trailer-portrait.mp4 and a contact sheet of each (one frame a shot).
 
 shots.json: {"music": path, "music_from": s, "bpm": n, "music_db": dB, "sfx_db": dB,
-             "shots": [{"name", "src": avi, "frame": first movie frame, "beats": n, framing, "sfx_db"?}],
+             "shots": [{"name", "src": avi, "frame": first movie frame, "beats": n, framing, "sfx_db"?, "caption"?, "caption_at"?}],
+             "caption": {"font", "text", "band", "accent"}?,
              "card": {"landscape": avi, "portrait": avi, "frame": n, "beats": n}}
 A card filmed in one shape only goes into the other cut framed like a shot. "tall_source": true for a portrait game, whose
 frames fill the portrait cut and sit in a window ("laspect") over a blurred fill in the landscape cut.
 The mix is limited to a true peak under -1 dBFS; music_db and sfx_db set its loudness (about -14 LUFS for stores).
+A "caption" is one short line on a band at the foot of the landscape frame ("caption_at": "top" moves it, with the
+band only as wide as the words) and above the window of the portrait cut; the spec's "caption" names its font and colours.
 Each shot lasts whole beats of the music, so every cut falls on a beat. A shot is framed by "zoom" and
 its centre "cx", "cy" (0 to 1 of the frame); the portrait cut shows a window of it ("paspect", 4:5 by
 default, "pzoom", "px", "py", defaulting to the landscape centre) over a blurred fill.
@@ -81,6 +84,27 @@ def portrait(shot, tall_source=False):
             f"[b]{fg}[fg];[bg][fg]overlay=0:{(TALL[1] - height) // 2}")
 
 
+def caption(text, at, look, tall, out):
+    """The line as a picture of the whole frame, transparent but for its band."""
+    width, height = TALL if tall else WIDE
+    font = ["-font", look.get("font", "Liberation-Sans-Bold")]
+    points = 84 if tall else 72
+    band = 170 if tall else 150
+    label = [*font, "-pointsize", str(points), "-fill", look.get("text", "white"), "-background", "none", f"label:{text}"]
+    size = subprocess.run(["magick", *label, "-format", "%w %h", "info:"], check=True, capture_output=True, text=True).stdout.split()
+    if int(size[0]) > width * 0.92:
+        points = int(points * width * 0.92 / int(size[0]))
+        label[label.index("-pointsize") + 1] = str(points)
+    wide = width if at == "bottom" and not tall else min(width, int(size[0]) + 140)
+    left = (width - wide) // 2
+    top = 110 if tall else (height - band if at == "bottom" else 0)
+    rule = top if at == "bottom" and not tall else top + band - 6
+    subprocess.run(["magick", "-size", f"{width}x{height}", "xc:none", "-fill", look.get("band", "#10142c"),
+                    "-draw", f"rectangle {left},{top} {left + wide - 1},{top + band - 1}", "-fill", look.get("accent", "#f0c23c"),
+                    "-draw", f"rectangle {left},{rule} {left + wide - 1},{rule + 5}", "+size", "(", *label, ")", "-gravity", "north",
+                    "-geometry", f"+0+{top + (band - int(points * 1.15)) // 2}", "-composite", str(out)], check=True)
+
+
 def cut(spec, out, tall):
     bpm = spec["bpm"]
     tall_source = spec.get("tall_source", False)
@@ -94,6 +118,10 @@ def cut(spec, out, tall):
         count = frames[i + 1] - frames[i]
         vf = portrait(shot, tall_source) if tall else landscape(shot, tall_source)
         part = work / f"{i:02d}-{shot['name']}.mkv"
+        if "caption" in shot:
+            line = work / f"{i:02d}-caption.png"
+            caption(shot["caption"], shot.get("caption_at", "bottom"), spec.get("caption", {}), tall, line)
+            vf += f"[pic];movie={line}:loop=0,setpts=N/({FPS}*TB),fade=t=in:d=0.15:alpha=1[line];[pic][line]overlay=shortest=1"
         clip(shot["src"], shot["frame"], count, vf, part, shot.get("sfx_db", spec["sfx_db"]))
         parts.append(part)
     count = frames[-1] - frames[-2]
