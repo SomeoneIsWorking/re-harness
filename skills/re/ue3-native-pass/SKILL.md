@@ -9,14 +9,9 @@ Reimplementing a UE3 pass instead of translating its microcode. The translated s
 ground truth for *what the title asked for*; what the pass *means* is worked out from the guest: its draws, state,
 bindings and code.
 
-## The engine source is off limits
+## Epic's engine source
 
-Epic's Unreal Engine 3 source was never released to the public. Agents never read it, search it or take names from
-it, whoever uploaded it, and no project links to it (the user, 2026-12-23). That covers any local copy as well.
-
-What may be used instead: the title's own files (executable, symbols and strings it ships, shader microcode with its
-constant tables, config files), captures of the running title, and documentation Epic published for everyone. A name that
-is in none of these is made up by the port, from what the thing does.
+Epic's Unreal Engine 3 code never reaches a public repository.
 
 ## A UE3 frame decomposes into a fixed taxonomy
 
