@@ -1,43 +1,22 @@
 ---
 name: ue3-native-pass
-description: "Reimplement an Unreal Engine 3 rendering pass natively in a port: identify the pass a draw belongs to, read the title's shader microcode against UE3 sources, and verify the replacement shader. Use when UE3 rendering is wrong or black."
+description: "Reimplement an Unreal Engine 3 rendering pass natively in a port: identify the pass a draw belongs to, read the title's shader microcode, and verify the replacement shader. Use when UE3 rendering is wrong or black."
 ---
 
 # Native UE3 passes
 
 Reimplementing a UE3 pass instead of translating its microcode. The translated shader is
-ground truth for *what the title asked for*; UE3's source is ground truth for *what the pass
-means*. You need both, and confusing them is the main way this goes wrong.
+ground truth for *what the title asked for*; what the pass *means* is worked out from the guest: its draws, state,
+bindings and code.
 
-## Get the engine source first
+## The engine source is off limits
 
-Native work without the engine source is guesswork dressed as analysis.
+Epic's Unreal Engine 3 source was never released to the public. Agents never read it, search it or take names from
+it, whoever uploaded it, and no project links to it (the user, 2026-12-23). That covers any local copy as well.
 
-    https://github.com/CodeRedModding/UnrealEngine3    # "Build 10897", 2013
-
-Point an env var at a local checkout and record it in a **gitignored** `.env` — UE3 source is
-licensed, so a path is fine and vendored content is not. Never commit it, and never let the
-path into a tracked file.
-
-**Version caveat, always worth stating in findings:** that tree is a 2013 build. Titles from
-2006–2008 (Gears of War, early UE3) differ in individual `.usf` files while the pass
-structure, `Development/Src/Engine/Src` layout and material interface still line up. Treat a
-`.usf` as a hypothesis to check against the microcode, not as the answer.
-
-What settles what:
-
-| Path | Question it answers |
-|---|---|
-| `Development/Src/Engine/Src/SceneRendering.cpp` | The frame's pass order — what runs when |
-| `Development/Src/Engine/Src/BasePassRendering.cpp` | What the base pass binds, and `DrawShared`'s state |
-| `Engine/Shaders/BasePassPixelShader.usf`, `BasePassCommon.usf` | The base pass shading itself |
-| `Engine/Shaders/MaterialTemplate.usf` | The interface every generated material implements |
-| `Development/Src/Engine/Src/MaterialShared.cpp` | Material parameter layout — what the UBOs mirror |
-| `Development/Src/Core/Inc/Color.h`, `Src/Color.cpp` | `FLinearColor`, gamma, sRGB — where colour questions belong |
-
-The same organisation publishes **CodeRed-Generator**, a C++20 internal SDK generator that
-recovers `UObject`/`UClass` layouts and property offsets. Not needed to write a pass, but it is
-the standard route to "which guest function emitted this draw" when static analysis stalls.
+What may be used instead: the title's own files (executable, symbols and strings it ships, shader microcode with its
+constant tables, config files), captures of the running title, and documentation Epic published for everyone. A name that
+is in none of these is made up by the port, from what the thing does.
 
 ## A UE3 frame decomposes into a fixed taxonomy
 
@@ -45,7 +24,7 @@ Attribute every draw before theorising about any of them. A frame is, in order: 
 depth prepass → base pass → occlusion queries → blended → post chain → resolve to front
 buffer**. Build a per-draw table (surface, colour format, primitive, input primitives,
 primitives after clip, fragment invocations, colour mask, blend enable, shader hashes) and
-classify from register state, citing the `SceneRendering.cpp` line each rule keys on.
+classify from register state, naming the evidence each rule keys on.
 
 **Report what you cannot distinguish.** UE3's lights, decals, distortion and translucency all
 draw blended, depth-tested, depth-write-off with the same register state. They are one band
