@@ -109,7 +109,8 @@ these, no other project moves.
 - [ ] psxport's Linux releases made this way in place of `appimage_container.py` (its agent)
 - [x] ffmpeg, OpenSSL and SDL3_ttf for macOS in target-platform (9581b2a): LF2 builds, packages and passes its TLS test
   with them on a hosted Mac (macOS 13.3 and later), and its AppImage builds in the Ubuntu 22.04 image
-- [ ] Vulkan-Loader for macOS in target-platform, which zelda3d-revamped's app needs beside MoltenVK
+- [x] Vulkan loader and liblzma for macOS in target-platform, for zelda3d-revamped's app; its hand-started `macos.yml`
+  builds every macOS library on a hosted Mac and uses these two (the loader finds a device through MoltenVK)
 - [ ] Remaining projects moved, their duplicate trees removed
   - target-platform has OpenSSL, xz, bzip2 and ffmpeg for Windows, built on request (zelda3d-revamped, lf2)
   - xmen2's `tools/windows_deps.py` and `dependency_archives.py` build their own SDL3, SDL3_image, FreeType, zlib,
