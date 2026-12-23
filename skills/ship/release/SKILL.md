@@ -46,6 +46,22 @@ description: Ship any product — a game port or an original game — through ho
   user, as a draft, before it pushes the tag: `gh release create <tag> --draft --title ... --notes-file ...`; the workflow only
   uploads its files to it and fails when there is none; the agent publishes with `gh release edit <tag> --draft=false`
   once every file is there. The repository stays watched, for its issues and pull requests.
+- A product that updates itself (the shared `self-update` module, `~/repo/shared/self-update`) gets one more step
+  between the upload to the draft and `--draft=false`, on this PC and never in the workflow:
+  - The workflow's publish job attests the packages before it uploads them (`actions/attest-build-provenance`,
+    pinned by SHA, with `id-token: write` and `attestations: write`).
+  - The release check downloads the draft's packages, plays them, then runs `tools/release_signing.py sign` from
+    self-update. It refuses a package that GitHub does not attest as built by that workflow from the tag's commit,
+    and writes `self-update.json` and `self-update.json.minisig`. Both go up to the draft before it is published; a
+    published release without them updates nobody.
+  - The working private key stays in `~/.config/port-signing/` on this PC, the spare one on the user's Mac. Neither is
+    copied, put in GitHub's secrets or printed. Every product carries both public keys and accepts either.
+  - After publishing, the previous release's own packages update themselves to the new one from the real page, on Linux
+    and under Wine, before the release is reported.
+  - `tools/local_release.py` in self-update makes test keys and serves packages as GitHub would, to try an update
+    before any release. Benefactor's `tools/release.py` (`sign`, `update_the_previous`) and `tools/update_check.py`
+    (the update driven through the game's own menu) are the example to follow.
+  - A build for a store (Google Play) carries no updater.
 - For a macOS app that is not notarized, the README and release notes give the first start as System Settings >
   Privacy & Security > Open Anyway; right-click > Open no longer gets past the block since macOS 15.
 - A Wine prefix is always made and used with `HOME` set to a folder of the test's own. With the real `HOME`, Wine
