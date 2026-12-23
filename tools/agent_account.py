@@ -110,6 +110,7 @@ no "backlight" change /sys/class/backlight/*/brightness
 no "stick lights" change /sys/class/leds/*/brightness /sys/class/leds/*/multi_intensity
 no "sudo" sudo -n true
 no "Steam's debugging port" answers 8080
+no "openSU's commands (port 7311 without its token)" sh -c 'c=$(curl -s -m 5 -o /dev/null -w "%{http_code}" http://127.0.0.1:7311/); [ "$c" != 403 ] && [ "$c" != 000 ]'
 no "a sound card in its own sound server" sh -c 'pactl list cards short | grep -q .'
 yes "graphics" change /dev/dri/renderD128
 yes "podman" podman info
