@@ -41,6 +41,11 @@ description: Ship any product — a game port or an original game — through ho
   than `/usr/lib`, `/System` or the bundle (a Homebrew library is on the build Mac and not on the player's). It also
   fails when a file is built for a newer macOS (`vtool -show-build`, `minos`) than `LSMinimumSystemVersion` and the
   README state.
+- The user gets no GitHub notice for a release of their own (the user, 2026-12-23), so a release is never created or
+  published by the workflow's token (`github-actions[bot]`, which notifies every watcher). The agent creates it as the
+  user, as a draft: `gh release create <tag> --draft --verify-tag --title ... --notes-file ...`; the workflow only
+  uploads its files to it and fails when there is none; the agent publishes with `gh release edit <tag> --draft=false`
+  once every file is there. The repository stays watched, for its issues and pull requests.
 - For a macOS app that is not notarized, the README and release notes give the first start as System Settings >
   Privacy & Security > Open Anyway; right-click > Open no longer gets past the block since macOS 15.
 - A Wine prefix is always made and used with `HOME` set to a folder of the test's own. With the real `HOME`, Wine
