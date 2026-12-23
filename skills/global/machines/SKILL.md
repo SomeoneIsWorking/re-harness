@@ -13,6 +13,10 @@ description: "This machine and the user's other devices: game files, desktop sho
   product's own icon, running the launcher on the newest build already made (it builds only when
   none exists). It is per-machine, never committed, and re-run when the launcher, name or icon
   changes.
+- Games are started from openSU, not from Steam (the user, 2026-12-23): an installer registers its game with
+  `opensu games add <its .desktop file> --title "<name>"`, which is safe to repeat, on every machine with openSU, and
+  adds no Steam entry. openSU also shows Steam's non-Steam entries, so an old one is removed only after the game is
+  in `opensu games list`.
 - No rule puts a product on every device: it goes where the user asks, and every existing install is
   kept current. An install is the player build and its game files under the device's games
   folder, with a menu and Desktop entry; the user-records devices file gives each device's layout.
