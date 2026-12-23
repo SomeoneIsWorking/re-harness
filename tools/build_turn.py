@@ -516,6 +516,18 @@ def project_name(text: str) -> str:
     return text
 
 
+def own_turn(jobs: int, memory: int, command: list[str]) -> int | None:
+    """For a tool that is heavy itself: runs `command`, the tool called again, as a turn and gives its exit status.
+
+    None means this process already is inside a turn and goes ahead with the work."""
+    if os.environ.get(INSIDE):
+        return None
+    asked = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False).stdout.strip()
+    project = re.sub(r"[^A-Za-z0-9_-]", "-", Path(asked or Path.cwd()).name) or "tools"
+    turn = [sys.executable, str(Path(__file__).resolve()), "--jobs", str(jobs), "--memory", str(memory), project]
+    return subprocess.run([*turn, *command], check=False).returncode
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--list", action="store_true", help="show the jobs and exit")

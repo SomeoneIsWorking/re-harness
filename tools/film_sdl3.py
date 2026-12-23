@@ -5,7 +5,8 @@
 
 The program runs on a clock that only its own sleeping moves (film_sdl3.c says how and what it covers), so the same
 script always gives the same film. Without OUT ("-") the script is only played, which finds a program's way
-through a scene quickly. The film is 60 fps (--fps 240 for slow motion), near-lossless H.264 with 16-bit sound, for trailer_cut.py.
+through a scene quickly. Each film takes its own turn in build_turn.py's queue, whether this file is run or imported,
+with the memory its size needs. The film is 60 fps (--fps 240 for slow motion), near-lossless H.264 with 16-bit sound, for trailer_cut.py.
 
 Events, one a line, at a film frame counted from the program's start; # starts a comment:
     120 key Left down            SDL's key name, spaces as _
@@ -22,8 +23,14 @@ import sys
 import tempfile
 from pathlib import Path
 
+import build_turn
+
 SOURCE = Path(__file__).resolve().with_name("film_sdl3.c")
 FPS = 60
+JOBS = 3
+# A program, and the encoder and pipe, whose frames grow with the picture (measured: 142 MB at 1080p, 487 at 4K).
+PROGRAM_MB = 400
+MB_PER_MEGAPIXEL = 65
 
 
 def build(folder: Path) -> Path:
@@ -62,9 +69,32 @@ def ordered(events: Path, folder: Path) -> Path:
     return script
 
 
+def turn(out: Path | None, first: int, last: int, size: str, events: Path | None, command: list[str], fingers: bool, fps: int,
+         refresh: int | None, environment: dict[str, str] | None, keep_log: Path | None) -> int | None:
+    """The film as a turn of the queue: its exit status, or None inside a turn already."""
+    width, height = (int(part) for part in size.split("x"))
+    options = [str(out or "-"), "--frames", f"{first}:{last}", "--size", size, "--fps", str(fps)]
+    options += ["--refresh", str(refresh)] if refresh else []
+    options += ["--events", str(events.resolve())] if events else []
+    options += ["--fingers"] if fingers else []
+    options += ["--log", str(keep_log.resolve())] if keep_log else []
+    changed = []
+    if environment is not None:
+        # The queue keeps its own environment (HOME is where its state lies); the film gets the caller's.
+        changed = ["env", *(part for name in os.environ if name not in environment for part in ("-u", name)),
+                   *(f"{name}={value}" for name, value in environment.items() if os.environ.get(name) != value)]
+    memory = PROGRAM_MB + round(width * height / 1e6 * MB_PER_MEGAPIXEL)
+    return build_turn.own_turn(JOBS, memory, [*changed, sys.executable, str(Path(__file__).resolve()), *options, "--", *command])
+
+
 def film(out: Path | None, first: int, last: int, size: str, events: Path | None, command: list[str],
          fingers: bool = False, fps: int = FPS, refresh: int | None = None, environment: dict[str, str] | None = None,
          keep_log: Path | None = None) -> None:
+    status = turn(out, first, last, size, events, command, fingers, fps, refresh, environment, keep_log)
+    if status is not None:
+        if status:
+            sys.exit(status)
+        return
     with tempfile.TemporaryDirectory(dir=out.parent if out else None, prefix="film-") as name:
         folder = Path(name)
         values = dict(environment or os.environ)
@@ -80,8 +110,10 @@ def film(out: Path | None, first: int, last: int, size: str, events: Path | None
             pipe = folder / "video"
             os.mkfifo(pipe)
             values |= {"FILM_VIDEO": str(pipe), "FILM_AUDIO": str(sound)}
-            encoder = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", size,
-                                        "-r", str(fps), "-i", str(pipe), "-c:v", "libx264", "-preset", "veryfast", "-crf", "8",
+            # zerolatency: no look-ahead and no reordering, so x264 holds a few frames instead of dozens.
+            encoder = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-filter_threads", "1", "-thread_queue_size", "1",
+                                        "-f", "rawvideo", "-pix_fmt", "bgra", "-s", size, "-r", str(fps), "-i", str(pipe), "-c:v", "libx264", "-preset", "veryfast", "-crf", "8",
+                                        "-threads", str(JOBS), "-tune", "zerolatency",
                                         "-pix_fmt", "yuv444p", str(picture)])
         log = folder / "log"
         with log.open("w") as kept:

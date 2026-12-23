@@ -18,6 +18,10 @@ those frames of the shot, "src" of the wipe behind it; "panels": [{"src", "label
 Each shot lasts whole beats of the music, so every cut falls on a beat. A shot is framed by "zoom" and
 its centre "cx", "cy" (0 to 1 of the frame); the portrait cut shows a window of it ("paspect", 4:5 by
 default, "pzoom", "px", "py", defaulting to the landscape centre) over a blurred fill.
+It takes its own turn in build_turn.py's queue, and runs one ffmpeg at a time, each on few threads: a frame of 1080p film
+takes 6 to 9 MB, and every thread and every frame x264 looks ahead holds some.
+Publishing on YouTube: give the landscape video its own thumbnail (1280x720, under 2 MB; the end card reads well), and
+put the addresses in the description, where they are links. The channel has both features on since 2026-12-23.
 """
 
 import argparse
@@ -26,14 +30,23 @@ import subprocess
 import sys
 from pathlib import Path
 
+import build_turn
+
 FPS = 60
 WIDE = (1920, 1080)
 TALL = (1080, 1920)
 PANEL = (1080, 1350)
+JOBS = 2
+MEMORY_MB = 900  # measured: 623 with 1080p takes, 792 with 4K ones
+X264 = ["-c:v", "libx264", "-threads", str(JOBS), "-x264-params", "rc-lookahead=12:sync-lookahead=0"]
 
 
 def ffmpeg(*args):
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", *args], check=True)
+    """ffmpeg with few threads in every part: options before an -i are its decoder's, the last ones the encoder's (X264)."""
+    command = ["ffmpeg", "-loglevel", "error", "-y", "-filter_threads", "1", "-filter_complex_threads", str(JOBS)]
+    for arg in args:
+        command += ["-threads", "1", arg] if arg == "-i" else [arg]
+    subprocess.run(command, check=True)
 
 
 def boundaries(beats, bpm):
@@ -56,7 +69,7 @@ def clip(src, first, count, vf, out, sfx_db):
     ffmpeg("-ss", f"{first / FPS:.6f}", "-i", str(src), "-frames:v", str(count), "-t", f"{seconds:.6f}",
            "-vf", f"{vf},fps={FPS},format=yuv420p", "-af",
            f"aresample=48000,apad,atrim=0:{seconds:.6f},volume={sfx_db}dB,afade=t=in:d={fade},afade=t=out:st={seconds - fade:.6f}:d={fade}",
-           "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", str(out))
+           *X264, "-preset", "medium", "-crf", "12", "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", str(out))
 
 
 def window(width, height, zoom, cx, cy):
@@ -65,13 +78,20 @@ def window(width, height, zoom, cx, cy):
             f"scale={width}:{height}:flags=lanczos")
 
 
+def fill(width, height):
+    """The footage blurred and darkened behind a window, blurred at a quarter of the size."""
+    small = (width // 4, height // 4)
+    return (f"scale={small[0]}:{small[1]}:force_original_aspect_ratio=increase:flags=area,crop={small[0]}:{small[1]},"
+            f"boxblur=6:2,eq=brightness=-0.18,scale={width}:{height}:flags=bicubic")
+
+
 def landscape(shot, tall_source=False):
     """The frame placed by zoom, cx, cy; a tall game's frame is a window ("laspect", 9:16 by default) over a blurred fill."""
     if not tall_source:
         return window(*WIDE, shot.get("zoom", 1), shot.get("cx", 0.5), shot.get("cy", 0.5))
     width = round(WIDE[1] * shot.get("laspect", 9 / 16) / 2) * 2
     fg = window(width, WIDE[1], shot.get("zoom", 1), shot.get("cx", 0.5), shot.get("cy", 0.5))
-    return (f"split[a][b];[a]scale={WIDE[0]}:-2,crop={WIDE[0]}:{WIDE[1]},boxblur=24:2,eq=brightness=-0.18[bg];"
+    return (f"split[a][b];[a]{fill(*WIDE)}[bg];"
             f"[b]{fg}[fg];[bg][fg]overlay={(WIDE[0] - width) // 2}:0")
 
 
@@ -83,7 +103,7 @@ def portrait(shot, tall_source=False):
         return window(*TALL, shot.get("pzoom", 1), px, py)
     height = round(TALL[0] / shot.get("paspect", PANEL[0] / PANEL[1]) / 2) * 2
     fg = window(TALL[0], height, shot.get("pzoom", 1), px, py)
-    return (f"split[a][b];[a]scale=-2:{TALL[1]},crop={TALL[0]}:{TALL[1]},boxblur=24:2,eq=brightness=-0.18[bg];"
+    return (f"split[a][b];[a]{fill(*TALL)}[bg];"
             f"[b]{fg}[fg];[bg][fg]overlay=0:{(TALL[1] - height) // 2}")
 
 
@@ -123,7 +143,7 @@ def wiped(shot, count, look, tall, out):
            f"[0:v]{framed},setpts=N/({FPS}*TB),format=gbrp[a];[1:v]{framed},setpts=N/({FPS}*TB),format=gbrp[b];"
            f"color=c={colour}:s={GAP}x{size[1]}:r={FPS}[l];[a][b]blend=all_expr='if(lt(X,{part}*W),B,A)'[c];"
            f"[c][l]overlay=x='{part.replace('N', 'n')}*(W+{GAP})-{GAP}':shortest=1[v]",
-           "-map", "[v]", "-map", "0:a", "-frames:v", str(count), "-t", f"{count / FPS:.6f}", "-c:v", "libx264", "-crf", "8",
+           "-map", "[v]", "-map", "0:a", "-frames:v", str(count), "-t", f"{count / FPS:.6f}", *X264, "-crf", "8",
            "-pix_fmt", "yuv444p", "-c:a", "pcm_s16le", str(out))
     return {**{name: shot[name] for name in shot if name not in ("zoom", "cx", "cy")}, "src": out, "frame": 0}
 
@@ -154,7 +174,7 @@ def panelled(shot, count, look, tall, out):
             label = f"[w{i}];[w{i}][l{i}]overlay=x=(W-w)/2:y=0:shortest=1"
         chain += f"[{i}:v]{framed.replace('lanczos', shot.get('scaling', 'lanczos'))}{label}[p{i}];[at{i}][p{i}]overlay={x}:{y}[at{i + 1}];"
     ffmpeg(*inputs, "-filter_complex", chain.rstrip(";"), "-map", f"[at{len(panels)}]", "-map", "0:a", "-frames:v", str(count),
-           "-t", f"{count / FPS:.6f}", "-c:v", "libx264", "-crf", "8", "-pix_fmt", "yuv444p", "-c:a", "pcm_s16le", str(out))
+           "-t", f"{count / FPS:.6f}", *X264, "-crf", "8", "-pix_fmt", "yuv444p", "-c:a", "pcm_s16le", str(out))
     return {"src": out, "frame": 0}
 
 
@@ -208,7 +228,7 @@ def cut(spec, out, tall):
            f"[1:a]aresample=48000,atrim=0:{total:.6f},volume={music_db}dB,afade=t=out:st={total - 1.2:.6f}:d=1.2[m];"
            # Limited 4x oversampled, auto level off, so the AAC file's true peak stays under -1 dBFS.
            f"[0:a][m]amix=inputs=2:duration=first:normalize=0,aresample=192000,alimiter=limit=0.87:level=false,aresample=48000[a]",
-           "-map", "0:v", "-map", "[a]", "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p",
+           "-map", "0:v", "-map", "[a]", *X264, "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p",
            "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(name))
     sheet(name, frames, [s["name"] for s in shots] + ["card"], out, tall)
     return name
@@ -242,6 +262,9 @@ def main():
     parser.add_argument("out", type=Path, help="output folder for the cuts and contact sheets")
     parser.add_argument("only", nargs="?", choices=("landscape", "portrait"), help="make only this cut")
     args = parser.parse_args()
+    status = build_turn.own_turn(JOBS, MEMORY_MB, [sys.executable, *sys.argv])
+    if status is not None:
+        return status
     spec = json.loads(args.shots.read_text())
     out = args.out
     out.mkdir(parents=True, exist_ok=True)
@@ -249,7 +272,8 @@ def main():
     for tall in (False, True):
         if only in (None, "portrait" if tall else "landscape"):
             print(cut(spec, out, tall))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
