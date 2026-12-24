@@ -76,16 +76,24 @@ def check(runs: list[Run]) -> None:
             raise Refused(f"{run.name} lost {run.batches[-1].missed} timestamps")
 
 
-def check_alike(a: list[Run], b: list[Run]) -> None:
-    """Raises Refused when B's runs saw other clocks or another scene than A's.
+def check_alike(a: list[Run], b: list[Run], fewer_draws: bool = False) -> None:
+    """Raises Refused when B's runs saw other clocks or another scene than A's. Where the change is
+    to the draws themselves (`fewer_draws`), their number has to hold still within each variant.
 
     What only moves from run to run is already in the interval.
     """
+    if fewer_draws:
+        for runs in (a, b):
+            seen = [run.mean("draws") for run in runs]
+            if _apart(min(seen), max(seen)) > LIKE_SCENE:
+                raise Refused(f"one variant's runs draw from {min(seen):.0f} to {max(seen):.0f}")
     for figure, most, what in (
         ("core_mhz", LIKE_CLOCK, "clock"),
         ("memory_mhz", LIKE_MEMORY_CLOCK, "memory clock"),
         ("draws", LIKE_SCENE, "number of draws"),
     ):
+        if fewer_draws and figure == "draws":
+            continue
         in_a = fmean(run.mean(figure) for run in a)
         in_b = fmean(run.mean(figure) for run in b)
         if _apart(in_a, in_b) > most:
@@ -135,10 +143,10 @@ def _works(runs: list[Run]) -> list[str]:
     return sorted({work for run in runs for work in run.works()} - {WAITING, UNTIMED})
 
 
-def of_runs(a: list[Run], b: list[Run]) -> list[Difference]:
+def of_runs(a: list[Run], b: list[Run], fewer_draws: bool = False) -> list[Difference]:
     """B against A over separate runs, the whole frame first."""
     check([*a, *b])
-    check_alike(a, b)
+    check_alike(a, b, fewer_draws)
     whole = _of_runs(WHOLE, [r.mean_work_ms() for r in a], [r.mean_work_ms() for r in b])
     works = _works([*a, *b])
     return [whole] + [

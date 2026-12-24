@@ -26,6 +26,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from statistics import fmean
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from framecost import Refused, batches, compare, hotspots, measure, unity_names
@@ -58,6 +59,8 @@ def arguments() -> argparse.Namespace:
     two.add_argument("--a", type=Path, nargs="+", required=True, metavar="RUN")
     two.add_argument("--b", type=Path, nargs="+", required=True, metavar="RUN")
     two.add_argument("--last", type=int, help="only the last N batches of each run")
+    two.add_argument("--fewer-draws", action="store_true",
+                     help="B leaves draws out on purpose: a different number of them is no refusal")
     named = steps.add_parser("names", help="name a Unity game's compute shaders")
     named.add_argument("run", type=Path)
     named.add_argument("--data", type=Path, required=True, help="the game's data folder")
@@ -87,7 +90,10 @@ def answer(args: argparse.Namespace) -> str:
     if args.step == "switched":
         return compare.text(compare.of_switched(read(args.run)), names(args.run))
     a, b = [read(f) for f in args.a], [read(f) for f in args.b]
-    told = compare.text(compare.of_runs(a, b), names(args.a[0]))
+    told = compare.text(compare.of_runs(a, b, args.fewer_draws), names(args.a[0]))
+    if args.fewer_draws:
+        in_a, in_b = (fmean(run.mean("draws") for run in runs) for runs in (a, b))
+        told += f"\n  draws {in_a:.0f} in A, {in_b:.0f} in B: only the pictures show it is one scene"
     if not all(run.mean("core_mhz") for run in [*a, *b]):
         told += "\n  the chip's clock is not known in every run: nothing checked that it was the same"
     return told

@@ -67,6 +67,8 @@ A run starts with loading and menus, so `hotspots`, `switched` and `compare` tak
 - **Switched runs** are judged by threes of batches (A B A, B A B), the middle one against the mean of its neighbours.
 - **Separate runs** count once each, at least two of each variant. They are refused when A's and B's
   mean core clocks differ by more than 3 %, their memory clocks by more than 10 % or their draws by more than 5 %.
+  A change that leaves draws out is compared with `--fewer-draws`: the draws must then agree within each variant only,
+  and the pictures have to show that both saw one scene.
 - A chip may draw more than its lasting power for some minutes after a start. Starts measured during that boost cannot be
   compared with starts measured after it, so every start waits until it is over.
 - The interval is 95 % for the whole frame. The passes share one 5 % risk, so a frame of fifty passes does not report

@@ -1,6 +1,7 @@
 """The reports on made-up runs whose true costs are known."""
 
 import random
+from dataclasses import replace
 
 import pytest
 
@@ -76,6 +77,16 @@ def test_separate_runs_are_judged_by_how_far_runs_lie_apart():
 def test_runs_at_another_clock_are_refused():
     with pytest.raises(Refused, match="clock"):
         compare.of_runs(runs("a", 1.0, 1), runs("b", 1.0, 2, clock=1800))
+
+
+def test_fewer_draws_pass_only_when_they_are_the_change():
+    whole, fewer = runs("a", 1.0, 1), runs("b", 0.7, 2)
+    fewer = [Run(r.name, [replace(b, draws=50) for b in r.batches]) for r in fewer]
+    with pytest.raises(Refused, match="number of draws"):
+        compare.of_runs(whole, fewer)
+    assert compare.of_runs(whole, fewer, fewer_draws=True)[0].told_apart
+    with pytest.raises(Refused, match="one variant's runs"):
+        compare.of_runs([*whole, fewer[0]], fewer, fewer_draws=True)
 
 
 def test_one_run_of_each_is_refused():
