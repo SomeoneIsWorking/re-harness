@@ -20,6 +20,7 @@ MANIFEST = SOURCE / "frame_cost.json"
 LAYER = "VK_LAYER_reharness_frame_cost"
 LIBRARY = "libframe_cost.so"
 IMAGE = "frame-cost-32"
+COMPILE_CACHE = Path.home() / ".cache" / IMAGE / "ccache"
 # Linux keeps this much of a program's name.
 NAME_LENGTH = 15
 NEEDS = (
@@ -67,9 +68,12 @@ def build32() -> bool:
     image = ["podman", "build", "-q", "-t", IMAGE, "-f", SOURCE / "Containerfile", SOURCE]
     compile_it = (
         "cmake -S /source -B /build/32 -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_CXX_FLAGS=-m32"
+        " -DCMAKE_CXX_COMPILER_LAUNCHER=ccache"
         " && cmake --build /build/32"
     )
+    COMPILE_CACHE.mkdir(parents=True, exist_ok=True)
     mounts = ["-v", f"{SOURCE}:/source:ro", "-v", f"{BUILD}:/build"]
+    mounts += ["-v", f"{COMPILE_CACHE}:/ccache", "-e", "CCACHE_DIR=/ccache"]
     container = ["podman", "run", "--rm", "--security-opt", "label=disable", *mounts]
     command = [*container, IMAGE, "sh", "-c", compile_it]
     if any(subprocess.run(step, stdout=sys.stderr).returncode for step in (image, command)):

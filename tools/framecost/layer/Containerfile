@@ -1,4 +1,4 @@
 # The 32-bit layer's compiler, for a system without 32-bit C++ headers (`measure.py`).
 FROM registry.fedoraproject.org/fedora:45
 RUN dnf -y install --setopt=install_weak_deps=False --setopt=keepcache=False \
-    cmake ninja-build clang vulkan-headers libstdc++-devel.x86_64 glibc-devel.i686 libstdc++-devel.i686 && dnf clean all
+    cmake ninja-build clang ccache vulkan-headers libstdc++-devel.x86_64 glibc-devel.i686 libstdc++-devel.i686 && dnf clean all
