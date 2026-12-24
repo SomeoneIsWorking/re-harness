@@ -55,6 +55,8 @@ def arguments() -> argparse.Namespace:
         one = steps.add_parser(step, help=what)
         one.add_argument("run", type=Path)
         one.add_argument("--last", type=int, help="only the last N batches")
+        if step == "switched":
+            one.add_argument("--b", default="B", metavar="NAME", help="the variant to set against A")
     two = steps.add_parser("compare", help="B against A over separate runs")
     two.add_argument("--a", type=Path, nargs="+", required=True, metavar="RUN")
     two.add_argument("--b", type=Path, nargs="+", required=True, metavar="RUN")
@@ -88,7 +90,9 @@ def answer(args: argparse.Namespace) -> str:
     if args.step == "hotspots":
         return hotspots.text(read(args.run), names(args.run))
     if args.step == "switched":
-        return compare.text(compare.of_switched(read(args.run)), names(args.run))
+        run = read(args.run)
+        told = compare.text(compare.of_switched(run, args.b), names(args.run))
+        return f"{told}\n{compare.around(run, args.b)}"
     a, b = [read(f) for f in args.a], [read(f) for f in args.b]
     told = compare.text(compare.of_runs(a, b, args.fewer_draws), names(args.a[0]))
     if args.fewer_draws:

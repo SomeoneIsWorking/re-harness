@@ -1,13 +1,15 @@
 // A program with a made-up graphics chip under the layer. Its frames hold a 640x480 pass of 2 ms, a
 // 320x240 pass of 1 ms and 0.5 ms between them, and it prints what the driver was asked for.
 //
-//   stand_in LAYER [bits=N] [period=NS] [reset=0] [frames=N]
+//   stand_in LAYER [bits=N] [period=NS] [reset=0] [frames=N] [turn=N]
 //   stand_in --sensors SYSTEM_FOLDER      what the layer reads of a machine's files
 #include <array>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <map>
 #include <string>
 #include <unordered_map>
@@ -299,12 +301,14 @@ class Game {
             device_, &framebufferInfo, nullptr, &framebuffer_);
     }
 
-    void frame() const {
+    void frame(bool withSmallPass) const {
         auto* const list = as<VkCommandBuffer>(commands);
         begin_(list, nullptr);
         pass(list, {.width = 640, .height = 480});
         chip.nanoseconds += 5e5;
-        pass(list, {.width = 320, .height = 240});
+        if (withSmallPass) {
+            pass(list, {.width = 320, .height = 240});
+        }
         end_(list);
         VkSubmitInfo work{};
         work.commandBufferCount = 1;
@@ -339,7 +343,9 @@ class Game {
     PFN_vkQueuePresentKHR present_{nullptr};
 };
 
-int play(const char* library, unsigned frames) {
+/// With `turn`, the game changes every so many frames and says so: A, X without the small pass, A,
+/// Y which is like A.
+int play(const char* library, unsigned frames, unsigned turn) {
     void* loaded = dlopen(library, RTLD_NOW | RTLD_LOCAL);
     if (loaded == nullptr) {
         std::fprintf(stderr, "%s\n", dlerror());
@@ -356,7 +362,11 @@ int play(const char* library, unsigned frames) {
     }
     const Game game{layer};
     for (unsigned i = 0; i < frames; ++i) {
-        game.frame();
+        const char variant = turn == 0 ? 'A' : "AXAY"[i / turn % 4];
+        if (turn != 0 && i % turn == 0) {
+            std::ofstream{std::filesystem::path{std::getenv("FRAME_COST_DIR")} / "turn"} << variant;
+        }
+        game.frame(variant != 'X');
     }
     std::printf("passes %u\ntimestamps %u\nusage %u\n", chip.passes, chip.written,
                 chip.swapchainUsage);
@@ -378,10 +388,11 @@ int main(int count, char** arguments) {
         return stand_in::readSensors(arguments[2]);
     }
     if (count < 2) {
-        std::fprintf(stderr, "stand_in LAYER [bits=N] [period=NS] [reset=0] [frames=N]\n");
+        std::fprintf(stderr, "stand_in LAYER [bits=N] [period=NS] [reset=0] [frames=N] [turn=N]\n");
         return 1;
     }
-    std::map<std::string, double> set{{"bits", 64}, {"period", 1}, {"reset", 1}, {"frames", 300}};
+    std::map<std::string, double> set{
+        {"bits", 64}, {"period", 1}, {"reset", 1}, {"frames", 300}, {"turn", 0}};
     for (int i = 2; i < count; ++i) {
         const std::string option = arguments[i];
         const std::size_t equals = option.find('=');
@@ -390,5 +401,6 @@ int main(int count, char** arguments) {
     stand_in::chip.bits = static_cast<std::uint32_t>(set["bits"]);
     stand_in::chip.period = set["period"];
     stand_in::chip.reset = set["reset"] != 0;
-    return stand_in::play(arguments[1], static_cast<unsigned>(set["frames"]));
+    return stand_in::play(arguments[1], static_cast<unsigned>(set["frames"]),
+                          static_cast<unsigned>(set["turn"]));
 }

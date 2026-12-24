@@ -109,13 +109,13 @@ def _of_runs(name: str, a: list[float], b: list[float], risk: float = RISK) -> D
     return Difference(name, fmean(a), fmean(b), student(risk, freedom) * error)
 
 
-def _threes(run: Run) -> list[tuple[Batch, Batch, Batch]]:
-    """The run's batches by threes in which the variants took turns."""
+def _threes(run: Run, b: str) -> list[tuple[Batch, Batch, Batch]]:
+    """The run's batches by threes in which A and `b` took turns."""
     threes = []
     at = 0
     while at + 3 <= len(run.batches):
         first, middle, last = run.batches[at : at + 3]
-        if first.variant != middle.variant and middle.variant != last.variant:
+        if first.variant == last.variant and {first.variant, middle.variant} == {"A", b}:
             threes.append((first, middle, last))
             at += 3
         else:
@@ -132,8 +132,8 @@ def _of_threes(
     a, b = [], []
     for first, middle, last in threes:
         inner, outer = cost(middle), (cost(first) + cost(last)) / 2
-        a.append(outer if middle.variant == "B" else inner)
-        b.append(inner if middle.variant == "B" else outer)
+        a.append(inner if middle.variant == "A" else outer)
+        b.append(outer if middle.variant == "A" else inner)
     apart = [second - first for first, second in zip(a, b, strict=True)]
     error = stdev(apart) / math.sqrt(len(apart))
     return Difference(name, fmean(a), fmean(b), student(risk, len(apart) - 1) * error)
@@ -160,17 +160,33 @@ def of_runs(a: list[Run], b: list[Run], fewer_draws: bool = False) -> list[Diffe
     ]
 
 
-def of_switched(run: Run) -> list[Difference]:
-    """B against A within one run that took turns, the whole frame first."""
+def of_switched(run: Run, b: str = "B") -> list[Difference]:
+    """Variant `b` against A within one run that took turns, the whole frame first."""
     check([run])
-    threes = _threes(run)
+    threes = _threes(run, b)
     if len(threes) < LEAST_THREES:
-        raise Refused(f"{run.name} took turns only {len(threes)} times, too few to judge")
+        raise Refused(f"{run.name} took turns between A and {b} only {len(threes)} times, too few to judge")
     works = [] if UNTIMED in run.works() else _works([run])
     return [_of_threes(WHOLE, threes, lambda batch: batch.work_ms)] + [
         _of_threes(work, threes, lambda batch, w=work: batch.ms.get(w, 0.0), RISK / len(works))
         for work in works
     ]
+
+
+def around(run: Run, b: str = "B") -> str:
+    """What else moved with the variant: a change can cost less work and still gain no time."""
+    threes = _threes(run, b)
+    lines = []
+    for what, unit, figure in (
+        ("a frame", "ms", lambda batch: batch.wall_ms),
+        ("graphics work", "M cycles", lambda batch: batch.work_mcycles),
+        ("clock", "MHz", lambda batch: batch.core_mhz),
+        ("draws", "", lambda batch: batch.draws),
+        ("busiest threads", "ms", lambda batch: sum(t.ms for t in batch.threads.values())),
+    ):
+        d = _of_threes(what, threes, figure)
+        lines.append(f"  {what}: {d.a_ms:.2f} -> {d.b_ms:.2f} {unit} ({d.ms:+.2f} +- {d.unsure_ms:.2f})")
+    return "\n".join(lines)
 
 
 def verdict(whole: Difference) -> str:

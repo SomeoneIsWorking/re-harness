@@ -48,6 +48,8 @@ std::optional<Settings> Settings::forThisProgram() {
             read.batch = static_cast<unsigned>(std::strtoul(value.c_str(), nullptr, 10));
         } else if (key == "alternate") {
             read.alternate = value == "1";
+        } else if (key == "turns") {
+            read.turns = value == "1";
         } else if (key == "untimed") {
             read.untimed = value == "1";
         } else if (key == "order") {

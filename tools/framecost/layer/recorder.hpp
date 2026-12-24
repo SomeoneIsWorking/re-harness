@@ -93,6 +93,8 @@ class Recorder {
     static constexpr std::size_t countKinds = 5;
     /// Frames after a change of variant that may hold work of both.
     static constexpr unsigned settling = 6;
+    /// The same after a change the game made, which may take it some frames to carry out.
+    static constexpr unsigned gameSettling = 15;
     /// Frames between two looks at the clocks, which jump about within a batch.
     static constexpr unsigned lookEvery = 5;
     /// The busiest threads a batch names.
@@ -127,20 +129,23 @@ class Recorder {
         std::uint64_t triangles{0};
         std::array<std::uint64_t, countKinds> counts{};
     };
-    /// A submitted chunk, a command buffer's draws, or a present.
+    /// A submitted chunk, a command buffer's draws, the game's change to another variant, or a
+    /// present.
     struct Event {
-        enum class What : std::uint8_t { Chunk, Draws, Present };
+        enum class What : std::uint8_t { Chunk, Draws, Turn, Present };
         What what{What::Present};
         std::uint32_t chunk{0};
         WorkId work{between};
         std::uint64_t draws{0};
         std::uint64_t triangles{0};
         std::chrono::steady_clock::time_point at{};
+        std::string turn{};
     };
 
     Commands& of(VkCommandBuffer commands);
     bool room(Commands& state);
     void stamp(VkCommandBuffer commands, Commands& state, WorkId ended, bool counted);
+    void readTurn();
     void collect();
     bool readChunk(std::uint32_t index);
     void frameEnds(std::chrono::steady_clock::time_point at);
@@ -168,12 +173,14 @@ class Recorder {
     std::atomic<bool> changed_{false};
     std::atomic<std::uint32_t> passesBegun_{0};
     unsigned framesInTurn_{0};
+    std::string turn_;
 
     // The batch being collected.
     std::vector<Cost> frame_;
     std::vector<Cost> batch_;
     unsigned batchFrames_{0};
     bool batchChanged_{false};
+    std::string batchTurn_{"A"};
     bool frameMixed_{false};
     bool frameChanged_{false};
     bool frameSeen_{false};

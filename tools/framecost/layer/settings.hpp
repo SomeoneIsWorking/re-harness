@@ -22,6 +22,9 @@ struct Settings {
     /// Whether variant B exists (`alternate=1`): batches then take turns, A as the game is, B with
     /// the changes below.
     bool alternate{false};
+    /// The game itself changes and writes the name of what it shows into the folder's file `turn`
+    /// (`turns=1`); batches carry that name.
+    bool turns{false};
     /// B leaves the passes untimed, so the difference is what the timing itself costs
     /// (`untimed=1`).
     bool untimed{false};

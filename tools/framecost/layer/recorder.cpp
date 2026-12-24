@@ -202,9 +202,22 @@ void Recorder::submitted(VkCommandBuffer commands) {
     }
 }
 
+/// The variant the game says it shows; an empty file is one it is just writing.
+void Recorder::readTurn() {
+    std::ifstream file{settings_.folder / "turn"};
+    std::string turn;
+    if (file >> turn && turn != turn_) {
+        turn_ = turn;
+        events_.push_back({.what = Event::What::Turn, .turn = turn_});
+    }
+}
+
 void Recorder::presented() {
     passesBegun_ = 0;
     const std::scoped_lock lock{mutex_};
+    if (settings_.turns) {
+        readTurn();
+    }
     events_.push_back({.what = Event::What::Present, .at = std::chrono::steady_clock::now()});
     if (settings_.alternate && ++framesInTurn_ >= settings_.batch + settling) {
         framesInTurn_ = 0;
@@ -250,7 +263,7 @@ bool Recorder::readChunk(std::uint32_t index) {
 
 void Recorder::collect() {
     while (!events_.empty()) {
-        const Event event = events_.front();
+        const Event& event = events_.front();
         if (event.what == Event::What::Chunk) {
             if (!readChunk(event.chunk)) {
                 return;
@@ -260,6 +273,10 @@ void Recorder::collect() {
             frame_.resize(works_.size());
             frame_[event.work].draws += event.draws;
             frame_[event.work].triangles += event.triangles;
+        } else if (event.what == Event::What::Turn) {
+            startBatch();
+            batchTurn_ = event.turn;
+            sinceTurn_ = 0;
         } else {
             frameEnds(event.at);
         }
@@ -275,7 +292,9 @@ void Recorder::frameEnds(std::chrono::steady_clock::time_point at) {
         startBatch();
         batchChanged_ = frameChanged_;
         sinceTurn_ = 0;
-    } else if (!settings_.alternate || ++sinceTurn_ > settling / 2) {
+    } else if (++sinceTurn_ > (settings_.turns       ? gameSettling
+                               : settings_.alternate ? settling / 2
+                                                     : 0)) {
         batch_.resize(works_.size());
         for (std::size_t i = 0; i < frame_.size(); ++i) {
             batch_[i].milliseconds += frame_[i].milliseconds;
@@ -330,8 +349,9 @@ void Recorder::writeBatch() {
     out_ << std::format("{{\"variant\":\"{}\",\"frames\":{},\"wallMs\":{:.4f},\"coreMhz\":{:.0f},"
                         "\"memoryMhz\":{:.0f},\"celsius\":{:.1f},\"watts\":{:.1f},"
                         "\"busyPercent\":{:.0f},\"missed\":{},\"works\":[",
-                        batchChanged_ ? 'B' : 'A', batchFrames_, batchWall_ / frames, now.coreMhz,
-                        now.memoryMhz, now.celsius, now.watts, now.busyPercent, missed_);
+                        settings_.turns ? batchTurn_ : (batchChanged_ ? "B" : "A"), batchFrames_,
+                        batchWall_ / frames, now.coreMhz, now.memoryMhz, now.celsius, now.watts,
+                        now.busyPercent, missed_);
     bool comma = false;
     for (std::size_t i = 0; i < batch_.size(); ++i) {
         const Cost& cost = batch_[i];

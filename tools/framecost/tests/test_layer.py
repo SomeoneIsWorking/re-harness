@@ -7,7 +7,7 @@ import subprocess
 
 import pytest
 
-from framecost import batches, hotspots, measure
+from framecost import batches, compare, hotspots, measure
 
 LARGE = "pass 640x480 layers 1 colours 1 format 44 depth 1"
 SMALL = "pass 320x240 layers 1 colours 1 format 44 depth 1"
@@ -145,3 +145,14 @@ def test_a_clock_read_outside_the_game_fills_in(play, tmp_path):
     assert "clock not known" in hotspots.text(batches.read(file))
     (tmp_path / "readings.json").write_text('{"coreMhz": 750}')
     assert "clock 750 MHz" in hotspots.text(batches.read(file))
+
+
+def test_turns_the_game_takes_are_told_apart(play, tmp_path):
+    play("turn=50", "frames=1200", settings="batch=30\nturns=1\n")
+    run = batches.read(tmp_path / "batches.jsonl")
+    assert [b.variant for b in run.batches[:5]] == ["A", "X", "A", "Y", "A"]
+    without = {d.name: d for d in compare.of_switched(run, "X")}
+    assert without[SMALL].ms == pytest.approx(-1.0, abs=0.001)
+    assert without[LARGE].ms == pytest.approx(0, abs=0.001)
+    assert compare.of_switched(run, "Y")[0].ms == pytest.approx(0, abs=0.001)
+    assert "draws: 2.00 -> 1.00" in compare.around(run, "X")

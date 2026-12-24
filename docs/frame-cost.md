@@ -42,6 +42,7 @@ present mode and how many images the game asked for and got. `settings` holds on
 | `program=NAME` | The start of the measured process's name, 15 letters at most; any other process is left alone |
 | `batch=N` | Frames in a batch |
 | `alternate=1` | Batches take turns: A is the game as it is, B has the changes below |
+| `turns=1` | The game itself takes the turns: whatever changes it writes the name of the variant it shows, `A` for the unchanged one, into the file `turn` in the run's folder. Batches carry that name and start 15 frames after it changes; `switched RUN --b NAME` sets one variant against A. Turns go A, one variant, A, the next, and last 15 frames and a batch at least |
 | `skip=HASH` | B leaves this compute shader out |
 | `replace=HASH:FILE` | B runs this SPIR-V file, in the run's folder, in its place |
 | `untimed=1` | B's passes are not timed: the difference is the tool's own cost |
