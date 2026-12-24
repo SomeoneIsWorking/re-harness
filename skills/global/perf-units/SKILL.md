@@ -77,7 +77,7 @@ on the wall clock and moves managed counts between runs.
 ## Graphics frame time
 
 Use `frame_cost.py` to learn what limits a game's frame, which passes and shaders take the graphics chip's time, and
-whether a change made them cheaper. It works on any 64-bit Vulkan game on Linux without touching its code, and on D3D
+whether a change made them cheaper. It works on any Vulkan game on Linux without touching its code, 32-bit ones included (podman builds that part), and on D3D
 games under Wine through DXVK or vkd3d. The processor's side stays with `perf_run.py --functions`.
 
 ```text

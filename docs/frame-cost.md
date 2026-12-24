@@ -18,6 +18,12 @@ under Wine count too: DXVK and vkd3d turn them into Vulkan ones. `frame_cost.py 
 with it until the game ends. Only one process is measured: the one whose name starts with `--program`, by default the
 command's own. A game that a launcher or Wine starts needs it (`--program Game.exe`).
 
+- 32-bit games are measured too, by a 32-bit layer in the same folder. It is built once in a small podman container, as few
+  systems have 32-bit C++ headers; without podman the tool says that such games cannot be measured.
+- Under Wine a hidden window presents nothing, so nothing is measured. For a run that shows no window, start the game in
+  `gamescope --backend headless -W 1920 -H 1080 -- COMMAND`.
+- Wine may leave helpers running that hold a pipe open: write a run's output to a file, not into a pipe.
+
 A game that another program starts, such as a store's client, gets the layer through its environment instead:
 
 - `VK_LAYER_PATH=$(frame_cost.py build)` and `VK_INSTANCE_LAYERS=VK_LAYER_reharness_frame_cost`;
@@ -87,6 +93,7 @@ seconds each):
 | Pixel shader with 3 % more iterations, three separate runs of each | that pass +0.155 ± 0.047 ms (3 % of it is 0.161) |
 | Compute shader left out | that shader −0.725 ms ± less than 0.001 ms |
 | Passes not timed | +0.002 ± 0.007 ms: the tool costs nothing that can be measured here |
+| D3D11 test program under Wine (DXVK), 64-bit and 32-bit | 1800 frames as 30 batches each, 2002 draws a frame for its 2000 and the presenter's; the 32-bit list explains 99.9 % of the frame |
 | 20 ms of work on the main thread | that thread limits the frame |
 
 `uv run --no-project --with pytest pytest tools/framecost` checks the reports on made-up runs whose true costs are known,

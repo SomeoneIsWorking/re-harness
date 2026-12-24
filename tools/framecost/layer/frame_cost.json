@@ -1,5 +1,5 @@
 {
-  "file_format_version": "1.2.0",
+  "file_format_version": "1.2.1",
   "layer": {
     "name": "VK_LAYER_reharness_frame_cost",
     "type": "GLOBAL",

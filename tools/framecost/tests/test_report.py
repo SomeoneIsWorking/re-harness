@@ -4,7 +4,7 @@ import random
 
 import pytest
 
-from framecost import Refused, compare, hotspots, unity_names
+from framecost import Refused, batches, compare, hotspots, unity_names
 from framecost.batches import Batch, Run, Thread
 
 
@@ -108,3 +108,9 @@ def test_a_unity_shader_is_named_by_its_checksum():
     raw = (3).to_bytes(4, "little") + b"Fog.." + b"_DensityBuffer\0" + b"DXBC" + checksum + b"code"
     wanted = {checksum.hex(): "00ff"}
     assert unity_names.in_asset(raw, wanted) == {"compute 00ff": "Fog (_DensityBuffer) 00ff"}
+
+
+def test_a_run_without_a_whole_batch_is_refused(tmp_path):
+    (tmp_path / "batches.jsonl").touch()
+    with pytest.raises(Refused):
+        batches.read(tmp_path / "batches.jsonl")

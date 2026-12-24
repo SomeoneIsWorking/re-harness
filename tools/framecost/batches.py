@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from statistics import fmean
 
+from framecost import Refused
+
 WAITING = "waiting"
 UNTIMED = "untimed"
 
@@ -100,4 +102,6 @@ def read(file: Path, name: str | None = None, last: int | None = None) -> Run:
     outside = file.with_name("readings.json")
     readings = json.loads(outside.read_text()) if outside.exists() else {}
     batches = [parse(line, readings) for line in file.read_text().splitlines() if line.strip()]
+    if not batches:
+        raise Refused(f"{file.parent} holds no whole batch of frames")
     return Run(name or file.parent.name, batches[-last:] if last else batches)

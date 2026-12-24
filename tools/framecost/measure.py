@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -17,6 +18,8 @@ ANDROID_BUILD = BUILD.with_name("frame_cost-android")
 ANDROID_API = 29
 MANIFEST = SOURCE / "frame_cost.json"
 LAYER = "VK_LAYER_reharness_frame_cost"
+LIBRARY = "libframe_cost.so"
+IMAGE = "frame-cost-32"
 # Linux keeps this much of a program's name.
 NAME_LENGTH = 15
 NEEDS = (
@@ -38,10 +41,49 @@ def _build(folder: Path, options: list[str], target: str, needs: str) -> None:
 
 
 def build(target: str = "frame_cost") -> Path:
-    """Builds what changed of the layer; the folder that holds it and its manifest."""
+    """Builds what changed of the layer; the folder that holds its libraries and their manifests.
+
+    A 32-bit program loads a 32-bit layer; Vulkan's loader picks by the manifests' `library_arch`.
+    """
     _build(BUILD, ["-DCMAKE_CXX_COMPILER=clang++"], target, NEEDS)
-    shutil.copy(MANIFEST, BUILD)
+    manifest(BUILD / MANIFEST.name, LIBRARY, "64")
+    narrow = BUILD / "frame_cost32.json"
+    if build32():
+        manifest(narrow, f"32/{LIBRARY}", "32")
+    else:
+        narrow.unlink(missing_ok=True)
     return BUILD
+
+
+def build32() -> bool:
+    """The layer for 32-bit programs, built in a container: few systems have 32-bit C++ headers."""
+    library = BUILD / "32" / LIBRARY
+    newest = max(file.stat().st_mtime for file in SOURCE.iterdir())
+    if library.exists() and library.stat().st_mtime > newest:
+        return True
+    if not shutil.which("podman"):
+        print("32-bit games cannot be measured: their layer needs podman", file=sys.stderr)
+        return False
+    image = ["podman", "build", "-q", "-t", IMAGE, "-f", SOURCE / "Containerfile", SOURCE]
+    compile_it = (
+        "cmake -S /source -B /build/32 -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_CXX_FLAGS=-m32"
+        " && cmake --build /build/32"
+    )
+    mounts = ["-v", f"{SOURCE}:/source:ro", "-v", f"{BUILD}:/build"]
+    container = ["podman", "run", "--rm", "--security-opt", "label=disable", *mounts]
+    command = [*container, IMAGE, "sh", "-c", compile_it]
+    if any(subprocess.run(step, stdout=sys.stderr).returncode for step in (image, command)):
+        print("32-bit games cannot be measured: their layer did not build", file=sys.stderr)
+        return False
+    # Ninja leaves a library that did not change as old as it was.
+    library.touch()
+    return True
+
+
+def manifest(file: Path, library: str, bits: str) -> None:
+    told = json.loads(MANIFEST.read_text())
+    told["layer"] |= {"library_path": f"./{library}", "library_arch": bits}
+    file.write_text(json.dumps(told, indent=2) + "\n")
 
 
 def build_android(ndk: Path) -> Path:
@@ -85,11 +127,16 @@ def run(command: list[str], out: Path, program: str | None, settings: list[str])
     if ended:
         print(f"{command[0]} ended with {ended}", file=sys.stderr)
     count = len(batches.read_text().splitlines()) if batches.exists() else 0
-    if not count:
-        if refused.exists():
-            raise Refused(refused.read_text().strip())
+    if count:
+        return count
+    if refused.exists():
+        raise Refused(refused.read_text().strip())
+    if batches.exists():
         raise Refused(
-            f"no Vulkan program whose name starts with {measured!r} drew a whole batch; "
-            "name the game's own process with --program"
+            f"{measured!r} ran with the layer but showed no whole batch of frames; "
+            "under Wine a hidden window shows none"
         )
-    return count
+    raise Refused(
+        f"no Vulkan program whose name starts with {measured!r} was started; "
+        "name the game's own process with --program"
+    )
