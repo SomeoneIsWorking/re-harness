@@ -27,6 +27,10 @@ private user-records repo (`~/repo/shared/user-records/DEVICES.md`), never in th
   decisions that need the user, anything touching another project or a machine's security limits,
   and milestones. The grand coordinator relays to the user and between projects and does not do a
   project agent's work.
+- A question for the user is asked once, in the session that needs the answer (user, 2026-12-24). An agent that takes
+  an answer only from the user directly asks in its own session, with everything needed to decide, and tells the
+  coordinator at most that a question waits there; it does not send the question on. The coordinator then points the
+  user to that session and does not ask it again itself.
 - A coordinator does not relay an agent's options to the user or ask which agent takes a bug: it
   hands the decision and the work to the owning or nearest agent, which decides, does it itself or
   through a subagent, and reports the result.
