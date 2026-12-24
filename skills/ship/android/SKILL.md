@@ -24,3 +24,9 @@ description: Android rules for any product, whatever the engine (native SDL, God
   installs, launches, taps, measures or takes a screenshot there runs under `flock <lock> <command>`, one run per hold.
 - A layout check needs no use of the device's screen: `scrcpy --new-display=<w>x<h>/<dpi> --no-window` makes a hidden
   display while it runs, and `adb shell am start --display <id> -n <activity>` opens the app on it.
+- SDL apps leave and come back in ways a desktop never does; test each screen and the game itself by leaving with Home and
+  returning, several times, with a picture after each.
+  `SDL_EVENT_WILL_ENTER_BACKGROUND` and `SDL_EVENT_DID_ENTER_FOREGROUND` reach only `SDL_AddEventWatch`, never the event
+  queue. The `ANativeWindow` is another after a return: whatever presents to it itself must let go and take the new one.
+  SDL's Vulkan 2D renderer is made again on return and its textures are empty: on `SDL_EVENT_RENDER_DEVICE_RESET` make
+  every `SDL_Texture` again.
