@@ -32,12 +32,15 @@ All execution paths share canonical CPU state, memory, exception, and service se
   build or a release, no executor that needs a complete list of the code. Static analysis produces only
   non-executable knowledge (symbols, types, identity, override metadata).
 - Every port on a recompiler gets a preparation phase (the user, 2026-12-24, for all ports): at setup, on the player's device and
-  from the player's own files, the same recompiler translates the code on a shipped list, with heavier optimisation for the hot part,
-  and keeps the result. The JIT runs everything that is not on the list, so a missing entry costs time and never correctness.
+  from the player's own files, the same recompiler translates the code on a shipped list, with heavier optimisation for the hot part
+  where that pays. The JIT runs everything that is not on the list, so a missing entry costs time and never correctness.
   - The list (play record) is one file per game version made from our own play: addresses reached, how hot each is, facts seen such as
     a call with one target. Code that is loaded over other code is named by image identity as well as address. It never holds code
     or bytes of the game. Sessions merge into it; our own builds record, players' copies record nothing for us and send nothing.
-  - It shows progress, can be skipped, and is made again when the port, the game's files, the processor or a mod changes.
+  - Whether the translated code is kept between starts is settled by numbers: where preparing the list takes seconds, it can run at
+    every start behind the logos, and nothing is kept (Sparks of Hope: 5.4 s on the Ally against 180 MB on disk). Kept code is made
+    again when the port, the game's files, the processor or a mod changes.
+  - Play never waits for it: it goes on at low priority, or shows progress and can be skipped.
   - A platform builds it after a small test without the game shows what it gains there; an interpreter core has nothing to prepare.
   - First plan: x86port `docs/plans/0003-prepared-code.md`.
 - A heavy spot is made faster by a native replacement first (the user's preference for most cases, 2026-12-24), proven against the
