@@ -173,8 +173,9 @@ def of_switched(run: Run, b: str = "B") -> list[Difference]:
     ]
 
 
-def around(run: Run, b: str = "B") -> str:
-    """What else moved with the variant: a change can cost less work and still gain no time."""
+def around(run: Run, b: str = "B", only: tuple[str, ...] = ()) -> str:
+    """What else moved with the variant: a change can cost less work and still gain no time. `only`
+    names the figures that mean something for this run."""
     threes = _threes(run, b)
     lines = []
     for what, unit, figure in (
@@ -184,6 +185,8 @@ def around(run: Run, b: str = "B") -> str:
         ("draws", "", lambda batch: batch.draws),
         ("busiest threads", "ms", lambda batch: sum(t.ms for t in batch.threads.values())),
     ):
+        if only and what not in only:
+            continue
         d = _of_threes(what, threes, figure)
         lines.append(f"  {what}: {d.a_ms:.2f} -> {d.b_ms:.2f} {unit} ({d.ms:+.2f} +- {d.unsure_ms:.2f})")
     return "\n".join(lines)

@@ -11,6 +11,10 @@ under Wine count too: DXVK and vkd3d turn them into Vulkan ones. `frame_cost.py 
 | `hotspots.py` | what limits the frame, and its costs by their share |
 | `compare.py` | B against A with its uncertainty, or a refusal |
 | `unity_names.py` | readable names of a Unity game's compute shaders |
+| `capture/` | taking one pass out of a RenderDoc capture: `extract` starts RenderDoc and refuses without room for it; inside it run `listing` (the frame's passes), `taking` and `drawing` (steps), `shaders`, `things` (images, buffers and their contents), `chunks` (the capture's own calls) |
+| `replay/` | the replayer: `plan` what to run, `memory` the limits, `resources` contents and their restoring, `pass` and `drawing` the commands; it times with the layer's `chip`, `recorder` and `sensors` |
+| `plan.py`, `replay.py` | a kept pass and variant B's changes as the replayer's plan; running it and judging the answer |
+| `pictures.py`, `formats.py`, `spirv.py` | what was written, as pictures and distances; texture formats; what a shader binds |
 
 ## Measuring
 
@@ -54,6 +58,58 @@ A file `picture` in the run's folder holding a name makes the layer save the gam
 covers it.
 
 A run starts with loading and menus, so `hotspots`, `switched` and `compare` take `--last N` to read its last batches only.
+
+## Replaying one pass without the game
+
+One pass of a recorded frame runs again and again without its game, A as it was and B changed, in turns:
+
+```text
+frame_cost.py extract CAPTURE --list                                 the frame's passes, the dearest first
+frame_cost.py extract CAPTURE --pass "compute 4f7c532208fe065b" --out PASS
+frame_cost.py replay PASS --out RUN --replace 4f7c532208fe065b:faster.spv
+```
+
+`extract` is needed once for a pass; `--events A-B` takes several passes in a row, or a part of one, by RenderDoc's event
+numbers. PASS holds `pass.json`, the shaders, and the contents of what the pass reads and writes just before it and of
+what it writes just after it: only the mip levels, layers and stretches of buffers it names.
+
+`replay` measures for `--seconds` (5) and answers as `switched` does. It adds how far A's result lies from the
+capture's and B's from A's, and pictures of all three in RUN. B's changes, each as often as wanted, where PLACE counts
+the pass's dispatches and draws from 1:
+
+| Option | B |
+|---|---|
+| `--replace HASH:FILE` | runs this SPIR-V file in the shader's place |
+| `--set skip=HASH` | leaves the dispatches or draws with this shader out |
+| `--set groups=PLACE:X,Y,Z` | dispatches so many groups |
+| `--set value=PLACE:SET.BINDING+BYTE:f32:NUMBER` | has this number in a constant or read-only buffer; also `u32`, `i32` |
+| `--set push=PLACE:+BYTE:f32:NUMBER` | has it in the push constants |
+
+**Limits.** A replay takes less than 2 GB of graphics memory and of main memory. It does not start when less than 2 GB of
+graphics memory is free, nor when the pass needs more than the limit, and says the numbers. `extract` is the exception, as
+RenderDoc loads the whole capture: it wants 1.5 times the file's size of graphics memory free and 2.4 times of main
+memory (measured: 4.5 and 7.7 GB for a file of 3.2 GB), and refuses otherwise. RenderDoc runs without network and USB, so that
+it reaches no Android device.
+
+**How it stays true to the game.** The device gets the extensions and features the game's had, the images their flags,
+usages and layouts, the pipelines their state and constants. The replay waits between steps where the game did. What the
+pass writes is put back before each run; that counts as `waiting`. Three runs are under way at a time, so the
+chip does not idle and lower its clock.
+
+**What differs.**
+
+- Contents are copied into images, not drawn: the chip may hold a depth or colour image compressed otherwise than in the
+  game, and reading it may cost a little more or less.
+- Descriptors lie in descriptor sets, also where the game used descriptor buffers.
+- Nothing runs beside the pass that overlapped it in the game. RenderDoc's own timing stops the chip after each event, so
+  a pass of many draws takes longer there than in a replay.
+- A result further than 1 % from the capture's is refused: it is not the same pass.
+
+**Refused by name:** copies, clears and resolves between the steps; indirect draws, mesh shaders and ray tracing; several
+samples; `vkCreateRenderPass` render passes and those of several views; waits inside a render pass; shader objects; shaders
+that follow addresses in graphics memory; sparse images and the display's own; transform feedback, conditional
+rendering, conservative rasterization and coarser shading rates; a graphics driver that does not say how much memory
+is free (only amdgpu's does).
 
 ## How it works
 
@@ -107,7 +163,9 @@ seconds each):
 
 `uv run --no-project --with pytest pytest tools/framecost` checks the reports on made-up runs whose true costs are known,
 and the layer itself on a made-up driver whose passes take known times: with 64-bit, 36-bit and long ticks, and with what
-a chip can lack.
+a chip can lack. A made-up compute pass and a render pass are recorded with RenderDoc, taken out and replayed on Mesa's
+software driver: what they write equals the capture's byte for byte, and a shader made slower is found. These need
+`glslangValidator` and lavapipe, and RenderDoc and `bwrap` for the taking.
 
 ## Tile-based chips
 

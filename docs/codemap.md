@@ -32,7 +32,7 @@ links all three into agent homes. Nothing in `tools/` reads this repo's docs.
 | `tools/session_activity.py` | Whether a Claude Code session is quiet (no tool call, background task or shell running); installs the hooks that track tool calls |
 | `tools/perf_compare.py` | cost compare: two builds' run-end `[perf]` lines, per-line delta against each side's run-to-run spread |
 | `tools/perf_run.py` | cost of any command: N runs under `perf stat` (or per thread by `perf record`), `[perf]` lines and their spread |
-| `tools/frame_cost.py`, `tools/framecost/` | graphics cost of a Vulkan or DXVK game's frame: the timing layer (Linux, and Android by NDK), what limits the frame, passes and shaders by share, B against A with its uncertainty (`docs/frame-cost.md`) |
+| `tools/frame_cost.py`, `tools/framecost/` | graphics cost of a Vulkan or DXVK game's frame: the timing layer (Linux, and Android by NDK), what limits the frame, passes and shaders by share, B against A with its uncertainty; one pass out of a RenderDoc capture (`capture/`) replayed without its game (`replay/`) (`docs/frame-cost.md`) |
 | `tools/mac_job.py`, `tools/mac_jobs/` | jobs on the user's Mac for agents on Fedora: ARM64 checks and macOS packages, sandboxed (`docs/mac-jobs.md`) |
 | `tools/disk_use.py` | who holds the drive's space, by agent and project; the low-space warning `build_turn.py` prints |
 | `tools/scratch_gc.py` | scratch cleanup honouring `.scratch-keep` |

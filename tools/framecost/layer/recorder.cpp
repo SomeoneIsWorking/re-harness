@@ -7,6 +7,7 @@
 namespace frame_cost {
 
 std::string Work::name() const {
+    const std::string where = place == 0 ? "" : std::format("{:02} ", place);
     switch (kind) {
     case Kind::Between:
         return "between passes";
@@ -15,13 +16,12 @@ std::string Work::name() const {
     case Kind::Untimed:
         return "untimed";
     case Kind::Compute:
-        return std::format("compute {:016x}", shader);
+        return std::format("{}compute {:016x}", where, shader);
     case Kind::Pass:
         break;
     }
-    return std::format("{}pass {}x{} layers {} colours {} format {} depth {}",
-                       place == 0 ? "" : std::format("{:02} ", place), width, height, layers,
-                       colours, format, depth ? 1 : 0);
+    return std::format("{}pass {}x{} layers {} colours {} format {} depth {}", where, width, height,
+                       layers, colours, format, depth ? 1 : 0);
 }
 
 Recorder::Recorder(Settings settings, Calls calls, VkDevice device, Ticks ticks, Sensors sensors)

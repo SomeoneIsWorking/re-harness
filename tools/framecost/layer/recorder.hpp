@@ -46,7 +46,7 @@ struct Work {
     std::uint32_t format{0};
     bool depth{false};
     std::uint64_t shader{0};
-    /// A pass's place among its frame's, from 1, where the run tells passes apart by it.
+    /// Its place among its frame's, from 1, where the run tells works apart by it.
     std::uint32_t place{0};
 
     bool operator==(const Work&) const = default;
@@ -60,6 +60,8 @@ class Recorder {
     static constexpr WorkId between = 0;
     static constexpr WorkId waiting = 1;
     static constexpr WorkId untimed = 2;
+    /// Frames after a change of variant that may hold work of both.
+    static constexpr unsigned settling = 6;
 
     Recorder(Settings settings, Calls calls, VkDevice device, Ticks ticks, Sensors sensors);
 
@@ -91,8 +93,6 @@ class Recorder {
     static constexpr std::uint32_t chunkSize = 256;
     static constexpr std::uint32_t chunkCount = 1024;
     static constexpr std::size_t countKinds = 5;
-    /// Frames after a change of variant that may hold work of both.
-    static constexpr unsigned settling = 6;
     /// The same after a change the game made, which may take it some frames to carry out.
     static constexpr unsigned gameSettling = 15;
     /// Frames between two looks at the clocks, which jump about within a batch.

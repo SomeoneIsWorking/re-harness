@@ -37,6 +37,13 @@ bool has(const std::string& name, const char* part) {
 
 } // namespace
 
+std::filesystem::path cardFolder(const PciAddress& address, const std::filesystem::path& system) {
+    std::array<char, 64> name{};
+    std::snprintf(name.data(), name.size(), "%04x:%02x:%02x.%x", address.domain, address.bus,
+                  address.device, address.function);
+    return system / "bus/pci/devices" / name.data();
+}
+
 Sensors::Sensors(const PciAddress& address, const std::filesystem::path& system) {
     findAmd(address, system);
     if (coreHertz_.empty() && busyPercent_.empty()) {
@@ -45,10 +52,7 @@ Sensors::Sensors(const PciAddress& address, const std::filesystem::path& system)
 }
 
 void Sensors::findAmd(const PciAddress& address, const std::filesystem::path& system) {
-    std::array<char, 64> name{};
-    std::snprintf(name.data(), name.size(), "%04x:%02x:%02x.%x", address.domain, address.bus,
-                  address.device, address.function);
-    const std::filesystem::path card = system / "bus/pci/devices" / name.data();
+    const std::filesystem::path card = cardFolder(address, system);
     std::error_code ec;
     if (std::filesystem::exists(card / "gpu_busy_percent", ec)) {
         busyPercent_ = card / "gpu_busy_percent";

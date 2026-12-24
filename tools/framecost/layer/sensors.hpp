@@ -27,6 +27,10 @@ struct PciAddress {
     unsigned function{0};
 };
 
+/// The kernel's folder for the card at the address.
+[[nodiscard]] std::filesystem::path cardFolder(const PciAddress& address,
+                                               const std::filesystem::path& system = "/sys");
+
 /// Reads amdgpu's files for the card at the address, or else those of a phone's or tablet's chip.
 class Sensors {
   public:

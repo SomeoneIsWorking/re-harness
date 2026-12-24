@@ -122,7 +122,15 @@ frame_cost.py compare --a A1 A2 --b B1 B2                                       
   work, and a timestamp may slow the frame: measure that first (`untimed=1`). The layer builds for Android
   (`build --ndk`); not yet proven on a device.
 
-Settings, how it works, tile-based chips, its proof and Android: re-harness `docs/frame-cost.md`.
+One pass of a RenderDoc capture is measured without the game, which is the simulation step of the workflow above:
+
+```text
+frame_cost.py extract CAPTURE --list                                             the frame's passes, once per capture
+frame_cost.py extract CAPTURE --pass "compute HASH" --out PASS                   needs room for the whole capture
+frame_cost.py replay PASS --out RUN --replace HASH:FILE.spv                      seconds, under 2 GB: B against A
+```
+
+Settings, how it works, what a replay refuses, tile-based chips, its proof and Android: re-harness `docs/frame-cost.md`.
 
 ## Pacing
 

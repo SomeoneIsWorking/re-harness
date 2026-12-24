@@ -1,4 +1,4 @@
-"""Building the layer and running a program under it."""
+"""Building the layer and the replayer, and running a program under the layer."""
 
 from __future__ import annotations
 
@@ -14,6 +14,9 @@ from framecost import Refused
 SOURCE = Path(__file__).resolve().parent / "layer"
 BUILD = SOURCE.parents[2] / "build" / "frame_cost"
 ANDROID_BUILD = BUILD.with_name("frame_cost-android")
+REPLAYER = "frame_cost_replay"
+REPLAYER_SOURCE = SOURCE.with_name("replay")
+REPLAYER_BUILD = BUILD.with_name("frame_cost-replay")
 # The first release whose loader enables layers from outside an app.
 ANDROID_API = 29
 MANIFEST = SOURCE / "frame_cost.json"
@@ -24,21 +27,23 @@ COMPILE_CACHE = Path.home() / ".cache" / IMAGE / "ccache"
 # Linux keeps this much of a program's name.
 NAME_LENGTH = 15
 NEEDS = (
-    "the layer needs CMake, Ninja, Clang and the Vulkan headers; "
+    "it needs CMake, Ninja, Clang and the Vulkan headers; "
     "Fedora: sudo dnf install cmake ninja-build clang vulkan-headers, "
     "Debian/Ubuntu: sudo apt install cmake ninja-build clang libvulkan-dev"
 )
 
 
-def _build(folder: Path, options: list[str], target: str, needs: str) -> None:
+def _build(
+    folder: Path, options: list[str], target: str, needs: str, source: Path = SOURCE
+) -> None:
     if not all(map(shutil.which, ("cmake", "ninja", "clang++"))):
         raise Refused(needs)
-    configure = ["cmake", "-S", SOURCE, "-B", folder, "-G", "Ninja", *options]
+    configure = ["cmake", "-S", source, "-B", folder, "-G", "Ninja", *options]
     if subprocess.run(configure, stdout=sys.stderr).returncode:
-        raise Refused(f"CMake could not configure the layer: {needs}")
+        raise Refused(f"CMake could not configure it: {needs}")
     compiled = ["cmake", "--build", folder, "--target", target]
     if subprocess.run(compiled, stdout=sys.stderr).returncode:
-        raise Refused("the layer did not compile")
+        raise Refused(f"{target} did not compile")
 
 
 def build(target: str = "frame_cost") -> Path:
@@ -54,6 +59,12 @@ def build(target: str = "frame_cost") -> Path:
     else:
         narrow.unlink(missing_ok=True)
     return BUILD
+
+
+def build_replayer() -> Path:
+    """Builds what changed of the replayer of single passes; the program."""
+    _build(REPLAYER_BUILD, ["-DCMAKE_CXX_COMPILER=clang++"], REPLAYER, NEEDS, REPLAYER_SOURCE)
+    return REPLAYER_BUILD / REPLAYER
 
 
 def build32() -> bool:
