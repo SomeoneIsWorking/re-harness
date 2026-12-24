@@ -2,7 +2,8 @@
 
 #include <cstdlib>
 #include <fstream>
-#include <string_view>
+
+#include <dlfcn.h>
 
 namespace frame_cost {
 namespace {
@@ -10,6 +11,14 @@ namespace {
 std::filesystem::path usualFolder() {
     if (const char* given = std::getenv("FRAME_COST_DIR")) {
         return given;
+    }
+    Dl_info self{};
+    if (dladdr(reinterpret_cast<const void*>(&usualFolder), &self) != 0) {
+        const std::filesystem::path own = std::filesystem::path{self.dli_fname}.parent_path();
+        std::error_code ec;
+        if (std::filesystem::exists(own / "settings", ec)) {
+            return own;
+        }
     }
     const char* home = std::getenv("HOME");
     return std::filesystem::path{home == nullptr ? "/nonexistent" : home} / ".cache/frame-cost";
@@ -43,6 +52,8 @@ std::optional<Settings> Settings::forThisProgram() {
             read.untimed = value == "1";
         } else if (key == "counts") {
             read.counts = value == "1";
+        } else if (key == "pictures") {
+            read.pictures = value == "1";
         } else if (key == "skip") {
             read.skipped.insert(hashOf(value));
         } else if (key == "replace") {
@@ -59,7 +70,13 @@ std::optional<Settings> Settings::forThisProgram() {
     if (read.program.empty() || read.batch == 0 || !name.starts_with(read.program)) {
         return std::nullopt;
     }
+    std::error_code ec;
+    std::filesystem::remove(read.folder / "refused", ec);
     return read;
+}
+
+void Settings::refuse(std::string_view why) const {
+    std::ofstream{folder / "refused"} << why << '\n';
 }
 
 } // namespace frame_cost

@@ -31,7 +31,7 @@ links all three into agent homes. Nothing in `tools/` reads this repo's docs.
 | `tools/session_activity.py` | Whether a Claude Code session is quiet (no tool call, background task or shell running); installs the hooks that track tool calls |
 | `tools/perf_compare.py` | cost compare: two builds' run-end `[perf]` lines, per-line delta against each side's run-to-run spread |
 | `tools/perf_run.py` | cost of any command: N runs under `perf stat` (or per thread by `perf record`), `[perf]` lines and their spread |
-| `tools/frame_cost.py`, `tools/framecost/` | graphics cost of a Vulkan or DXVK game's frame: the timing layer, what limits the frame, passes and shaders by share, B against A with its uncertainty (`docs/frame-cost.md`) |
+| `tools/frame_cost.py`, `tools/framecost/` | graphics cost of a Vulkan or DXVK game's frame: the timing layer (Linux, and Android by NDK), what limits the frame, passes and shaders by share, B against A with its uncertainty (`docs/frame-cost.md`) |
 | `tools/disk_use.py` | who holds the drive's space, by agent and project; the low-space warning `build_turn.py` prints |
 | `tools/scratch_gc.py` | scratch cleanup honouring `.scratch-keep` |
 | `tools/cleanup-files` | remove an explicit list of in-tree files |

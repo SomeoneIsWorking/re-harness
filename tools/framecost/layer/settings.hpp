@@ -1,11 +1,13 @@
-// What a run measures, read once from `settings` in the layer's folder: Steam and its container
-// pass on no environment, a file in the home folder reaches the game. One `key=value` a line.
+// What a run measures, read once from `settings` in the run's folder, one `key=value` a line. The
+// folder is the one FRAME_COST_DIR names. Where the environment does not reach the game it is the
+// layer's own, if that holds settings (Wine on Android), or one in the home folder (Steam).
 #pragma once
 
 #include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -25,6 +27,10 @@ struct Settings {
     bool untimed{false};
     /// Shader counts of each pass too (`counts=1`); they switch off the driver's own culling.
     bool counts{false};
+    /// Pictures can be asked for; the game's swapchain images are then made readable
+    /// (`pictures=0` leaves them as the game wants them, which a tile-based chip may store
+    /// smaller).
+    bool pictures{true};
     /// Compute shaders B leaves out (`skip=HASH`).
     std::unordered_set<std::uint64_t> skipped;
     /// Compute shaders B runs from a SPIR-V file instead (`replace=HASH:FILE`, in the folder).
@@ -32,6 +38,9 @@ struct Settings {
 
     /// The settings for this program, or nothing when it is not the measured one.
     [[nodiscard]] static std::optional<Settings> forThisProgram();
+
+    /// Leaves the reason why nothing is measured in the folder's file `refused`.
+    void refuse(std::string_view why) const;
 };
 
 } // namespace frame_cost

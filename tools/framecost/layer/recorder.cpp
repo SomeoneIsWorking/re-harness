@@ -23,10 +23,9 @@ std::string Work::name() const {
                        colours, format, depth ? 1 : 0);
 }
 
-Recorder::Recorder(Settings settings, Calls calls, VkDevice device, double nanosecondsPerTick,
-                   Sensors sensors)
-    : settings_{std::move(settings)}, calls_{calls}, device_{device},
-      millisecondsPerTick_{nanosecondsPerTick / 1e6}, sensors_{std::move(sensors)},
+Recorder::Recorder(Settings settings, Calls calls, VkDevice device, Ticks ticks, Sensors sensors)
+    : settings_{std::move(settings)}, calls_{calls}, device_{device}, ticks_{ticks},
+      sensors_{std::move(sensors)},
       works_{Work{.kind = Work::Kind::Between}, Work{.kind = Work::Kind::Waiting},
              Work{.kind = Work::Kind::Untimed}},
       chunks_(chunkCount), out_{settings_.folder / "batches.jsonl", std::ofstream::app} {
@@ -69,11 +68,13 @@ Recorder::WorkId Recorder::idOf(const Work& work) {
 /// recorded by one thread at a time.
 Recorder::Commands& Recorder::of(VkCommandBuffer commands) {
     thread_local VkCommandBuffer nearest = VK_NULL_HANDLE;
+    thread_local const Recorder* owner = nullptr;
     thread_local Commands* state = nullptr;
-    if (nearest != commands || state == nullptr) {
+    if (nearest != commands || owner != this) {
         const std::scoped_lock lock{mutex_};
         state = &commands_[commands];
         nearest = commands;
+        owner = this;
     }
     return *state;
 }
@@ -221,12 +222,8 @@ bool Recorder::readChunk(std::uint32_t index) {
     frameSeen_ = true;
     frame_.resize(works_.size());
     for (std::uint32_t i = 0; i < chunk.used; ++i) {
-        const std::uint64_t at = stamps[i][0];
         Cost& cost = frame_[chunk.ending[i]];
-        if (last_ != 0 && at > last_) {
-            cost.milliseconds += static_cast<double>(at - last_) * millisecondsPerTick_;
-        }
-        last_ = std::max(last_, at);
+        cost.milliseconds += ticks_.since(stamps[i][0]);
         ++cost.runs;
         if (chunk.counted[i]) {
             std::array<std::uint64_t, countKinds> counts{};

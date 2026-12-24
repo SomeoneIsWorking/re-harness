@@ -21,6 +21,7 @@
 
 #include "sensors.hpp"
 #include "settings.hpp"
+#include "ticks.hpp"
 
 namespace frame_cost {
 
@@ -58,8 +59,12 @@ class Recorder {
     static constexpr WorkId waiting = 1;
     static constexpr WorkId untimed = 2;
 
-    Recorder(Settings settings, Calls calls, VkDevice device, double nanosecondsPerTick,
-             Sensors sensors);
+    Recorder(Settings settings, Calls calls, VkDevice device, Ticks ticks, Sensors sensors);
+
+    /// False when the driver gave no room for the timestamps.
+    [[nodiscard]] bool ready() const noexcept {
+        return times_ != VK_NULL_HANDLE;
+    }
 
     /// The number of `work`, given on its first sight.
     [[nodiscard]] WorkId idOf(const Work& work);
@@ -140,7 +145,7 @@ class Recorder {
     Settings settings_;
     Calls calls_;
     VkDevice device_;
-    double millisecondsPerTick_;
+    Ticks ticks_;
     Sensors sensors_;
     Threads threads_;
     VkQueryPool times_{VK_NULL_HANDLE};
@@ -158,7 +163,6 @@ class Recorder {
     unsigned framesInTurn_{0};
 
     // The batch being collected.
-    std::uint64_t last_{0};
     std::vector<Cost> frame_;
     std::vector<Cost> batch_;
     unsigned batchFrames_{0};

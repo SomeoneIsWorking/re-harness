@@ -9,7 +9,8 @@ D3D games count too: DXVK and vkd3d turn them into Vulkan ones.
     frame_cost.py hotspots RUN                     what limits the frame, and its costs by their share
     frame_cost.py compare --a RUN RUN --b RUN RUN  whether B costs less than A, from two or more runs of each
     frame_cost.py switched RUN                     the same from one run that took turns between A and B
-    frame_cost.py build                            builds the layer and prints the folder that holds it
+    frame_cost.py build [--ndk NDK]                builds the layer, with an NDK for 64-bit ARM Android, and prints
+                                                   the folder that holds it
     frame_cost.py names RUN --data DIR             names a Unity game's compute shaders into RUN/names.json, from
                                                    the game's data folder; needs `uv run --no-project --with unitypy`
 
@@ -40,7 +41,8 @@ def arguments() -> argparse.Namespace:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     steps = parser.add_subparsers(dest="step", required=True)
-    steps.add_parser("build", help="build the layer and print its folder")
+    made = steps.add_parser("build", help="build the layer and print its folder")
+    made.add_argument("--ndk", type=Path, help="build it for 64-bit ARM Android with this NDK")
     start = steps.add_parser("run", help="run a game with the layer")
     start.add_argument("--out", type=Path, required=True, metavar="RUN", help="the run's folder")
     start.add_argument("--program", help="the game's own process (default: the command's name)")
@@ -66,11 +68,13 @@ def answer(args: argparse.Namespace) -> str:
     def read(folder: Path) -> batches.Run:
         file = folder / "batches.jsonl"
         if not file.exists():
-            raise Refused(f"{folder} holds no run")
+            refused = folder / "refused"
+            why = refused.read_text().strip() if refused.exists() else f"{folder} holds no run"
+            raise Refused(why)
         return batches.read(file, folder.name, args.last)
 
     if args.step == "build":
-        return str(measure.build())
+        return str(measure.build_android(args.ndk) if args.ndk else measure.build())
     if args.step == "run":
         count = measure.run(args.command, args.out, args.program, args.set)
         return f"{count} batches in {args.out}"
@@ -82,8 +86,11 @@ def answer(args: argparse.Namespace) -> str:
         return hotspots.text(read(args.run), names(args.run))
     if args.step == "switched":
         return compare.text(compare.of_switched(read(args.run)), names(args.run))
-    found = compare.of_runs([read(f) for f in args.a], [read(f) for f in args.b])
-    return compare.text(found, names(args.a[0]))
+    a, b = [read(f) for f in args.a], [read(f) for f in args.b]
+    told = compare.text(compare.of_runs(a, b), names(args.a[0]))
+    if not all(run.mean("core_mhz") for run in [*a, *b]):
+        told += "\n  the chip's clock is not known in every run: nothing checked that it was the same"
+    return told
 
 
 def main() -> int:

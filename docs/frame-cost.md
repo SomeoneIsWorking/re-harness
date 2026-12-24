@@ -5,8 +5,8 @@ under Wine count too: DXVK and vkd3d turn them into Vulkan ones. `frame_cost.py 
 
 | Module in `tools/framecost/` | Owns |
 |---|---|
-| `layer/` | the Vulkan layer in the measured game: `layer` the entry points and variant B's shaders, `recorder` timestamps to batches, `sensors` clocks, heat and threads, `picture` the game's own frame, `settings` |
-| `measure.py` | building the layer and running a game under it |
+| `layer/` | the Vulkan layer in the measured game: `layer` the entry points and variant B's shaders, `chip` what the driver offers, or why it cannot be timed, `recorder` and `ticks` timestamps to batches, `sensors` clocks, heat and threads, `picture` the game's own frame, `settings` |
+| `measure.py` | building the layer, for this machine or Android, and running a game under it |
 | `batches.py` | the layer's output, read as runs |
 | `hotspots.py` | what limits the frame, and its costs by their share |
 | `compare.py` | B against A with its uncertainty, or a refusal |
@@ -21,7 +21,8 @@ command's own. A game that a launcher or Wine starts needs it (`--program Game.e
 A game that another program starts, such as a store's client, gets the layer through its environment instead:
 
 - `VK_LAYER_PATH=$(frame_cost.py build)` and `VK_INSTANCE_LAYERS=VK_LAYER_reharness_frame_cost`;
-- `FRAME_COST_DIR=RUN`: the run's folder, with a file `settings` in it. Without it, `~/.cache/frame-cost`.
+- `FRAME_COST_DIR=RUN`: the run's folder, with a file `settings` in it. Without it, the library's own folder if that
+  holds `settings`, or else `~/.cache/frame-cost`.
 
 Where the environment does not reach the game, as may happen in a launcher's container, a copy of the manifest in
 `~/.local/share/vulkan/implicit_layer.d`, with the library's absolute path and a `disable_environment` entry, loads the
@@ -38,6 +39,7 @@ The layer writes `batches.jsonl` and `shaders/` there. `settings` holds one `key
 | `replace=HASH:FILE` | B runs this SPIR-V file, in the run's folder, in its place |
 | `untimed=1` | B's passes are not timed: the difference is the tool's own cost |
 | `counts=1` | Vertices, triangles and shaded pixels of each pass are counted too |
+| `pictures=0` | The swapchain's images stay as the game asks for them; no pictures can be asked for |
 
 A file `picture` in the run's folder holding a name makes the layer save the game's next frame as `NAME.ppm`, whatever
 covers it.
@@ -62,8 +64,9 @@ A run starts with loading and menus, so `hotspots`, `switched` and `compare` tak
   compared with starts measured after it, so every start waits until it is over.
 - The interval is 95 % for the whole frame. The passes share one 5 % risk, so a frame of fifty passes does not report
   two false changes each time.
-- Clocks, power, heat and how busy the chip is are read from an AMD chip's files in `/sys`. On another make they read 0:
-  nothing then refuses starts at unlike clocks, and the limit is judged from the game's own work alone.
+- Clocks, power, heat and how busy the chip is are read from an AMD chip's files in `/sys`, or a phone's or tablet's
+  (Android, below). What is not known is left out of the report: nothing then refuses starts at unlike clocks, and the
+  limit is judged from the game's own work alone.
 - A run that lost timestamps, or is too short, is refused (exit status 2).
 
 ## The limit
@@ -86,11 +89,60 @@ seconds each):
 | Passes not timed | +0.002 ± 0.007 ms: the tool costs nothing that can be measured here |
 | 20 ms of work on the main thread | that thread limits the frame |
 
-`uv run --no-project --with pytest pytest tools/framecost` checks the reports on made-up runs whose true costs are known.
+`uv run --no-project --with pytest pytest tools/framecost` checks the reports on made-up runs whose true costs are known,
+and the layer itself on a made-up driver whose passes take known times: with 64-bit, 36-bit and long ticks, and with what
+a chip can lack.
+
+## Tile-based chips
+
+Phones and tablets draw a pass tile by tile: first all of its vertices, sorted by tile, then the pixels of each tile in
+the chip's own memory. A pass begins by loading its attachments into the tiles and ends by storing them.
+
+- A pass's figure is the time from the end of the work before it to its own end. Its loads and stores happen in its
+  tiles, so they are part of its figure; which share they take, the figure does not say. Change what the pass loads or
+  stores and compare.
+- The chip sorts the vertices of later passes while it still draws the pixels of earlier ones. That vertex work is
+  counted in the earlier pass where it fits beside it, and in its own pass only where it does not. The whole frame's sum
+  is right.
+- A figure is therefore not the time the pass would take alone.
+- A timestamp between two passes may make the driver finish one before it starts the next. `alternate=1` with
+  `untimed=1` measures what that costs in the game at hand; do it once for each device before its figures are used.
+- A tick can be long (520.83 ns on a Maleoon 910), so one run of a short pass is off by up to a tick; the batches' mean is
+  not.
+- `pictures=0` keeps the swapchain's images as the game asks for them. Readable ones may be stored uncompressed.
+
+## A chip that cannot be timed
+
+The layer asks the driver first. It leaves the game unmeasured, which then runs as it would without the layer, and writes
+the reason into the file `refused` in the run's folder, which every command repeats, when
+
+- a graphics or compute queue the game uses writes no timestamps (`timestampValidBits` 0);
+- the driver gives no tick length, or timestamps cannot be reset from the processor;
+- `counts=1` is set and the chip has no pipeline statistics (a Maleoon 910 has none).
+
+A counter of fewer than 64 bits starts again at zero during a run; the layer counts on across it.
 
 ## Android
 
-Not supported yet; read from Android's documentation and loader source on 2026-12-24, not tried on a device.
+**Not proven on a device yet.** The layer builds for 64-bit ARM with the NDK from the same sources
+(`frame_cost.py build --ndk NDK` prints its folder; the C++ library is inside, only the loader's entry point and three
+weak names of that library are visible). Checked on a PC: the same sources against a made-up driver, and through Wine's
+Android loading code with Mesa's processor driver.
+
+- **Folder and settings.** An app is seldom given an environment. A folder that holds the library and `settings` is the
+  run's folder too, when `FRAME_COST_DIR` is not set: push both there, fetch `batches.jsonl` and `shaders/` from it, and
+  read them on the PC.
+- **Clock and heat.** Read from Adreno's `kgsl` files, or `/sys/class/devfreq` and `/sys/class/thermal` entries named for
+  the graphics chip or its memory, where the app may read them; on many devices it may not. An unknown figure is left out
+  of the report, and `compare` says that nothing checked it. adb's shell may read more than the app: put its mean into
+  `readings.json` in the run's folder, `{"coreMhz": 750}`, with the names of the batches' figures. It fills in what the
+  layer could not read, for the report and for the refusal of unlike clocks.
+- **Windows games in Wine on Android** (`wine-android`). Wine executes the game's process itself, so Android's loader,
+  which learns of layers from the app framework, enables none there. Wine's win32u loads the library the Windows variable
+  `WINE_VULKAN_LAYER` names and puts it in front of the loader, below its own merging of render passes, so the passes
+  timed are the ones the driver gets. `session LABEL --only frame-cost` there measures Hades and fetches the run.
+
+For other apps, read from Android's documentation and loader source on 2026-12-24 and not built for:
 
 - Android has no implicit layers and reads no manifest: a layer there is always a named, explicitly enabled one.
 - It can be enabled from outside the app (Android 9 and later): `adb shell settings put global` with
@@ -98,8 +150,5 @@ Not supported yet; read from Android's documentation and loader source on 2026-1
   `run-as`, or from Android 10 on in a separate APK named by `gpu_debug_layer_app`.
 - The app must be debuggable, or target Android 11 and carry the manifest entry `com.android.graphics.injectLayers.enable`,
   or run on a userdebug system. Other people's released games usually fit none of these.
-- The layer would need an NDK build named `libVkLayer*.so`, which exports `vkEnumerateInstanceLayerProperties`,
-  `vkEnumerateInstanceExtensionProperties` and the `GetInstanceProcAddr` pair under names the loader looks for. Today it
-  exports only the two functions its manifest names.
-- Its folder and settings come from the environment, which an Android app usually cannot be given, and its clocks and
-  temperature from an AMD chip's files in `/sys`, which phones and tablets do not have.
+- The library would have to be named `libVkLayer*.so` and export `vkEnumerateInstanceLayerProperties` and
+  `vkEnumerateInstanceExtensionProperties` as well.

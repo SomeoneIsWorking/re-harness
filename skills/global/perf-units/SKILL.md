@@ -90,7 +90,7 @@ frame_cost.py compare --a A1 A2 --b B1 B2                                       
   refused: it cannot show how far two starts of the same files lie apart.
 - Compare only starts in the same lasting power state. A chip may draw more for some minutes after a start; wait until
   that boost is over, on a handheld above all. Runs whose clocks or draws differ too much are refused;
-  the clocks are known on AMD chips only, so elsewhere hold them still yourself.
+  where the clock is not known, `compare` says so: hold it still yourself.
 - Read only the batches at the spot (`--last N`); a run also holds the loading and the menus.
 - A compute shader left out or replaced is compared within one start (`alternate=1`, then `switched`): quicker and
   sharper.
@@ -99,7 +99,11 @@ frame_cost.py compare --a A1 A2 --b B1 B2                                       
 - A pass can look cheaper than it is, since overlapping work is counted where it ends. The whole frame's figure has no
   such error.
 
-Settings, how it works, its proof and Android: re-harness `docs/frame-cost.md`.
+- On a phone's or tablet's chip, which draws in tiles, a pass's figure holds its loads and stores but not all of its vertex
+  work, and a timestamp may slow the frame: measure that first (`untimed=1`). The layer builds for Android
+  (`build --ndk`); not yet proven on a device.
+
+Settings, how it works, tile-based chips, its proof and Android: re-harness `docs/frame-cost.md`.
 
 ## Pacing
 

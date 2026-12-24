@@ -1,5 +1,5 @@
 // What the machine says beside the timestamps: the graphics chip's clocks, temperature and power
-// from amdgpu's files (0 with other drivers), and the processor time of the program's threads.
+// from the kernel's files, and the processor time of the program's threads.
 #pragma once
 
 #include <cstdint>
@@ -10,6 +10,7 @@
 
 namespace frame_cost {
 
+/// A figure the machine does not give, or not to the game, is 0.
 struct Reading {
     double coreMhz{0};
     double memoryMhz{0};
@@ -18,16 +19,33 @@ struct Reading {
     double busyPercent{0};
 };
 
+/// Where the chip sits on the PCI bus; all zero for one that is not on it.
+struct PciAddress {
+    unsigned domain{0};
+    unsigned bus{0};
+    unsigned device{0};
+    unsigned function{0};
+};
+
+/// Reads amdgpu's files for the card at the address, or else those of a phone's or tablet's chip.
 class Sensors {
   public:
-    /// The amdgpu card with the PCI address `domain:bus:device.function`.
-    Sensors(unsigned domain, unsigned bus, unsigned device, unsigned function);
+    explicit Sensors(const PciAddress& address, const std::filesystem::path& system = "/sys");
 
     [[nodiscard]] Reading read() const;
 
   private:
-    std::filesystem::path card_;
-    std::filesystem::path monitor_;
+    void findAmd(const PciAddress& address, const std::filesystem::path& system);
+    void findMobile(const std::filesystem::path& system);
+
+    /// Empty where there is no such file.
+    std::filesystem::path coreHertz_;
+    std::filesystem::path memoryHertz_;
+    std::filesystem::path memoryTable_;
+    std::filesystem::path milliCelsius_;
+    std::filesystem::path averageMicrowatts_;
+    std::filesystem::path microwatts_;
+    std::filesystem::path busyPercent_;
 };
 
 /// The processor time the program's threads used since the last look.

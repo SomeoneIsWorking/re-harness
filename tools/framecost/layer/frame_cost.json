@@ -6,10 +6,6 @@
     "library_path": "./libframe_cost.so",
     "api_version": "1.4.0",
     "implementation_version": "1",
-    "description": "Times each pass of one program's frames",
-    "functions": {
-      "vkGetInstanceProcAddr": "frameCostGetInstanceProcAddr",
-      "vkGetDeviceProcAddr": "frameCostGetDeviceProcAddr"
-    }
+    "description": "Times each pass of one program's frames"
   }
 }

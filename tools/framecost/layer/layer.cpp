@@ -1,5 +1,6 @@
 // The Vulkan side of frame_cost: stands between a game and its driver, hands each pass, compute
 // shader and draw to the Recorder, and changes the compute shaders of variant B.
+#include <atomic>
 #include <cstring>
 #include <format>
 #include <fstream>
@@ -12,6 +13,7 @@
 #include <vulkan/vk_layer.h>
 #include <vulkan/vulkan.h>
 
+#include "chip.hpp"
 #include "picture.hpp"
 #include "recorder.hpp"
 
@@ -84,8 +86,11 @@ struct Layer {
     VkInstance instance{VK_NULL_HANDLE};
     std::optional<Settings> settings;
     std::shared_mutex mutex;
-    /// By the loader's dispatch table, the first word of every handle a device gave out.
+    /// By the loader's dispatch table, the first word of every handle a device gave out. A later
+    /// device may get the table of a destroyed one.
     std::unordered_map<const void*, std::unique_ptr<Device>> devices;
+    std::vector<std::unique_ptr<Device>> gone;
+    std::atomic<unsigned> made{0};
 };
 
 Layer layer;
@@ -97,11 +102,14 @@ template <typename Handle> const void* tableOf(Handle handle) {
 template <typename Handle> Device& deviceOf(Handle handle) {
     thread_local const void* nearest = nullptr;
     thread_local Device* device = nullptr;
+    thread_local unsigned seen = 0;
     const void* table = tableOf(handle);
-    if (table != nearest || device == nullptr) {
+    const unsigned made = layer.made.load(std::memory_order_acquire);
+    if (table != nearest || seen != made) {
         const std::shared_lock lock{layer.mutex};
         device = layer.devices.at(table).get();
         nearest = table;
+        seen = made;
     }
     return *device;
 }
@@ -455,7 +463,9 @@ VkResult VKAPI_CALL QueueSubmit2(VkQueue queue, std::uint32_t count, const VkSub
 VkResult VKAPI_CALL QueuePresentKHR(VkQueue queue, const VkPresentInfoKHR* info) {
     Device& device = deviceOf(queue);
     device.recorder->presented();
-    device.pictures->beforePresent(queue, *info);
+    if (device.settings.pictures) {
+        device.pictures->beforePresent(queue, *info);
+    }
     return device.next.QueuePresentKHR(queue, info);
 }
 
@@ -476,7 +486,8 @@ VkResult VKAPI_CALL CreateSwapchainKHR(VkDevice handle, const VkSwapchainCreateI
                                        const VkAllocationCallbacks* allocator,
                                        VkSwapchainKHR* made) {
     Device& device = deviceOf(handle);
-    const VkSwapchainCreateInfoKHR asked = Pictures::readable(*info);
+    const VkSwapchainCreateInfoKHR asked =
+        device.settings.pictures ? Pictures::readable(*info) : *info;
     const VkResult result = device.next.CreateSwapchainKHR(handle, &asked, allocator, made);
     if (result == VK_SUCCESS) {
         device.pictures->swapchain(*made, asked);
@@ -522,6 +533,14 @@ VkResult VKAPI_CALL CreateInstance(const VkInstanceCreateInfo* info,
     return result;
 }
 
+/// From here on the game runs without being measured, and the run's folder says why.
+void refuse(const std::string& why) {
+    if (layer.settings) {
+        layer.settings->refuse(why);
+    }
+    layer.settings.reset();
+}
+
 /// Whether the game asked for host query reset itself.
 bool resetsQueries(const void* chain) {
     for (auto* link = static_cast<const VkBaseInStructure*>(chain); link != nullptr;
@@ -555,6 +574,14 @@ VkResult VKAPI_CALL CreateDevice(VkPhysicalDevice physical, const VkDeviceCreate
     const PFN_vkGetDeviceProcAddr deviceProcAddr = link->u.pLayerInfo->pfnNextGetDeviceProcAddr;
     link->u.pLayerInfo = link->u.pLayerInfo->pNext;
 
+    Chip chip;
+    if (layer.settings) {
+        chip = Chip::of(layer.instance, physical, instanceProcAddr, *info, layer.settings->counts);
+        if (!chip.refusal.empty()) {
+            refuse(chip.refusal);
+        }
+    }
+
     VkPhysicalDeviceHostQueryResetFeatures reset{};
     reset.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_HOST_QUERY_RESET_FEATURES;
     reset.pNext = const_cast<void*>(info->pNext);
@@ -565,7 +592,9 @@ VkResult VKAPI_CALL CreateDevice(VkPhysicalDevice physical, const VkDeviceCreate
     if (layer.settings && !resetsQueries(info->pNext)) {
         asked.pNext = &reset;
         // A game made for Vulkan before 1.2 has the call only through its extension.
-        extensions.push_back(VK_EXT_HOST_QUERY_RESET_EXTENSION_NAME);
+        if (chip.extensions.contains(VK_EXT_HOST_QUERY_RESET_EXTENSION_NAME)) {
+            extensions.push_back(VK_EXT_HOST_QUERY_RESET_EXTENSION_NAME);
+        }
         asked.enabledExtensionCount = static_cast<std::uint32_t>(extensions.size());
         asked.ppEnabledExtensionNames = extensions.data();
     }
@@ -592,17 +621,13 @@ VkResult VKAPI_CALL CreateDevice(VkPhysicalDevice physical, const VkDeviceCreate
     if (resetPool == nullptr) {
         resetPool = call("vkResetQueryPoolEXT");
     }
+    if (layer.settings && resetPool == nullptr) {
+        refuse("the driver has no call to reset timestamps from the processor");
+    }
     if (layer.settings) {
         device->settings = *layer.settings;
         std::error_code ec;
         std::filesystem::create_directories(device->settings.folder / "shaders", ec);
-        VkPhysicalDevicePCIBusInfoPropertiesEXT pci{};
-        pci.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PCI_BUS_INFO_PROPERTIES_EXT;
-        VkPhysicalDeviceProperties2 properties{};
-        properties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
-        properties.pNext = &pci;
-        instanceCall<PFN_vkGetPhysicalDeviceProperties2>(
-            instanceProcAddr, "vkGetPhysicalDeviceProperties2")(physical, &properties);
         const Calls calls{
             .createQueryPool = reinterpret_cast<PFN_vkCreateQueryPool>(call("vkCreateQueryPool")),
             .resetQueryPool = reinterpret_cast<PFN_vkResetQueryPool>(resetPool),
@@ -612,9 +637,12 @@ VkResult VKAPI_CALL CreateDevice(VkPhysicalDevice physical, const VkDeviceCreate
                 reinterpret_cast<PFN_vkCmdWriteTimestamp>(call("vkCmdWriteTimestamp")),
             .cmdBeginQuery = reinterpret_cast<PFN_vkCmdBeginQuery>(call("vkCmdBeginQuery")),
             .cmdEndQuery = reinterpret_cast<PFN_vkCmdEndQuery>(call("vkCmdEndQuery"))};
-        device->recorder = std::make_unique<Recorder>(
-            device->settings, calls, *made, properties.properties.limits.timestampPeriod,
-            Sensors{pci.pciDomain, pci.pciBus, pci.pciDevice, pci.pciFunction});
+        device->recorder = std::make_unique<Recorder>(device->settings, calls, *made,
+                                                      Ticks{chip.nanosecondsPerTick, chip.tickBits},
+                                                      Sensors{chip.address});
+        if (!device->recorder->ready()) {
+            refuse("the driver gave no room for the timestamps");
+        }
         VkPhysicalDeviceMemoryProperties memory{};
         instanceCall<PFN_vkGetPhysicalDeviceMemoryProperties>(
             instanceProcAddr, "vkGetPhysicalDeviceMemoryProperties")(physical, &memory);
@@ -622,7 +650,12 @@ VkResult VKAPI_CALL CreateDevice(VkPhysicalDevice physical, const VkDeviceCreate
             std::make_unique<Pictures>(device->settings.folder, *made, deviceProcAddr, memory);
     }
     const std::unique_lock lock{layer.mutex};
-    layer.devices[tableOf(*made)] = std::move(device);
+    std::unique_ptr<Device>& place = layer.devices[tableOf(*made)];
+    if (place) {
+        layer.gone.push_back(std::move(place));
+    }
+    place = std::move(device);
+    layer.made.fetch_add(1, std::memory_order_release);
     return result;
 }
 
@@ -669,13 +702,15 @@ PFN_vkVoidFunction VKAPI_CALL getInstanceProcAddr(VkInstance instance, const cha
 } // namespace
 } // namespace frame_cost
 
-// The names frame_cost.json gives the Vulkan loader.
-extern "C" __attribute__((visibility("default"))) PFN_vkVoidFunction VKAPI_CALL
-frameCostGetInstanceProcAddr(VkInstance instance, const char* name) {
-    return frame_cost::getInstanceProcAddr(instance, name);
-}
-
-extern "C" __attribute__((visibility("default"))) PFN_vkVoidFunction VKAPI_CALL
-frameCostGetDeviceProcAddr(VkDevice device, const char* name) {
-    return frame_cost::getDeviceProcAddr(device, name);
+// The one name every loader looks for: the desktop's, Android's and Wine's on Android.
+extern "C" __attribute__((visibility("default"))) VkResult VKAPI_CALL
+vkNegotiateLoaderLayerInterfaceVersion(VkNegotiateLayerInterface* versions) {
+    if (versions->loaderLayerInterfaceVersion < 2) {
+        return VK_ERROR_INITIALIZATION_FAILED;
+    }
+    versions->loaderLayerInterfaceVersion = 2;
+    versions->pfnGetInstanceProcAddr = frame_cost::getInstanceProcAddr;
+    versions->pfnGetDeviceProcAddr = frame_cost::getDeviceProcAddr;
+    versions->pfnGetPhysicalDeviceProcAddr = nullptr;
+    return VK_SUCCESS;
 }

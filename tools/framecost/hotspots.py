@@ -71,11 +71,20 @@ def find(run: Run, names: dict[str, str] | None = None) -> Hotspots:
 
 def text(run: Run, names: dict[str, str] | None = None, listed: int = 25) -> str:
     found = find(run, names)
+    chip = [
+        f"{what}{run.mean(figure):.0f} {unit}"
+        for figure, what, unit in (
+            ("core_mhz", "clock ", "MHz"),
+            ("memory_mhz", "memory ", "MHz"),
+            ("watts", "", "W"),
+            ("celsius", "", "C"),
+        )
+        if run.mean(figure)
+    ]
     lines = [
         f"{run.name}: a frame takes {found.wall_ms:.2f} ms; {found.limit} limits it",
-        f"  clock {run.mean('core_mhz'):.0f} MHz, memory {run.mean('memory_mhz'):.0f} MHz, "
-        f"{run.mean('watts'):.0f} W, {run.mean('celsius'):.0f} C, "
-        f"{run.mean('draws'):.0f} draws, {run.mean('triangles') / 1e6:.2f} M triangles",
+        f"  {', '.join(chip) or 'clock not known'}, {run.mean('draws'):.0f} draws, "
+        f"{run.mean('triangles') / 1e6:.2f} M triangles",
         f"  {found.waiting_ms:8.3f} ms {found.waiting_ms / found.wall_ms:6.1%}  waiting",
     ]
     for spot in found.spots[:listed]:

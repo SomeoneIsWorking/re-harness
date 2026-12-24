@@ -10,6 +10,7 @@
 namespace frame_cost {
 namespace {
 
+/// The number a file starts with; 0 when it cannot be read.
 double number(const std::filesystem::path& file) {
     std::ifstream in{file};
     double value = 0;
@@ -30,29 +31,77 @@ double chosenMhz(const std::filesystem::path& file) {
     return 0;
 }
 
+bool has(const std::string& name, const char* part) {
+    return name.find(part) != std::string::npos;
+}
+
 } // namespace
 
-Sensors::Sensors(unsigned domain, unsigned bus, unsigned device, unsigned function) {
-    std::array<char, 64> address{};
-    std::snprintf(address.data(), address.size(), "%04x:%02x:%02x.%x", domain, bus, device,
-                  function);
-    card_ = std::filesystem::path{"/sys/bus/pci/devices"} / address.data();
+Sensors::Sensors(const PciAddress& address, const std::filesystem::path& system) {
+    findAmd(address, system);
+    if (coreHertz_.empty() && busyPercent_.empty()) {
+        findMobile(system);
+    }
+}
+
+void Sensors::findAmd(const PciAddress& address, const std::filesystem::path& system) {
+    std::array<char, 64> name{};
+    std::snprintf(name.data(), name.size(), "%04x:%02x:%02x.%x", address.domain, address.bus,
+                  address.device, address.function);
+    const std::filesystem::path card = system / "bus/pci/devices" / name.data();
     std::error_code ec;
-    for (const auto& entry : std::filesystem::directory_iterator{card_ / "hwmon", ec}) {
-        monitor_ = entry.path();
+    if (std::filesystem::exists(card / "gpu_busy_percent", ec)) {
+        busyPercent_ = card / "gpu_busy_percent";
+        memoryTable_ = card / "pp_dpm_mclk";
+    }
+    for (const auto& entry : std::filesystem::directory_iterator{card / "hwmon", ec}) {
+        coreHertz_ = entry.path() / "freq1_input";
+        milliCelsius_ = entry.path() / "temp1_input";
+        averageMicrowatts_ = entry.path() / "power1_average";
+        microwatts_ = entry.path() / "power1_input";
+    }
+}
+
+/// Drivers name their files as they like; an app may be denied them one by one, or their folder.
+void Sensors::findMobile(const std::filesystem::path& system) {
+    const std::filesystem::path adreno = system / "class/kgsl/kgsl-3d0";
+    const std::filesystem::path clocks = system / "class/devfreq";
+    busyPercent_ = adreno / "gpu_busy_percentage";
+    std::error_code ec;
+    for (const std::filesystem::path& known :
+         {adreno / "devfreq/cur_freq", clocks / "gpufreq/cur_freq"}) {
+        if (coreHertz_.empty() && number(known) > 0) {
+            coreHertz_ = known;
+        }
+    }
+    for (const auto& entry : std::filesystem::directory_iterator{clocks, ec}) {
+        const std::string name = entry.path().filename().string();
+        if (coreHertz_.empty() && (has(name, "gpu") || has(name, "mali"))) {
+            coreHertz_ = entry.path() / "cur_freq";
+        } else if (memoryHertz_.empty() && has(name, "ddr")) {
+            memoryHertz_ = entry.path() / "cur_freq";
+        }
+    }
+    for (const auto& entry : std::filesystem::directory_iterator{system / "class/thermal", ec}) {
+        std::ifstream type{entry.path() / "type"};
+        std::string name;
+        if (milliCelsius_.empty() && std::getline(type, name) &&
+            (has(name, "gpu") || has(name, "GPU"))) {
+            milliCelsius_ = entry.path() / "temp";
+        }
     }
 }
 
 Reading Sensors::read() const {
-    Reading now;
-    now.coreMhz = number(monitor_ / "freq1_input") / 1e6;
-    now.memoryMhz = chosenMhz(card_ / "pp_dpm_mclk");
-    now.celsius = number(monitor_ / "temp1_input") / 1e3;
-    now.watts = number(monitor_ / "power1_average") / 1e6;
+    Reading now{.coreMhz = number(coreHertz_) / 1e6,
+                .memoryMhz =
+                    memoryTable_.empty() ? number(memoryHertz_) / 1e6 : chosenMhz(memoryTable_),
+                .celsius = number(milliCelsius_) / 1e3,
+                .watts = number(averageMicrowatts_) / 1e6,
+                .busyPercent = number(busyPercent_)};
     if (now.watts <= 0) {
-        now.watts = number(monitor_ / "power1_input") / 1e6;
+        now.watts = number(microwatts_) / 1e6;
     }
-    now.busyPercent = number(card_ / "gpu_busy_percent");
     return now;
 }
 

@@ -1,4 +1,8 @@
-"""The layer's `batches.jsonl` as runs: each line one batch of frames, with what every pass cost."""
+"""The layer's `batches.jsonl` as runs: each line one batch of frames, with what every pass cost.
+
+A figure the machine does not give is 0. Where the game may not read the chip's clock but somebody
+else may, such as adb's shell, `readings.json` in the run's folder holds what they read, by the same
+names: `{"coreMhz": 750}`."""
 
 from __future__ import annotations
 
@@ -68,8 +72,9 @@ class Run:
         return {name for batch in self.batches for name in batch.ms}
 
 
-def parse(line: str) -> Batch:
+def parse(line: str, readings: dict[str, float] | None = None) -> Batch:
     raw = json.loads(line)
+    raw |= {name: value for name, value in (readings or {}).items() if not raw[name]}
     works = raw["works"]
     return Batch(
         variant=raw["variant"],
@@ -92,5 +97,7 @@ def parse(line: str) -> Batch:
 
 def read(file: Path, name: str | None = None, last: int | None = None) -> Run:
     """The run in `file`, or its last `last` batches."""
-    batches = [parse(line) for line in file.read_text().splitlines() if line.strip()]
+    outside = file.with_name("readings.json")
+    readings = json.loads(outside.read_text()) if outside.exists() else {}
+    batches = [parse(line, readings) for line in file.read_text().splitlines() if line.strip()]
     return Run(name or file.parent.name, batches[-last:] if last else batches)
