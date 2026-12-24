@@ -24,8 +24,7 @@ private user-records repo (`~/repo/shared/user-records/DEVICES.md`), never in th
   setting rather than approving messages one by one.
 - One grand coordinator (the user's main session, named in the user-records devices file) sits over one coordinator or agent per
   project. A project's coordinator runs it day to day and sends the grand coordinator only
-  decisions that need the user, anything touching another project or a machine's security limits,
-  and milestones. The grand coordinator relays to the user and between projects and does not do a
+  milestones and anything touching another project or a machine's security limits. The grand coordinator relays to the user and between projects and does not do a
   project agent's work.
 - A question for the user is asked once, in the session that needs the answer (user, 2026-12-24). An agent that takes
   an answer only from the user directly asks in its own session, with everything needed to decide, and tells the
