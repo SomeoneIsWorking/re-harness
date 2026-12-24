@@ -25,6 +25,8 @@ struct Settings {
     /// B leaves the passes untimed, so the difference is what the timing itself costs
     /// (`untimed=1`).
     bool untimed{false};
+    /// Passes are told apart by their place in the frame as well (`order=1`).
+    bool order{false};
     /// Shader counts of each pass too (`counts=1`); they switch off the driver's own culling.
     bool counts{false};
     /// Pictures can be asked for; the game's swapchain images are then made readable

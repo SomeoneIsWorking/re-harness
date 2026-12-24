@@ -89,12 +89,23 @@ def test_one_run_of_each_is_refused():
         (batch(waiting=0.1, busy=0.99), "the graphics chip"),
         (batch(waiting=1.0, busy=0.99), "the graphics chip, 16% of it used by other programs,"),
         (batch(waiting=15, busy=0.3, threads={"main (1)": Thread(19.0, 0.5)}), "thread main (1)"),
+        (
+            batch(waiting=0.6, busy=0, threads={"main (1)": Thread(5.4)}),
+            "the graphics chip, at work 89% of it, unless thread main (1)",
+        ),
         (batch(waiting=11, busy=0.4, threads={"main (1)": Thread(4.0)}), "a frame cap"),
         (batch(waiting=11, busy=0.8, threads={"main (1)": Thread(4.0)}), "another program's"),
     ],
 )
 def test_the_limit_is_named(made, said):
     assert said in hotspots.limit(Run("one", [made]))
+
+
+def test_work_in_cycles_does_not_move_with_the_clock():
+    slow, fast = batch(fog=2.0, trees=8.0, clock=350), batch(fog=1.0, trees=4.0, clock=700)
+    assert slow.work_mcycles == pytest.approx(fast.work_mcycles)
+    said = hotspots.text(Run("one", [slow, fast]))
+    assert "3.50 M cycles a frame, 0.00 either way, at clocks from 350 to 700 MHz" in said
 
 
 def test_costs_are_ranked_and_the_explained_share_is_stated():

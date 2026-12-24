@@ -46,6 +46,8 @@ struct Work {
     std::uint32_t format{0};
     bool depth{false};
     std::uint64_t shader{0};
+    /// A pass's place among its frame's, from 1, where the run tells passes apart by it.
+    std::uint32_t place{0};
 
     bool operator==(const Work&) const = default;
     /// Its name in the report, the same in every run.
@@ -79,6 +81,8 @@ class Recorder {
     /// Work `work` starts and ends in `commands`, outside a render pass.
     void startWork(VkCommandBuffer commands, WorkId work);
     void endWork(VkCommandBuffer commands);
+    /// startWork for a render pass, which gets its place in the frame if the run asks for it.
+    void startPass(VkCommandBuffer commands, Work pass);
     void draws(VkCommandBuffer commands, std::uint64_t draws, std::uint64_t vertices);
     void submitted(VkCommandBuffer commands);
     void presented();
@@ -93,6 +97,8 @@ class Recorder {
     static constexpr unsigned lookEvery = 5;
     /// The busiest threads a batch names.
     static constexpr std::size_t threadsNamed = 12;
+    /// Passes a frame that get a place of their own; the rest share the last one.
+    static constexpr std::uint32_t placesNamed = 99;
 
     /// A run of one command buffer's timestamps; `ending[i]` is the work timestamp i ends.
     struct Chunk {
@@ -160,6 +166,7 @@ class Recorder {
     std::uint64_t missed_{0};
 
     std::atomic<bool> changed_{false};
+    std::atomic<std::uint32_t> passesBegun_{0};
     unsigned framesInTurn_{0};
 
     // The batch being collected.

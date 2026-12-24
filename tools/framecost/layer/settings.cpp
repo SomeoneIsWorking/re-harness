@@ -50,6 +50,8 @@ std::optional<Settings> Settings::forThisProgram() {
             read.alternate = value == "1";
         } else if (key == "untimed") {
             read.untimed = value == "1";
+        } else if (key == "order") {
+            read.order = value == "1";
         } else if (key == "counts") {
             read.counts = value == "1";
         } else if (key == "pictures") {

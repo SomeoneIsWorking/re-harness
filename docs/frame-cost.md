@@ -44,6 +44,7 @@ The layer writes `batches.jsonl` and `shaders/` there. `settings` holds one `key
 | `skip=HASH` | B leaves this compute shader out |
 | `replace=HASH:FILE` | B runs this SPIR-V file, in the run's folder, in its place |
 | `untimed=1` | B's passes are not timed: the difference is the tool's own cost |
+| `order=1` | Each pass is named by its place in the frame too, so passes on like targets are told apart. For a game that records a frame's passes in order and presents it before it records the next |
 | `counts=1` | Vertices, triangles and shaded pixels of each pass are counted too |
 | `pictures=0` | The swapchain's images stay as the game asks for them; no pictures can be asked for |
 
@@ -73,12 +74,16 @@ A run starts with loading and menus, so `hotspots`, `switched` and `compare` tak
 - Clocks, power, heat and how busy the chip is are read from an AMD chip's files in `/sys`, or a phone's or tablet's
   (Android, below). What is not known is left out of the report: nothing then refuses starts at unlike clocks, and the
   limit is judged from the game's own work alone.
+- Where the clock is known, `hotspots` also gives the frame's work in millions of the chip's cycles. That figure stays
+  when the clock moves: one scene of Hades on a Maleoon 910 took 10.9 M cycles, within 5 %, at 281 to 699 MHz, and 16 to
+  35 ms.
 - A run that lost timestamps, or is too short, is refused (exit status 2).
 
 ## The limit
 
 The graphics chip when it is busy more than 95 % of the time, with the share other programs took. Else a thread that is
-running, or ready with no core free, for 90 % of the frame. Else another program's graphics work, a thread at more than
+running, or ready with no core free, for 90 % of the frame; where the chip is at work for more than 80 % beside it, the
+chip is named and the thread as a doubt, since a thread that polls for the chip looks like one that works. Else another program's graphics work, a thread at more than
 60 %, or a cap.
 
 ## Proof
@@ -131,10 +136,10 @@ A counter of fewer than 64 bits starts again at zero during a run; the layer cou
 
 ## Android
 
-**Not proven on a device yet.** The layer builds for 64-bit ARM with the NDK from the same sources
-(`frame_cost.py build --ndk NDK` prints its folder; the C++ library is inside, only the loader's entry point and three
-weak names of that library are visible). Checked on a PC: the same sources against a made-up driver, and through Wine's
-Android loading code with Mesa's processor driver.
+Proven on a tablet (Maleoon 910, Android 12) on 2026-12-24, on Hades in Wine: the listed passes make up the whole frame,
+and timing them cost nothing that can be told from chance. The layer builds for 64-bit ARM with the NDK from the same
+sources (`frame_cost.py build --ndk NDK` prints its folder; the C++ library is inside, only the loader's entry point and
+three weak names of that library are visible).
 
 - **Folder and settings.** An app is seldom given an environment. A folder that holds the library and `settings` is the
   run's folder too, when `FRAME_COST_DIR` is not set: push both there, fetch `batches.jsonl` and `shaders/` from it, and

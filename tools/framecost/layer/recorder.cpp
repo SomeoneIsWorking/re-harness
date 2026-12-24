@@ -19,7 +19,8 @@ std::string Work::name() const {
     case Kind::Pass:
         break;
     }
-    return std::format("pass {}x{} layers {} colours {} format {} depth {}", width, height, layers,
+    return std::format("{}pass {}x{} layers {} colours {} format {} depth {}",
+                       place == 0 ? "" : std::format("{:02} ", place), width, height, layers,
                        colours, format, depth ? 1 : 0);
 }
 
@@ -148,6 +149,13 @@ void Recorder::startWork(VkCommandBuffer commands, WorkId work) {
     }
 }
 
+void Recorder::startPass(VkCommandBuffer commands, Work pass) {
+    if (settings_.order) {
+        pass.place = std::min(++passesBegun_, placesNamed);
+    }
+    startWork(commands, idOf(pass));
+}
+
 void Recorder::endWork(VkCommandBuffer commands) {
     Commands& state = of(commands);
     const WorkId ended = std::exchange(state.work, between);
@@ -195,6 +203,7 @@ void Recorder::submitted(VkCommandBuffer commands) {
 }
 
 void Recorder::presented() {
+    passesBegun_ = 0;
     const std::scoped_lock lock{mutex_};
     events_.push_back({.what = Event::What::Present, .at = std::chrono::steady_clock::now()});
     if (settings_.alternate && ++framesInTurn_ >= settings_.batch + settling) {

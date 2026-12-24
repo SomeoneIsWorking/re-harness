@@ -9,8 +9,8 @@ import pytest
 
 from framecost import batches, hotspots, measure
 
-LARGE = "pass 640x480 layers 0 colours 0 format 0 depth 0"
-SMALL = "pass 320x240 layers 0 colours 0 format 0 depth 0"
+LARGE = "pass 640x480 layers 1 colours 1 format 44 depth 1"
+SMALL = "pass 320x240 layers 1 colours 1 format 44 depth 1"
 
 
 @pytest.fixture(scope="session")
@@ -58,6 +58,13 @@ def test_passes_cost_what_the_chip_took(play, tmp_path, chip):
         {LARGE: 2.0, SMALL: 1.0, "between passes": 0.5}, abs=0.001
     )
     assert batches.read(tmp_path / "batches.jsonl").batches[-1].missed == 0
+
+
+def test_passes_are_told_apart_by_their_place(play, tmp_path):
+    play(settings="order=1\n")
+    run = batches.read(tmp_path / "batches.jsonl")
+    assert run.mean_ms(f"01 {LARGE}") == pytest.approx(2.0, abs=0.001)
+    assert run.mean_ms(f"02 {SMALL}") == pytest.approx(1.0, abs=0.001)
 
 
 def test_the_run_goes_beside_a_library_that_lies_with_its_settings(play, tmp_path):

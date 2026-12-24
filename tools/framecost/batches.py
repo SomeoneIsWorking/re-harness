@@ -45,6 +45,11 @@ class Batch:
         """The graphics chip's work in a frame, waiting left out."""
         return sum(ms for name, ms in self.ms.items() if name != WAITING)
 
+    @property
+    def work_mcycles(self) -> float:
+        """That work in millions of the chip's cycles, which stays the same when its clock moves."""
+        return self.work_ms * self.core_mhz / 1000
+
 
 @dataclass(frozen=True)
 class Run:

@@ -46,6 +46,8 @@ Handle device{&table};
 Handle queue{&table};
 Handle commands{&table};
 Handle timestamps{&table};
+Handle passObject{&table};
+Handle framebufferObject{&table};
 
 template <typename Vulkan> Vulkan as(Handle& handle) {
     return reinterpret_cast<Vulkan>(&handle);
@@ -103,6 +105,18 @@ VkResult VKAPI_CALL begin(VkCommandBuffer, const VkCommandBufferBeginInfo*) {
 }
 
 VkResult VKAPI_CALL end(VkCommandBuffer) {
+    return VK_SUCCESS;
+}
+
+VkResult VKAPI_CALL createPass(VkDevice, const VkRenderPassCreateInfo*,
+                               const VkAllocationCallbacks*, VkRenderPass* made) {
+    *made = as<VkRenderPass>(passObject);
+    return VK_SUCCESS;
+}
+
+VkResult VKAPI_CALL createFramebuffer(VkDevice, const VkFramebufferCreateInfo*,
+                                      const VkAllocationCallbacks*, VkFramebuffer* made) {
+    *made = as<VkFramebuffer>(framebufferObject);
     return VK_SUCCESS;
 }
 
@@ -171,6 +185,8 @@ PFN_vkVoidFunction VKAPI_CALL deviceCall(VkDevice, const char* name) {
         {"vkEndCommandBuffer", plain(end)},
         {"vkCmdBeginRenderPass", plain(beginPass)},
         {"vkCmdEndRenderPass", plain(endPass)},
+        {"vkCreateRenderPass", plain(createPass)},
+        {"vkCreateFramebuffer", plain(createFramebuffer)},
         {"vkCmdDraw", plain(draw)},
         {"vkQueueSubmit", plain(submit)},
         {"vkQueuePresentKHR", plain(present)},
@@ -251,6 +267,30 @@ class Game {
         VkSwapchainKHR chain = VK_NULL_HANDLE;
         reinterpret_cast<PFN_vkCreateSwapchainKHR>(call("vkCreateSwapchainKHR"))(
             device_, &swapchain, nullptr, &chain);
+
+        // NOLINTNEXTLINE(bugprone-invalid-enum-default-initialization): the chip keeps no samples.
+        std::array<VkAttachmentDescription, 2> targets{};
+        targets[0].format = VK_FORMAT_B8G8R8A8_UNORM;
+        targets[1].format = VK_FORMAT_D32_SFLOAT;
+        const VkAttachmentReference colour{.attachment = 0,
+                                           .layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
+        const VkAttachmentReference depth{
+            .attachment = 1, .layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL};
+        VkSubpassDescription subpass{};
+        subpass.colorAttachmentCount = 1;
+        subpass.pColorAttachments = &colour;
+        subpass.pDepthStencilAttachment = &depth;
+        VkRenderPassCreateInfo passInfo{};
+        passInfo.attachmentCount = targets.size();
+        passInfo.pAttachments = targets.data();
+        passInfo.subpassCount = 1;
+        passInfo.pSubpasses = &subpass;
+        reinterpret_cast<PFN_vkCreateRenderPass>(call("vkCreateRenderPass"))(device_, &passInfo,
+                                                                             nullptr, &pass_);
+        VkFramebufferCreateInfo framebufferInfo{};
+        framebufferInfo.layers = 1;
+        reinterpret_cast<PFN_vkCreateFramebuffer>(call("vkCreateFramebuffer"))(
+            device_, &framebufferInfo, nullptr, &framebuffer_);
     }
 
     void frame() const {
@@ -273,6 +313,8 @@ class Game {
   private:
     void pass(VkCommandBuffer list, VkExtent2D size) const {
         VkRenderPassBeginInfo info{};
+        info.renderPass = pass_;
+        info.framebuffer = framebuffer_;
         info.renderArea.extent = size;
         beginPass_(list, &info, VK_SUBPASS_CONTENTS_INLINE);
         draw_(list, 300, 1, 0, 0);
@@ -280,6 +322,8 @@ class Game {
     }
 
     VkDevice device_{VK_NULL_HANDLE};
+    VkRenderPass pass_{VK_NULL_HANDLE};
+    VkFramebuffer framebuffer_{VK_NULL_HANDLE};
     PFN_vkBeginCommandBuffer begin_{nullptr};
     PFN_vkEndCommandBuffer end_{nullptr};
     PFN_vkCmdBeginRenderPass beginPass_{nullptr};

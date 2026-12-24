@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from statistics import fmean
+from statistics import fmean, pstdev
 
 from framecost.batches import WAITING, Run
 
 # A graphics chip this busy never rests, and it is the limit.
 BUSY = 0.95
+# This busy beside a full thread, which may only be polling for the chip to finish.
+NEARLY = 0.8
 # A thread on the processor for this much of the frame has no time left.
 FULL = 0.9
 MOSTLY = 0.6
@@ -48,6 +50,11 @@ def limit(run: Run) -> str:
     threads = {name: (t.ms + t.waited_ms) / wall for name, t in run.threads().items()}
     busiest = max(threads, key=threads.__getitem__, default="")
     if busiest and threads[busiest] > FULL:
+        if graphics > NEARLY:
+            return (
+                f"the graphics chip, at work {graphics:.0%} of it, unless thread {busiest} does "
+                "more than poll for it,"
+            )
         return f"the processor, on thread {busiest},"
     if others > OTHERS:
         return "another program's graphics work"
@@ -81,12 +88,19 @@ def text(run: Run, names: dict[str, str] | None = None, listed: int = 25) -> str
         )
         if run.mean(figure)
     ]
+    clocks = [batch.core_mhz for batch in run.batches]
     lines = [
         f"{run.name}: a frame takes {found.wall_ms:.2f} ms; {found.limit} limits it",
         f"  {', '.join(chip) or 'clock not known'}, {run.mean('draws'):.0f} draws, "
         f"{run.mean('triangles') / 1e6:.2f} M triangles",
         f"  {found.waiting_ms:8.3f} ms {found.waiting_ms / found.wall_ms:6.1%}  waiting",
     ]
+    if min(clocks) > 0:
+        cycles = [batch.work_mcycles for batch in run.batches]
+        lines.append(
+            f"  graphics work {fmean(cycles):.2f} M cycles a frame, {pstdev(cycles):.2f} either way, "
+            f"at clocks from {min(clocks):.0f} to {max(clocks):.0f} MHz"
+        )
     for spot in found.spots[:listed]:
         lines.append(f"  {spot.ms:8.3f} ms {spot.share:6.1%}  {spot.name}")
     lines.append(f"  the list explains {found.explained(listed):.1%} of the frame")

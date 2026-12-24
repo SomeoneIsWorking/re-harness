@@ -42,6 +42,9 @@
     X(CreateShaderModule)                                                                          \
     X(CreateComputePipelines)                                                                      \
     X(CreateImageView)                                                                             \
+    X(CreateRenderPass)                                                                            \
+    X(CreateRenderPass2)                                                                           \
+    X(CreateFramebuffer)                                                                           \
     X(QueueSubmit)                                                                                 \
     X(QueueSubmit2)                                                                                \
     X(GetDeviceQueue)                                                                              \
@@ -75,6 +78,9 @@ struct Device {
 
     std::shared_mutex mutex;
     std::unordered_map<VkImageView, VkFormat> views;
+    /// What a pass object says of its passes; size and layers come with the framebuffer.
+    std::unordered_map<VkRenderPass, Work> passes;
+    std::unordered_map<VkFramebuffer, std::uint32_t> framebufferLayers;
     std::unordered_map<VkShaderModule, std::uint64_t> modules;
     std::unordered_map<VkPipeline, Compute> computes;
     std::unordered_map<VkCommandBuffer, Compute> bound;
@@ -169,7 +175,7 @@ void VKAPI_CALL CmdBeginRendering(VkCommandBuffer commands, const VkRenderingInf
             work.format = view == device.views.end() ? 0 : view->second;
         }
     }
-    device.recorder->startWork(commands, device.recorder->idOf(work));
+    device.recorder->startPass(commands, work);
     device.next.CmdBeginRendering(commands, info);
 }
 
@@ -180,10 +186,20 @@ void VKAPI_CALL CmdEndRendering(VkCommandBuffer commands) {
 }
 
 void beginPass(Device& device, VkCommandBuffer commands, const VkRenderPassBeginInfo& info) {
-    device.recorder->startWork(commands,
-                               device.recorder->idOf({.kind = Work::Kind::Pass,
-                                                      .width = info.renderArea.extent.width,
-                                                      .height = info.renderArea.extent.height}));
+    Work work{.kind = Work::Kind::Pass};
+    {
+        const std::shared_lock lock{device.mutex};
+        if (const auto pass = device.passes.find(info.renderPass); pass != device.passes.end()) {
+            work = pass->second;
+        }
+        if (const auto layers = device.framebufferLayers.find(info.framebuffer);
+            layers != device.framebufferLayers.end()) {
+            work.layers = layers->second;
+        }
+    }
+    work.width = info.renderArea.extent.width;
+    work.height = info.renderArea.extent.height;
+    device.recorder->startPass(commands, work);
 }
 
 void VKAPI_CALL CmdBeginRenderPass(VkCommandBuffer commands, const VkRenderPassBeginInfo* info,
@@ -418,6 +434,56 @@ VkResult VKAPI_CALL CreateComputePipelines(VkDevice handle, VkPipelineCache cach
         }
         const std::unique_lock lock{device.mutex};
         device.computes[made[i]] = compute;
+    }
+    return result;
+}
+
+/// The first subpass's targets name the pass.
+template <typename Info> Work passOf(const Info& info) {
+    Work work{.kind = Work::Kind::Pass};
+    if (info.subpassCount == 0) {
+        return work;
+    }
+    const auto& first = info.pSubpasses[0];
+    for (const auto& colour : std::span{first.pColorAttachments, first.colorAttachmentCount}) {
+        if (colour.attachment != VK_ATTACHMENT_UNUSED && work.colours++ == 0) {
+            work.format = info.pAttachments[colour.attachment].format;
+        }
+    }
+    work.depth = first.pDepthStencilAttachment != nullptr &&
+                 first.pDepthStencilAttachment->attachment != VK_ATTACHMENT_UNUSED;
+    return work;
+}
+
+VkResult VKAPI_CALL CreateRenderPass(VkDevice handle, const VkRenderPassCreateInfo* info,
+                                     const VkAllocationCallbacks* allocator, VkRenderPass* made) {
+    Device& device = deviceOf(handle);
+    const VkResult result = device.next.CreateRenderPass(handle, info, allocator, made);
+    if (result == VK_SUCCESS) {
+        const std::unique_lock lock{device.mutex};
+        device.passes[*made] = passOf(*info);
+    }
+    return result;
+}
+
+VkResult VKAPI_CALL CreateRenderPass2(VkDevice handle, const VkRenderPassCreateInfo2* info,
+                                      const VkAllocationCallbacks* allocator, VkRenderPass* made) {
+    Device& device = deviceOf(handle);
+    const VkResult result = device.next.CreateRenderPass2(handle, info, allocator, made);
+    if (result == VK_SUCCESS) {
+        const std::unique_lock lock{device.mutex};
+        device.passes[*made] = passOf(*info);
+    }
+    return result;
+}
+
+VkResult VKAPI_CALL CreateFramebuffer(VkDevice handle, const VkFramebufferCreateInfo* info,
+                                      const VkAllocationCallbacks* allocator, VkFramebuffer* made) {
+    Device& device = deviceOf(handle);
+    const VkResult result = device.next.CreateFramebuffer(handle, info, allocator, made);
+    if (result == VK_SUCCESS) {
+        const std::unique_lock lock{device.mutex};
+        device.framebufferLayers[*made] = info->layers;
     }
     return result;
 }
