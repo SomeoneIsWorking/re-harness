@@ -32,6 +32,8 @@ one shared headless WebLua session for the rest.
 - `~/.local/state/play-console/`: the WebLua session (`WEBLUA_DIR`) whose Chrome profile is signed
   in to the developer account. One session for every project, port 7981.
 
+The same session uploads videos to the user's YouTube channel: `YOUTUBE.md` beside this file.
+
 ## API route: `play_api.py`
 
 ```sh

@@ -1,0 +1,41 @@
+# Uploading a video to the YouTube channel
+
+The channel is SomeoneIsWorking, reached with the browser session of `play_console.py` (headless WebLua, port 7981,
+already signed in). Permission for an upload comes from the user, per project.
+
+## Taking a turn
+
+There is one session for every project, and a page change by one agent breaks another's upload.
+
+- `play_console.py status` first. If it runs, `ctl screenshot` shows what is open: an upload dialog or a Play Console form
+  that is being filled belongs to someone, so wait and look again.
+- Start it only when it is stopped, and stop it when done if you started it. Upload all your files in one turn.
+- If it is signed out, type no password; tell the coordinator.
+
+## Upload
+
+1. `ctl navigate https://studio.youtube.com/channel/UCzQKBV6d1LQ_RNkC_O5_GxA`. The plain Studio address opens the
+   account's personal channel. A screenshot must say "Your channel SomeoneIsWorking".
+2. `ctl click-at 1386 104` (the upload arrow at 1920x1200), then `ctl upload 'input[type=file]' FILE`. From here it is a
+   private draft.
+3. In `ytcp-uploads-dialog`: title and description are the two `#textbox` elements (focus, selectAll, insertText).
+   Audience `[name=VIDEO_MADE_FOR_KIDS_NOT_MFK]`. Under "Show more": AI use `[name=VIDEO_HAS_ALTERED_CONTENT_NO]`,
+   answered for the video at hand, and category Gaming.
+4. Thumbnail, 1280x720: `ctl upload 'ytcp-uploads-dialog input#file-loader' thumb.jpg`.
+5. `#next-button` three times, `[name=UNLISTED]`, check that `aria-checked` is true, then `#done-button`. The dialog says
+   "Video published" for an unlisted one too.
+
+A Short is the portrait file with `#shorts` in its title.
+
+## Copyright check, then public
+
+- Wait past the estimate on the dialog's Checks step (12 to 15 minutes so far). Then
+  `https://studio.youtube.com/video/VIDEO_ID/copyright` must say "No copyrighted content was found in your video", and the
+  Notices column of the video list must be empty. Whether that page says so while a check still runs is not known.
+- With a claim the video stays unlisted and the coordinator is told.
+- Public: `/video/VIDEO_ID/edit`, Visibility, `[name=PUBLIC]`, Done, then Save at the top right; Done alone saves nothing.
+  Confirm in `/channel/CHANNEL_ID/videos/upload` and `/videos/short`.
+- A replaced video gets a new address, so links go into a README only after the final one is public.
+
+Listen to the final mix first: a take with the game's own music under the trailer's has to be cut again
+(`trailer_cut.py`, per-shot `sfx_db`; -60 silences a shot).
