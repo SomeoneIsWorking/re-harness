@@ -6,6 +6,7 @@
     build_turn.py --first <project> <command> ...     before the project's own waiting jobs
     build_turn.py --wait 600 <project> <command> ...  give up after 600 s of waiting, exit status 75
     build_turn.py --alone <project> <command> ...     a timing run: nothing else of the queue beside it
+    build_turn.py --game <project> <command> ...      a run of a game; one that names gamescope counts as one by itself
     build_turn.py --list                              what runs, who waits, and what is free
 
 Several jobs run at once. One starts when the cores it wants were idle over the last seconds, whoever uses the others;
@@ -14,7 +15,8 @@ beside what the running jobs declared, and nothing starts while programs stall f
 after ten minutes of waiting, the machine's reserve is enough. A job that does not fit lets a later one that does go first. Among those that fit,
 projects alternate: the one whose last turn is oldest goes next, its own jobs in the order they came. An
 --alone job that has waited a minute lets no later job in before it for five minutes, then lets them in for ten, and so
-on, so one long or hung job cannot stop the whole queue. No other job holds one back.
+on, so one long or hung job cannot stop the whole queue. No other job holds one back. Only one game runs at a time,
+beside any builds: keep such a run to about a minute.
 
 ~/agents/.build-turns/machine.json holds a machine's limits, all optional: "cores" jobs may use, "free_mb" to leave
 free, "hold", a command (a list) whose exit status 0 means no new job starts for now, and three that spare the drive:
@@ -58,6 +60,8 @@ INSIDE = "BUILD_TURN"
 # Names one job in the environment of its processes: a container's are no descendants of the queue's.
 MARK = "BUILD_TURN_JOB"
 MB_PER_JOB = 500
+# In front of a job's command in its file, which older queue processes still have to read.
+GAME = "[game] "
 # A waiter this old starts on any idle core.
 PATIENCE_S = 60
 # An --alone waiter keeps later jobs out for the first part of each round.
@@ -96,6 +100,10 @@ class Job:
     started: float = 0.0
     alone: bool = False
 
+    @property
+    def plays(self) -> bool:
+        return self.command.startswith(GAME) or "gamescope" in self.command
+
 
 @dataclass(frozen=True)
 class Limits:
@@ -125,6 +133,8 @@ def fits(job: Job, running: list[Job], machine: Machine, now: float) -> bool:
     if machine.drive_c > machine.limits.cool_c:
         return False
     if running and (job.alone or any(other.alone for other in running)):
+        return False
+    if job.plays and any(other.plays for other in running):
         return False
     return _memory_fits(job, running, machine, now) and _cores_fit(job, running, machine, now)
 
@@ -156,6 +166,8 @@ def obstacle(job: Job, running: list[Job], machine: Machine, now: float) -> str:
         return "the drive to cool"
     if running and (job.alone or any(other.alone for other in running)):
         return "a job that runs alone"
+    if job.plays and any(other.plays for other in running):
+        return "the game that runs"
     if not _memory_fits(job, running, machine, now):
         return "memory"
     return "its turn" if _cores_fit(job, running, machine, now) else "cores"
@@ -545,6 +557,7 @@ def main() -> int:
     parser.add_argument("--memory", type=int, metavar="MB", help=f"memory it needs (default: {MB_PER_JOB} per job)")
     parser.add_argument("--first", action="store_true", help="go before the project's own waiting jobs")
     parser.add_argument("--alone", action="store_true", help="run with no other job of the queue beside it")
+    parser.add_argument("--game", action="store_true", help="the command runs a game: only one does at a time")
     parser.add_argument("--wait", type=float, metavar="SECONDS", help="give up when no turn came in this time")
     parser.add_argument("project", nargs="?", type=project_name)
     parser.add_argument("command", nargs=argparse.REMAINDER)
@@ -561,7 +574,8 @@ def main() -> int:
     if os.environ.get(INSIDE):
         return subprocess.run(args.command, env=with_jobs(os.environ, jobs), check=False).returncode
     memory = args.memory if args.memory is not None else jobs * MB_PER_JOB
-    job = Job(args.project, " ".join(args.command)[:200], jobs, memory, args.first, time.time(), alone=args.alone)
+    shown = (GAME if args.game else "") + " ".join(args.command)[:200]
+    job = Job(args.project, shown, jobs, memory, args.first, time.time(), alone=args.alone)
     turns.warn_of_disk(args.project, sys.stderr)
     return turns.run(job, args.command, args.wait)
 

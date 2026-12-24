@@ -24,6 +24,17 @@ counter or a single run never does.
 - A hot spot is named by its share of the frame, on the CPU and the GPU apart, down to the function, pass or shader that
   can be changed. Which side limits the frame is settled before anything is optimised.
 
+## Game runs are the last step
+
+Game runs that judged one optimisation each choked the user's PC (user, 2026-12-24).
+
+- No full game run per change. Collect several changes, count them without a window where that answers it (instructions
+  over a recorded input), then take one short run, about a minute, from a warp or saved state.
+- That run switches between the builds or settings within one start where it can, and reads every number it needs.
+- It runs on the machine the numbers are for (the Ally, the phone), not on the user's PC, and through
+  `build_turn.py --game`, which lets one game run at a time on a machine.
+- `--alone` is for the minutes in which something measures, never for waiting or setting up.
+
 ## Units
 
 - **CPU: user-space instructions retired**, per product thread, split by the program's own phases (per
