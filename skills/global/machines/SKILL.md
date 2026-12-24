@@ -33,8 +33,8 @@ description: "This machine and the user's other devices: game files, desktop sho
   (`podman run --env CMAKE_BUILD_PARALLEL_LEVEL`). Plain `ninja` ignores it: use `cmake --build` or give `-j`.
   Where `machine.json` sets `cool_c` and `pause_c` (a handheld), no job starts on a warm drive and a hot one pauses the
   running jobs until it has cooled, so a job there must bear a pause of minutes.
-- An ARM64 check of `xmen2`, `bl2` or `x86port`, or a macOS app package, runs on the user's Mac through
-  `mac_job.py submit` (`--help`; re-harness `docs/mac-jobs.md`).
+- An ARM64 check of `xmen2`, `bl2`, `x86port`, `psxport` or a `psx-*` game, or a macOS app package, runs on the
+  user's Mac through `mac_job.py submit` (`--help`; re-harness `docs/mac-jobs.md`).
 - On a machine someone plays on, agents work through an account of their own that the system keeps from the speakers,
   the pads and the screen (`agent_account.py install`, proven by `agent_account.py check <host>`). Silence never rests on
   a flag in the product or on muting. The player's account is used only to install and to read the player's files, and an

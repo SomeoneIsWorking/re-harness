@@ -13,10 +13,13 @@ from typing import Any, Dict, List
 OWNER_URL = "https://github.com/SomeoneIsWorking"
 CHECK = "check"
 PACKAGE = "package"
-CHECK_PROJECTS = ("bl2", "x86port", "xmen2")
+CHECK_PROJECTS = (
+    "bl2", "psx-c12", "psx-crash", "psx-crash-bash", "psx-crash-team-racing", "psx-mega-man-x4", "psx-spider-man",
+    "psx-spyro", "psx-tekken-3", "psx-tomba", "psx-toy-story-2", "psx-vagrant-story", "psxport", "x86port", "xmen2",
+)
 CHECK_PROGRAMS = ("bash", "cmake", "ctest", "ninja", "uv")
 UV_PYTHON = ["uv", "run", "--frozen", "python"]
-GAME_ROOTS = ("/mnt/Boy/Games", "/mnt/Boy/SteamLibrary/steamapps/common")
+GAME_ROOTS = ("/mnt/Boy/Games", "/mnt/Boy/ROM/PSX CHD", "/mnt/Boy/SteamLibrary/steamapps/common")
 PLACES = ("{inputs}", "{games}", "{out}")
 
 JOB_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
