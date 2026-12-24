@@ -24,16 +24,21 @@ counter or a single run never does.
 - A hot spot is named by its share of the frame, on the CPU and the GPU apart, down to the function, pass or shader that
   can be changed. Which side limits the frame is settled before anything is optimised.
 
-## Game runs are the last step
+## The workflow: a small simulation, not game runs
 
-Game runs that judged one optimisation each choked the user's PC (user, 2026-12-24).
+Repeated game runs to judge optimisations choked the user's PC; the user set this order (2026-12-24).
 
-- No full game run per change. Collect several changes, count them without a window where that answers it (instructions
-  over a recorded input), then take one short run, about a minute, from a warp or saved state.
-- That run switches between the builds or settings within one start where it can, and reads every number it needs.
-- It runs on the machine the numbers are for (the Ally, the phone), not on the user's PC, and through
-  `build_turn.py --game`, which lets one game run at a time on a machine.
-- `--alone` is for the minutes in which something measures, never for waiting or setting up.
+1. **Detect** the performance issue: one recording of the slow scene names the hot spot.
+2. **Simulate** it: a small test that runs only that scenario through the shipping code, without the game: the function
+   or pass on recorded input, a replayed frame, a synthetic scene of the same size. It takes seconds and counts in the
+   units below. It is right when it shows the same hot spot at about the same share as the recording.
+3. **Optimise** against the simulation until its count is down and its output is unchanged.
+4. **Move on** to the next issue. A fix proven in the simulation needs no game run of its own.
+
+The game runs once more only when the batch is done, before a release: about a minute from a warp or saved state, on the
+machine the numbers are for (the Ally, the phone) and not on the user's PC. Where no simulation can show a cost, say why
+and take the same single short run. Game runs go through `build_turn.py --game`, which lets one run at a time on a
+machine; `--alone` is only for the minutes in which something measures.
 
 ## Units
 
