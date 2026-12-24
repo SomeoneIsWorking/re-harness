@@ -51,7 +51,9 @@ class Frame:
     def _walk(self, actions: list) -> None:
         for action in actions:
             for event in action.events:
-                self.chunks[event.eventId] = event.chunkIndex
+                # RenderDoc adds events of its own that no call stands behind.
+                if event.chunkIndex != rd.APIEvent.NoChunk:
+                    self.chunks[event.eventId] = event.chunkIndex
             self.actions[action.eventId] = action
             self._walk(action.children)
 
