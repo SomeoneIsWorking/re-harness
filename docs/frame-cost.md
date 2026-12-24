@@ -87,8 +87,8 @@ the pass's dispatches and draws from 1:
 
 **Limits.** A replay takes less than 2 GB of graphics memory and of main memory. It does not start when less than 2 GB of
 graphics memory is free, nor when the pass needs more than the limit, and says the numbers. `extract` is the exception, as
-RenderDoc loads the whole capture: it wants 1.5 times the file's size of graphics memory free and 2.4 times of main
-memory (measured: 4.5 and 7.7 GB for a file of 3.2 GB), and refuses otherwise. RenderDoc runs without network and USB, so that
+RenderDoc loads the whole capture: it wants 1.6 times the file's size of graphics memory free and 2.4 times of main
+memory (measured: 5.0 and 7.2 GB for a file of 3.2 GB), and refuses otherwise. RenderDoc runs without network and USB, so that
 it reaches no Android device.
 
 **How it stays true to the game.** The device gets the extensions and features the game's had, the images their flags,
@@ -167,6 +167,8 @@ A replayed pass (`replay`, RX 6700 XT, 5 seconds, a made-up compute pass of 0.63
 |---|---|
 | None | +0.001 ± 0.002 ms: no difference |
 | 3 % more iterations | +0.018 ± 0.003 ms, 2.9 % |
+
+No pass of a real game's capture has been taken out and replayed yet.
 
 `uv run --no-project --with pytest pytest tools/framecost` checks the reports on made-up runs whose true costs are known,
 and the layer itself on a made-up driver whose passes take known times: with 64-bit, 36-bit and long ticks, and with what

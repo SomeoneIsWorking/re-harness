@@ -20,7 +20,7 @@ TOOLS = Path(__file__).resolve().parents[2]
 CARDS = Path("/sys/class/drm")
 PATIENCE_S = 1800
 # What RenderDoc took for a capture, as multiples of the file's size (docs/frame-cost.md).
-GRAPHICS_SHARE = 1.5
+GRAPHICS_SHARE = 1.6
 MAIN_SHARE = 2.4
 # Without these RenderDoc asks its first-start questions in a window nobody sees.
 ANSWERED = {
