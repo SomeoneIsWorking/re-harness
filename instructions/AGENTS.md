@@ -27,7 +27,8 @@ Every bug, regression or feature follows these steps in order. Skipping one is h
    No reproduction, no change.
    **Then simulate it:** write a small program that does what the game or product does at the defect
    (the same calls, threads, flags and data, through the shipping code), make it fail, and debug on
-   that, never by running the game over and over (user, 2026-12-24). It covers every kind of defect,
+   that. Running the game once or twice to gather facts is fine, running it over and over is not
+   (user, 2026-12-24). It covers every kind of defect,
    crashes and wrong output as well as cost (`perf-units`), and stays as a test. A fix proven in it
    needs no game run of its own. Where nothing smaller can show the defect, say why.
 2. **Find the owner.** `docs/codemap.md` to the module (`codemap`); read its doc and the code path
