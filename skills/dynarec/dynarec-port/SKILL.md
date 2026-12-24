@@ -35,8 +35,11 @@ All execution paths share canonical CPU state, memory, exception, and service se
   or fetched safely, recorded with reason, PC and counts. Interpreter-only mode is diagnostic, never
   the default or gameplay/performance evidence. Low-power 8/16-bit targets (NES, SNES, GBA, Amiga)
   classified so in their goals may ship an interpreter, qualified on gameplay on every host.
-- A runtime translation cache is optional disposable data keyed to guest image, runtime version,
-  host architecture and configuration.
+- Every dynarec product keeps a translation cache on the player's disk between runs, so that no start pays again for what an
+  earlier one translated; a port is not slower than a static recompilation of the same game (the user, 2026-12-24). The same goes for
+  shaders. What is kept is the blocks (or shader inputs) that were reached, translated in the background at the next start, or the
+  host code itself, keyed to guest image, runtime version, host architecture and configuration. It is made by the player's own runs,
+  can be deleted at any time and is never shipped. Example: switchport `docs/translation.md`.
 - Invalidate on self-modifying and loaded code (guest writes, overlays, bank switches, DMA,
   address-space changes, cache control) before reuse.
 - The runtime logs its work at run end (translated blocks, fallbacks by reason).
