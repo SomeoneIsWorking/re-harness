@@ -32,10 +32,23 @@ there four times per ABI, and 4 GB is a copy of android-port with dependencies b
 - android-port 736d7b7: the toolchain file with the debug levels and thin archives, the prefix all projects share
   (76 MB where it was 213 MB; `build-native-deps` returns at once when it is there), stripped libraries for Gradle.
 - `build_cache.py check` lists trees with full debug information (42 on 2026-12-24) and `lines TREE` changes one.
-- benefactor's `build/android`, first: 718 MB and 213 MB of its own dependencies became 130 MB; a clean build takes
-  2 min 17 s with 4 jobs.
+- benefactor's `build/android`: 718 MB and 213 MB of its own dependencies became 121 MB. A clean build takes 2 min 17 s
+  with 4 jobs, one without changes 24 s, compiling nothing (Gradle's project is staged again each time). On the tablet a
+  test copy opens its setup screen, and a crash made in its library resolves to functions and lines with `ndk-stack`.
+- android-port a4ed10a: CMake reads a toolchain file twice in the first configure; the flags no longer differ between
+  the first and the second one, which had made the second build compile everything.
+- target-platform's definitions keep line tables in a new RelWithDebInfo tree.
+
+## Sizes
+
+| Project | Before | After | Commit |
+|---|---|---|---|
+| benefactor | 718 MB + 213 MB dependencies | 121 MB | 7918446 |
+| opensu | arm64-v8a 4.2 GB, Gradle project (3 ABIs) 2.7 GB, sources 4.0 GB; 18 GB in all | arm64-v8a 682 MB, project (1 ABI) 354 MB, sources 38 MB; other ABIs not built yet | 98956d6e3 |
+
+The shared prefix is 76 MB per ABI and API level.
 
 ## Steps
 
-- [ ] Shown on one project: sizes, clean and no-change build times, the package starting, a crash that resolves
+- [x] Shown on one project (benefactor): sizes, clean and no-change build times, the package starting, a crash that resolves
 - [ ] The other projects, each through its agent
