@@ -82,6 +82,8 @@ description: Ship any product — a game port or an original game — through ho
   - `tools/local_release.py` in self-update makes test keys and serves packages as GitHub would, to try an update
     before any release. Benefactor's `tools/release.py` (`sign`, `update_the_previous`) and `tools/update_check.py`
     (the update driven through the game's own menu) are the example to follow.
+  - A check against the public release runs self-update's `tools/github_limit.py` first: GitHub answers 60 requests an
+    hour from one network without an account, shared by every agent here, and the tool waits for more.
   - A build for a store (Google Play) carries no updater.
 - For a macOS app that is not notarized, the README and release notes give the first start as System Settings >
   Privacy & Security > Open Anyway; right-click > Open no longer gets past the block since macOS 15.
