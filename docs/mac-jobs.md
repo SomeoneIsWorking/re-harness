@@ -8,7 +8,7 @@ The Mac (Apple silicon) runs two kinds of job for agents on Fedora: `check`, an 
 
 `mac_job.py submit <kind> <project> --commit <pushed commit> --step '<command>' --author <agent> --why <line>` prints
 the job's name; `wait`, `log`, `list` and `cancel` take it from there. The Mac clones the commit from GitHub with its
-submodules, history cut to one commit, and runs the steps in the checkout, in order, until one fails. A step is one
+history, tags and submodules (a submodule's history is cut to one commit), and runs the steps in the checkout, in order, until one fails. A step is one
 command without a shell; what needs a shell goes in a script passed with `--input` (`bash {inputs}/run.sh`).
 
 - `--beside jit-common=<commit>` checks out another repository next to the project (`x86port` needs it).
@@ -17,6 +17,7 @@ command without a shell; what needs a shell goes in a script passed with `--inpu
   Links are left out, so an `.app` comes back as a zip: `ditto -c -k --sequesterRsrc --keepParent <app> {out}/<name>.zip`.
 - A check may use local ports 18450 to 18469 for a game's control channel; no other local port is open.
 - Games run hidden and silent, started with their own flags for it.
+- Homebrew's libraries there need macOS 26, so a package for an older macOS builds its own (Benefactor does).
 - Homebrew's programs on the Mac can be used; a missing one is asked of the user's Mac session, never installed by a job.
 - Packages are signed ad hoc. The keys on the Mac are outside a job's reach.
 

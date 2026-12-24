@@ -182,11 +182,12 @@ class Worker:
 
     @staticmethod
     def _clone(project: str, commit: str) -> List[List[str]]:
-        git = ["git", "-C", project]
+        """With tags and history, which packages read their version from; old file contents stay on GitHub."""
+        git = ["git", "-C", project, "-c", "advice.detachedHead=false"]
         return [
-            ["git", "init", "-q", project],
-            [*git, "fetch", "-q", "--depth", "1", f"{OWNER_URL}/{project}.git", commit],
-            [*git, "-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD"],
+            ["git", "clone", "-q", "--filter=blob:none", "--no-checkout", f"{OWNER_URL}/{project}.git", project],
+            [*git, "fetch", "-q", "origin", commit],
+            [*git, "checkout", "-q", "--detach", commit],
             [*git, "submodule", "--quiet", "update", "--init", "--recursive", "--depth", "1"],
         ]
 
