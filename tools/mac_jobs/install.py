@@ -1,0 +1,61 @@
+"""Installs or updates the worker on the Mac: a copy of these modules, the uv jobs use, and the launchd agent.
+
+The worker runs from the copy, so a push to this repository changes nothing on the Mac until this is run there.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import plistlib
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+LABEL = "local.mac-jobs"
+ROOT = Path.home() / "mac-jobs"
+AGENT = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
+HERE = Path(__file__).resolve().parent
+START = f"import sys; sys.path.insert(0, {str(ROOT)!r}); from pathlib import Path; from mac_jobs.worker import main; main(Path({str(ROOT)!r}))"
+
+
+def launchctl(*words: str) -> int:
+    return subprocess.run(["/bin/launchctl", *words], capture_output=True).returncode
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--uninstall", action="store_true", help="stop the worker and remove its launchd agent")
+    arguments = parser.parse_args()
+    if sys.platform != "darwin":
+        parser.error("this runs on the Mac")
+    domain = f"gui/{os.getuid()}"
+    launchctl("bootout", f"{domain}/{LABEL}")
+    if arguments.uninstall:
+        AGENT.unlink(missing_ok=True)
+        print(f"removed {LABEL}; its files are still in {ROOT}")
+        return 0
+    uv = shutil.which("uv")
+    if uv is None:
+        parser.error("uv is missing: brew install uv")
+    for folder in (ROOT / "bin", ROOT / "logs", ROOT / "work"):
+        folder.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(uv, ROOT / "bin" / "uv")
+    shutil.copy2(HERE / "job.sb", ROOT / "job.sb")
+    shutil.rmtree(ROOT / "mac_jobs", ignore_errors=True)
+    shutil.copytree(HERE, ROOT / "mac_jobs", ignore=shutil.ignore_patterns("tests", "__pycache__", "install.py"))
+    log = str(ROOT / "logs" / "worker.log")
+    AGENT.write_bytes(plistlib.dumps({
+        "Label": LABEL, "ProgramArguments": ["/usr/bin/python3", "-I", "-c", START], "RunAtLoad": True,
+        "KeepAlive": True, "ThrottleInterval": 30, "ExitTimeOut": 60, "StandardOutPath": log, "StandardErrorPath": log,
+    }))
+    if launchctl("bootstrap", domain, str(AGENT)) != 0:
+        print(f"launchd refused {AGENT}", file=sys.stderr)
+        return 1
+    print(f"{LABEL} runs from {ROOT}, log {log}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

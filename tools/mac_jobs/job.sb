@@ -1,0 +1,40 @@
+;; The sandbox a job runs in on the Mac. It sees its own work area (WORK) and the worker's tool copies (TOOLS); the
+;; rest of the home folder, other volumes, shared temp folders, the keychain, the clipboard, local services, other
+;; apps and other processes are closed. Compilers and system frameworks outside /Users stay readable.
+(version 1)
+(allow default)
+
+(deny file-read* (subpath "/Users") (subpath "/Volumes") (subpath "/private/tmp") (subpath "/private/var/folders")
+                 (subpath "/private/var/tmp"))
+(allow file-read-metadata (literal "/Users") (literal (param "HOME_REAL")) (literal (param "ROOT")))
+(allow file-read* (subpath (param "WORK")) (subpath (param "TOOLS")))
+
+(deny file-write*)
+(allow file-write* (subpath (param "WORK")) (literal "/dev/null") (literal "/dev/zero") (regex #"^/dev/tty")
+                   (regex #"^/dev/fd/") (regex #"^/dev/ptmx$"))
+
+(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd")
+                  (global-name "com.apple.secd")
+                  (global-name-regex #"^com\.apple\.pasteboard")
+                  (global-name-regex #"^com\.apple\.(metadata\.mds|spotlight|corespotlight)"))
+(deny appleevent-send)
+(deny lsopen)
+(deny job-creation)
+(deny user-preference-write)
+(deny user-preference-read)
+(allow user-preference-read (preference-domain "kCFPreferencesAnyApplication"))
+(deny file-read* (subpath "/private/var/db/diagnostics") (subpath "/private/var/db/uuidtext"))
+
+;; Web downloads and name lookups only.
+(deny network-outbound)
+(allow network-outbound (remote ip "*:443") (remote ip "*:80"))
+(deny network-outbound (remote ip "localhost:*"))
+(allow network-outbound (remote unix-socket (path-literal "/private/var/run/mDNSResponder")))
+(deny network-bind)
+(deny network-inbound)
+
+(deny signal)
+(allow signal (target same-sandbox))
+(deny process-info*)
+(allow process-info* (target self))
+(allow process-info* (target same-sandbox))
