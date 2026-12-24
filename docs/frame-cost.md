@@ -161,6 +161,13 @@ seconds each):
 | D3D11 test program under Wine (DXVK), 64-bit and 32-bit | 1800 frames as 30 batches each, 2002 draws a frame for its 2000 and the presenter's; the 32-bit list explains 99.9 % of the frame |
 | 20 ms of work on the main thread | that thread limits the frame |
 
+A replayed pass (`replay`, RX 6700 XT, 5 seconds, a made-up compute pass of 0.63 ms):
+
+| Change | Reported |
+|---|---|
+| None | +0.001 ± 0.002 ms: no difference |
+| 3 % more iterations | +0.018 ± 0.003 ms, 2.9 % |
+
 `uv run --no-project --with pytest pytest tools/framecost` checks the reports on made-up runs whose true costs are known,
 and the layer itself on a made-up driver whose passes take known times: with 64-bit, 36-bit and long ticks, and with what
 a chip can lack. A made-up compute pass and a render pass are recorded with RenderDoc, taken out and replayed on Mesa's
