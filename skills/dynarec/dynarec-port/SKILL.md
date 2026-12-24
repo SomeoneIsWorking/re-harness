@@ -42,6 +42,9 @@ All execution paths share canonical CPU state, memory, exception, and service se
   - First plan: x86port `docs/plans/0003-prepared-code.md`.
 - A heavy spot is made faster by a native replacement first (the user's preference for most cases, 2026-12-24), proven against the
   guest's own code. Translator work is for waste that shows across many functions or titles, or has no single spot to replace.
+  Whether a hot spot becomes native or goes on the prepared list is the agent's decision (the user, 2026-12-24): native where the
+  function is understood and heavy enough to repay writing and proving it, prepared for the rest. A replaced function's entry
+  stays on the list only if its original is still called.
 - The interpreter is a bounded fallback, used only after the JIT reports a block cannot be compiled
   or fetched safely, recorded with reason, PC and counts. Interpreter-only mode is diagnostic, never
   the default or gameplay/performance evidence. Low-power 8/16-bit targets (NES, SNES, GBA, Amiga)
