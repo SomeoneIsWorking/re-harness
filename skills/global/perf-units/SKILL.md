@@ -40,6 +40,9 @@ machine the numbers are for (the Ally, the phone) and not on the user's PC. Wher
 and take the same single short run. Game runs go through `build_turn.py --game`, which lets one run at a time on a
 machine; `--alone` is only for the minutes in which something measures.
 
+Runs that test gameplay logic are not measuring and may take as long as their question needs, but only those that must
+run: what the code or a small test answers gets no run (user, 2026-12-24).
+
 ## Units
 
 - **CPU: user-space instructions retired**, per product thread, split by the program's own phases (per
