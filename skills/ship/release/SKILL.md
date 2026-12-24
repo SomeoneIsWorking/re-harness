@@ -31,6 +31,8 @@ description: Ship any product — a game port or an original game — through ho
     stays local, where the tree is warm.
   - The job starts by hand (`gh workflow run`), builds a pushed commit through the project's own build tool, and keeps
     ccache and dependencies in the Actions cache (10 GB per repository).
+  - Android builds there on a Linux runner and comes back unsigned: the package is signed on this PC, where the keys
+    stay, before it is installed, released or uploaded to Play.
   - Never there: game files, BIOS files, keys, signing, installed copies, and any run that needs the game. Logs and
     artifacts of a public repository are public.
 - Workflows are deterministic and least-privileged: actions pinned by SHA, downloads checksummed,
