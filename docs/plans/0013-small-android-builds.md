@@ -37,6 +37,8 @@ there four times per ABI, and 4 GB is a copy of android-port with dependencies b
   test copy opens its setup screen, and a crash made in its library resolves to functions and lines with `ndk-stack`.
 - android-port a4ed10a: CMake reads a toolchain file twice in the first configure; the flags no longer differ between
   the first and the second one, which had made the second build compile everything.
+- android-port 179b673: a tree that moves to another shared prefix looks for its libraries there; before, CMake kept
+  using the former one. The projects get it with their next pin; until then a tree is configured anew after a pin change.
 - target-platform's definitions keep line tables in a new RelWithDebInfo tree.
 
 ## Sizes
@@ -46,6 +48,7 @@ there four times per ABI, and 4 GB is a copy of android-port with dependencies b
 | benefactor | 718 MB + 213 MB dependencies | 121 MB | 7918446 |
 | opensu | arm64-v8a 4.2 GB, Gradle project (3 ABIs) 2.7 GB, sources 4.0 GB; 18 GB in all | arm64-v8a 682 MB, project (1 ABI) 354 MB, sources 38 MB; other ABIs not built yet | 98956d6e3 |
 | lf2 | 707 MB + 584 MB dependencies | 231 MB | e25acb0 |
+| xmen2 | 674 MB + 2.1 GB dependencies; Gradle's folder 640 MB | 236 MB; Gradle's folder 332 MB | ea83f903 |
 
 The shared prefix is 76 MB per ABI and API level.
 
