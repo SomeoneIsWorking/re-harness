@@ -35,6 +35,13 @@ one is missing something — extend it there and land it before the consumer tha
    untouched — required when the selection is a directory or a file whose neighbours are part of
    the install, and right when your own resolver already extracts into user data.
 
+## Read the game file in place
+
+A desktop port reads its data from the player's own ROM or disc image where it is, and never extracts a second copy of it
+to disk (the user, 2026-12-24). Setup keeps only what it makes itself (translated code, an index, changed files) and
+removes its temporary files when it ends. A missing or moved file brings the setup screen back, asking where it is.
+Self-contained small files may still be staged, as may files on platforms whose picker gives no lasting access.
+
 ## Tell the player which files are accepted
 
 Every port lists the CRC32 of each game file it accepts, with the file's edition or region, so a player can
