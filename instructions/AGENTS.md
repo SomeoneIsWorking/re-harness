@@ -25,6 +25,11 @@ Every bug, regression or feature follows these steps in order. Skipping one is h
    shows, not the one where it was noticed; iterate on that screen through its warp. In a port,
    reproduce through the dynamic scan or the test program before playing (`dynamic-scan`).
    No reproduction, no change.
+   **Then simulate it:** write a small program that does what the game or product does at the defect
+   (the same calls, threads, flags and data, through the shipping code), make it fail, and debug on
+   that, never by running the game over and over (user, 2026-12-24). It covers every kind of defect,
+   crashes and wrong output as well as cost (`perf-units`), and stays as a test. A fix proven in it
+   needs no game run of its own. Where nothing smaller can show the defect, say why.
 2. **Find the owner.** `docs/codemap.md` to the module (`codemap`); read its doc and the code path
    end to end before editing anything.
 3. **Trace to the cause.** Follow the wrong value back to where it first goes wrong; for guest
