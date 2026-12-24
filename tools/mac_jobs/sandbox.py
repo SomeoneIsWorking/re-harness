@@ -65,6 +65,9 @@ class Sandbox:
             "CCACHE_DIR": str(cache / "ccache"), "CCACHE_MAXSIZE": "1G",
             "UV_CACHE_DIR": str(cache / "uv"), "UV_PYTHON_INSTALL_DIR": str(cache / "uv-python"), "UV_NO_CONFIG": "1",
             "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0",
+            # Submodules named by an ssh address: the sandbox has web ports only.
+            "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "url.https://github.com/.insteadOf",
+            "GIT_CONFIG_VALUE_0": "git@github.com:",
             "CMAKE_BUILD_PARALLEL_LEVEL": COMPILE_JOBS, "CARGO_BUILD_JOBS": COMPILE_JOBS,
             "OMP_THREAD_LIMIT": COMPILE_JOBS, "SDL_AUDIODRIVER": "dummy",
         }
