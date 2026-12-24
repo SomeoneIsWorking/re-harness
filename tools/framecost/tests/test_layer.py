@@ -92,6 +92,11 @@ def test_a_chip_that_cannot_be_timed_is_refused_and_the_game_plays_on(
     assert not (tmp_path / "refused").exists()
 
 
+def test_the_swapchain_is_noted(play, tmp_path):
+    play()
+    assert (tmp_path / "swapchains").read_text() == "0x0 format 0 mode 0 asked 0 images 3\n"
+
+
 def test_the_swapchain_stays_as_the_game_wants_it_without_pictures(play):
     attachment, copied_from = 0x10, 0x1
     assert play()["usage"] == attachment | copied_from

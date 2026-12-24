@@ -34,7 +34,8 @@ Where the environment does not reach the game, as may happen in a launcher's con
 `~/.local/share/vulkan/implicit_layer.d`, with the library's absolute path and a `disable_environment` entry, loads the
 layer into every Vulkan program until it is removed; openSU measures Proton games that way.
 
-The layer writes `batches.jsonl` and `shaders/` there. `settings` holds one `key=value` a line; `run --set` adds one:
+The layer writes `batches.jsonl`, `shaders/` and `swapchains` there; the last says for each swapchain its size, format,
+present mode and how many images the game asked for and got. `settings` holds one `key=value` a line; `run --set` adds one:
 
 | Key | Meaning |
 |---|---|

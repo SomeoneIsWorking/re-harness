@@ -144,6 +144,11 @@ void VKAPI_CALL getQueue(VkDevice, std::uint32_t, std::uint32_t, VkQueue* got) {
     *got = as<VkQueue>(queue);
 }
 
+VkResult VKAPI_CALL swapchainImages(VkDevice, VkSwapchainKHR, std::uint32_t* count, VkImage*) {
+    *count = 3;
+    return VK_SUCCESS;
+}
+
 VkResult VKAPI_CALL createSwapchain(VkDevice, const VkSwapchainCreateInfoKHR* info,
                                     const VkAllocationCallbacks*, VkSwapchainKHR*) {
     chip.swapchainUsage = info->imageUsage;
@@ -192,6 +197,7 @@ PFN_vkVoidFunction VKAPI_CALL deviceCall(VkDevice, const char* name) {
         {"vkQueuePresentKHR", plain(present)},
         {"vkGetDeviceQueue", plain(getQueue)},
         {"vkCreateSwapchainKHR", plain(createSwapchain)},
+        {"vkGetSwapchainImagesKHR", plain(swapchainImages)},
         {"vkCreateQueryPool", plain(createPool)},
         {"vkResetQueryPoolEXT", plain(resetPool)},
         {"vkCmdWriteTimestamp", plain(writeTimestamp)},

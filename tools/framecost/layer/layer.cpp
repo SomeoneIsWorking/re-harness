@@ -50,6 +50,7 @@
     X(GetDeviceQueue)                                                                              \
     X(GetDeviceQueue2)                                                                             \
     X(CreateSwapchainKHR)                                                                          \
+    X(GetSwapchainImagesKHR)                                                                       \
     X(QueuePresentKHR)
 
 namespace frame_cost {
@@ -548,6 +549,21 @@ void VKAPI_CALL GetDeviceQueue2(VkDevice handle, const VkDeviceQueueInfo2* info,
     device.pictures->queue(*got, info->queueFamilyIndex);
 }
 
+/// Notes the swapchain in the run's folder: too few images make the chip wait for the display.
+void note(const Device& device, VkSwapchainKHR swapchain, const VkSwapchainCreateInfoKHR& asked) {
+    std::uint32_t images = 0;
+    device.next.GetSwapchainImagesKHR(device.handle, swapchain, &images, nullptr);
+    std::ofstream{device.settings.folder / "swapchains", std::ofstream::app}
+        << std::format("{}x{} format {} mode {} asked {} images {}\n", asked.imageExtent.width,
+                       asked.imageExtent.height, static_cast<int>(asked.imageFormat),
+                       static_cast<int>(asked.presentMode), asked.minImageCount, images);
+}
+
+VkResult VKAPI_CALL GetSwapchainImagesKHR(VkDevice handle, VkSwapchainKHR swapchain,
+                                          std::uint32_t* count, VkImage* images) {
+    return deviceOf(handle).next.GetSwapchainImagesKHR(handle, swapchain, count, images);
+}
+
 VkResult VKAPI_CALL CreateSwapchainKHR(VkDevice handle, const VkSwapchainCreateInfoKHR* info,
                                        const VkAllocationCallbacks* allocator,
                                        VkSwapchainKHR* made) {
@@ -557,6 +573,7 @@ VkResult VKAPI_CALL CreateSwapchainKHR(VkDevice handle, const VkSwapchainCreateI
     const VkResult result = device.next.CreateSwapchainKHR(handle, &asked, allocator, made);
     if (result == VK_SUCCESS) {
         device.pictures->swapchain(*made, asked);
+        note(device, *made, asked);
     }
     return result;
 }
