@@ -14,6 +14,7 @@ links all three into agent homes. Nothing in `tools/` reads this repo's docs.
 | `tools/codemap.py` | codemap find: definitions by name, value and comment across linked checkouts; duplicate groups |
 | `tools/catalog.py` | issue catalog: add, search, resolve `docs/issues/` entries; `check` validates issue and plan statuses and the goals and state docs |
 | `tools/model_hook.py` | Claude Code PreToolUse hook on Agent and Workflow calls: refuses Haiku |
+| `tools/rm_hook.py` | Claude Code PreToolUse hook on Bash calls: refuses an `rm` or `find -delete` whose path is wrong when a variable is empty, or is a whole root, home or working directory |
 | `tools/build_cache.py` | ccache for every C and C++ compile: settings, CMake launcher default, uncached-tree check, commit hook |
 | `tools/build_turn.py` | Starts heavy commands as soon as cores and memory are free, several at once, projects alternating; pauses them while the drive is hot; `own_turn` lets a heavy tool queue itself |
 | `tools/tidy_cache.py` | The `clang-tidy` on PATH: reuses a file's findings until something its check reads changes |

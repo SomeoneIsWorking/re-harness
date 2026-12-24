@@ -263,7 +263,8 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 - Long-lived gitignored inputs and derived assets (game data, asset drops, provisioned toolchains,
   Ghidra projects and decompiler output) live in gitignored `env-assets/` (a project with an
   established `assets/` keeps it).
-- Clean with `scratch_gc.py` or `cleanup-files`, never raw `rm` of broad paths.
+- Clean with `scratch_gc.py` or `cleanup-files`, never raw `rm` of broad paths. A path to delete is literal, or
+  its variable is written `"${NAME:?}"`, so an empty one stops the command (`rm_hook.py` refuses the rest).
 - Clearing testing artifacts and build output (inside a gitignored `build/` or `scratch/`, or the
   session scratchpad) needs no ask to the user: check what the folder holds and that no process or
   other agent is using it, then delete it. Game data, saves, keys, `env-assets/`, anything under a

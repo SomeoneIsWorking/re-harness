@@ -38,6 +38,7 @@ TOOL_NAMES = (
     "model_hook.py",
     "re_frontier.py",
     "record_hook.py",
+    "rm_hook.py",
     "scratch_gc.py",
     "tidy_cache.py",
 )

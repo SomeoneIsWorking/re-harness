@@ -53,6 +53,16 @@
           "timeout": 15
         }
       ]
+    },
+    {
+      "matcher": "Bash",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "uv run --no-project python {claude_bin}/rm_hook.py",
+          "timeout": 15
+        }
+      ]
     }
   ],
   "PostToolUse": [
