@@ -45,6 +45,7 @@ there four times per ABI, and 4 GB is a copy of android-port with dependencies b
 |---|---|---|---|
 | benefactor | 718 MB + 213 MB dependencies | 121 MB | 7918446 |
 | opensu | arm64-v8a 4.2 GB, Gradle project (3 ABIs) 2.7 GB, sources 4.0 GB; 18 GB in all | arm64-v8a 682 MB, project (1 ABI) 354 MB, sources 38 MB; other ABIs not built yet | 98956d6e3 |
+| lf2 | 707 MB + 584 MB dependencies | 231 MB | e25acb0 |
 
 The shared prefix is 76 MB per ABI and API level.
 
