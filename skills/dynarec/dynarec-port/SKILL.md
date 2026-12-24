@@ -28,9 +28,18 @@ All execution paths share canonical CPU state, memory, exception, and service se
 ## Execution policy
 
 - Ports are native/dynarec hybrids. Hand-written native overrides own recovered behaviour; all other
-  guest code runs through an on-demand JIT. No offline or install-time translation into C/C++ or
-  objects, no prebuilt translated corpus, no static seed lists. Static analysis produces only
+  guest code runs through the port's own recompiler. No translation into C/C++, nothing translated in a
+  build or a release, no executor that needs a complete list of the code. Static analysis produces only
   non-executable knowledge (symbols, types, identity, override metadata).
+- Every port on a recompiler gets a preparation phase (the user, 2026-12-24, for all ports): at setup, on the player's device and
+  from the player's own files, the same recompiler translates the code on a shipped list, with heavier optimisation for the hot part,
+  and keeps the result. The JIT runs everything that is not on the list, so a missing entry costs time and never correctness.
+  - The list (play record) is one file per game version made from our own play: addresses reached, how hot each is, facts seen such as
+    a call with one target. Code that is loaded over other code is named by image identity as well as address. It never holds code
+    or bytes of the game. Sessions merge into it; our own builds record, players' copies record nothing for us and send nothing.
+  - It shows progress, can be skipped, and is made again when the port, the game's files, the processor or a mod changes.
+  - A platform builds it after a small test without the game shows what it gains there; an interpreter core has nothing to prepare.
+  - First plan: x86port `docs/plans/0003-prepared-code.md`.
 - The interpreter is a bounded fallback, used only after the JIT reports a block cannot be compiled
   or fetched safely, recorded with reason, PC and counts. Interpreter-only mode is diagnostic, never
   the default or gameplay/performance evidence. Low-power 8/16-bit targets (NES, SNES, GBA, Amiga)
@@ -38,7 +47,7 @@ All execution paths share canonical CPU state, memory, exception, and service se
 - Every dynarec product keeps a translation cache on the player's disk between runs, so that no start pays again for what an
   earlier one translated; a port is not slower than a static recompilation of the same game (the user, 2026-12-24). The same goes for
   shaders. What is kept is the blocks (or shader inputs) that were reached, translated in the background at the next start, or the
-  host code itself, keyed to guest image, runtime version, host architecture and configuration. It is made by the player's own runs,
+  host code itself, keyed to guest image, runtime version, host architecture and configuration. It is made on the player's device,
   can be deleted at any time and is never shipped. Example: switchport `docs/translation.md`.
 - Invalidate on self-modifying and loaded code (guest writes, overlays, bank switches, DMA,
   address-space changes, cache control) before reuse.
