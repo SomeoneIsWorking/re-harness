@@ -66,7 +66,10 @@ description: Ship any product — a game port or an original game — through ho
     downloaded from GitHub is never signed this way. Hosted and local files may be in one release.
   - Built on another of the user's Linux computers, a file comes here with `release_signing.py fetch COMPUTER FILE
     FOLDER`, which also takes the record its build left there; `sign --checkout REPO` then reads the tag in the
-    repository here. Neither the signed list nor any public text says which computer it was.
+    repository here. A Mac, which this PC cannot reach, sends its package instead: `state FILE --ssh-key KEY` there signs
+    the record with the Mac's key for build records, and `receive mac FILE` here takes the package when that signature
+    fits `~/.config/port-signing/mac.builder`. The key signs nothing else, stays on the Mac and is in no
+    authorized_keys. The record names folders of the Mac, so it is never published. Neither the signed list nor any public text says which computer it was.
   - A release tool that does all this: Benefactor's `tools/release.py` and `tools/release_build.py`. It commits the
     version, clones that commit with the shared code at its pins, builds in the clone (`--builder`, `--through` for
     another computer), plays exactly those files, and only then pushes and tags; a failure takes the commit back.
