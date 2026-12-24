@@ -3,14 +3,20 @@
 
     build_cache.py install          write the ccache settings, make ccache CMake's default launcher and put the
                                     clang-tidy cache (tidy_cache.py) before the real clang-tidy on PATH
-    build_cache.py check [DIR]      list the CMake trees below DIR whose compiles skip the cache
+    build_cache.py check [DIR]      list the CMake trees below DIR whose compiles skip the cache, and those that keep
+                                    full debug information
     build_cache.py adopt TREE...    make build trees compile through the cache from their next build on
+    build_cache.py lines TREE...    make build trees keep functions and lines only from their next build on
     build_cache.py hook             Claude Code PreToolUse hook: refuse a commit from a repo with such a tree
 
 CMake reads the launcher from the environment for whichever compiler a build names, toolchain files
 included. `install` sets it for user services and every zsh. A build can still switch it off, so the
 hook looks at the configured trees. It ignores trees last built before `install`; `check` lists them all.
-`check` exits 1 when it finds one. Standard library only.
+`check` exits 1 when it finds an uncached one.
+
+Full debug information, CMake's default for RelWithDebInfo, is most of a tree's size and of the cache's. Functions and
+lines are enough for a crash's stack; a tree for a debugger stays as it is. A project sets the flags itself so that a
+new tree has them; an Android tree gets them from android-port's toolchain file. Standard library only.
 """
 import argparse
 import json
@@ -101,6 +107,26 @@ def uncached_languages(tree):
     return result
 
 
+def full_debug_flags(tree):
+    """The cache entries of this tree's build type that ask for full debug information, with lines only instead."""
+    cache = (tree / "CMakeCache.txt").read_text(errors="replace")
+    build_type = re.search(r"^CMAKE_BUILD_TYPE:\w+=(\w+)$", cache, re.MULTILINE)
+    if not build_type or build_type.group(1) == "Debug":
+        return {}
+    result = {}
+    for language in LANGUAGES:
+        name = f"CMAKE_{language}_FLAGS_{build_type.group(1).upper()}"
+        entry = re.search(rf"^{name}:\w+=(.*)$", cache, re.MULTILINE)
+        flags = entry.group(1).split() if entry else []
+        found = next(tree.glob(f"CMakeFiles/*/CMake{language}Compiler.cmake"), None)
+        if "-g" not in flags or not found:
+            continue
+        clang = re.search(rf'^set\(CMAKE_{language}_COMPILER_ID "(Apple)?Clang"', found.read_text(), re.MULTILINE)
+        lines = "-gline-tables-only" if clang else "-g1"
+        result[name] = " ".join(lines if flag == "-g" else flag for flag in flags)
+    return result
+
+
 def last_built(tree):
     return max((tree / name).stat().st_mtime for name in ("CMakeCache.txt", ".ninja_log", "Makefile")
                if (tree / name).exists())
@@ -115,11 +141,15 @@ def check(root):
     found = uncached_trees(root, 8)
     for tree, languages in found:
         print(f"UNCACHED {tree} ({', '.join(languages)})")
-    print(f"{len(found)} build tree(s) skip the cache")
+    heavy = [tree for tree in trees(root, 8) if full_debug_flags(tree)]
+    for tree in heavy:
+        print(f"FULL DEBUG {tree}")
+    print(f"{len(found)} build tree(s) skip the cache, {len(heavy)} keep full debug information")
     return 1 if found else 0
 
 
-def adopt(selected):
+def set_entries(selected, entries, outcome):
+    """Write the cache entries `entries(tree)` gives into each tree."""
     # Only the cache entry changes here: a configure needs the tree's own environment (a container, a PATH), and one
     # that fails can delete the cache. build.ninja and Makefiles depend on the cache, so the next build reconfigures.
     for tree in selected:
@@ -127,12 +157,28 @@ def adopt(selected):
         if not cache.is_file():
             print(f"{tree} has no CMakeCache.txt", file=sys.stderr)
             return 1
-        kept = [line for line in cache.read_text(errors="surrogateescape").splitlines()
-                if line.partition(":")[0] not in LAUNCHER_VARIABLES]
-        kept += [f"{name}:STRING={value}" for name, value in LAUNCHER_VARIABLES.items()]
-        cache.write_text("\n".join(kept) + "\n", errors="surrogateescape")
-        print(f"ADOPTED {tree}; its next build reconfigures and compiles through the cache")
+        values = entries(tree)
+        lines = cache.read_text(errors="surrogateescape").splitlines()
+        # An entry is replaced where it stands: CMake refuses a file whose comment lost its entry.
+        missing = dict(values)
+        for number, line in enumerate(lines):
+            name = line.partition(":")[0]
+            if name in values:
+                lines[number] = f"{name}:STRING={values[name]}"
+                missing.pop(name, None)
+        lines += [f"{name}:STRING={value}" for name, value in missing.items()]
+        cache.write_text("\n".join(lines) + "\n", errors="surrogateescape")
+        print(f"{tree}: {outcome if values else 'nothing to change'}")
     return 0
+
+
+def adopt(selected):
+    return set_entries(selected, lambda tree: LAUNCHER_VARIABLES,
+                       "its next build reconfigures and compiles through the cache")
+
+
+def keep_lines(selected):
+    return set_entries(selected, full_debug_flags, "its next build compiles everything again, with line tables only")
 
 
 def hook(home):
@@ -164,6 +210,8 @@ def main(argv=None):
     checker.add_argument("directory", type=Path, nargs="?", default=Path.cwd())
     adopter = commands.add_parser("adopt", help="set the launcher in the trees' CMake caches")
     adopter.add_argument("tree", type=Path, nargs="+")
+    lighter = commands.add_parser("lines", help="keep line tables instead of full debug information in the trees")
+    lighter.add_argument("tree", type=Path, nargs="+")
     commands.add_parser("hook", help="read a hook event on stdin, print a refusal or nothing")
     args = parser.parse_args(argv)
     if args.command == "install":
@@ -172,6 +220,8 @@ def main(argv=None):
         return check(args.directory.resolve())
     if args.command == "adopt":
         return adopt(args.tree)
+    if args.command == "lines":
+        return keep_lines(args.tree)
     return hook(Path.home())
 
 

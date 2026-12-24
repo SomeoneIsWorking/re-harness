@@ -27,6 +27,14 @@ there four times per ABI, and 4 GB is a copy of android-port with dependencies b
    sources and objects.
 5. The same check for Linux and Windows builds and for ccache.
 
+## Built
+
+- android-port 736d7b7: the toolchain file with the debug levels and thin archives, the prefix all projects share
+  (76 MB where it was 213 MB; `build-native-deps` returns at once when it is there), stripped libraries for Gradle.
+- `build_cache.py check` lists trees with full debug information (42 on 2026-12-24) and `lines TREE` changes one.
+- benefactor's `build/android`, first: 718 MB and 213 MB of its own dependencies became 130 MB; a clean build takes
+  2 min 17 s with 4 jobs.
+
 ## Steps
 
 - [ ] Shown on one project: sizes, clean and no-change build times, the package starting, a crash that resolves

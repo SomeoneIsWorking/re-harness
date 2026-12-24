@@ -288,6 +288,11 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 - Every C and C++ compile goes through ccache, whichever compiler, toolchain file or container runs it.
   `build_cache.py install` makes that the default and its hook refuses a commit from a repo with a
   tree that skips the cache; never unset or empty the launcher.
+- A build keeps functions and lines only as debug information (`-gline-tables-only`, GCC `-g1`; `-gz=zstd` on Linux and
+  Android), enough for a crash's stack; full information is for the one tree a debugger is on. CMake's default is full,
+  so the project sets the flags. Android builds use android-port's `cmake/android.toolchain.cmake`, which also makes
+  thin static libraries, and its shared dependency prefix; Gradle gets the stripped library. `build_cache.py check`
+  lists the trees with full information, `build_cache.py lines TREE` changes one (user, 2026-12-24).
 - One build tree per purpose (`build/agent`, `build/player`), never one per task.
 - Third-party dependencies are built once per revision and toolchain into a shared prefix outside
   the repo and consumed through `find_package`; a build tree holds only its own project's objects.

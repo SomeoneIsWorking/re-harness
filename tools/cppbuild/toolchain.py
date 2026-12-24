@@ -153,8 +153,9 @@ def select(platform: str, profile: str, target_platform: Path | None, store, has
     else:
         if "ANDROID_ABI" not in values:
             raise Refused("an Android build needs a target-platform dependency")
-        # <ndk>/build/cmake/android.toolchain.cmake
-        programs = Path(values["CMAKE_TOOLCHAIN_FILE"]).parents[2] / "toolchains/llvm/prebuilt/linux-x86_64"
+        # Without ANDROID_PORT_NDK the toolchain file is <ndk>/build/cmake/android.toolchain.cmake.
+        ndk = Path(values.get("ANDROID_PORT_NDK") or Path(values["CMAKE_TOOLCHAIN_FILE"]).parents[2])
+        programs = ndk / "toolchains/llvm/prebuilt/linux-x86_64"
         c, cxx, archiver = (str(programs / "bin" / name) for name in ("clang", "clang++", "llvm-ar"))
         target = [f"--target=aarch64-none-linux-{values['ANDROID_PLATFORM'].replace('-', '')}",
                   f"--sysroot={programs / 'sysroot'}"]
