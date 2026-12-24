@@ -19,11 +19,20 @@ description: Ship any product — a game port or an original game — through ho
   with the static analyzer, which everyday checks leave out, over what changed since the last tag. The project's
   release tool calls it, so that no one has to remember it.
 - Where each platform builds:
-  - Linux and Windows on the user's own Linux machines (the user-records devices file names them), never on
-    hosted CI. Windows is cross-compiled with llvm-mingw (Clang for the MinGW
-    target) and smoke-tested under Wine before it ships.
+  - Linux and Windows on the user's own Linux machines (the user-records devices file names them), or on
+    hosted runners when those machines are overloaded (next point). Windows is cross-compiled with
+    llvm-mingw (Clang for the MinGW target) and smoke-tested under Wine before it ships.
   - macOS on the user's Mac when it can be reached (a session there, or a queue its worker pulls), and on
     a hosted macOS runner only when it cannot.
+- Hosted runners take a build when the user's machines are overloaded or the queue is long (the user, 2026-12-24).
+  Standard runners are free without a minute limit for public repositories, 20 jobs at once over the whole account, 5 of
+  them macOS; a private repository spends paid minutes, so its builds stay local.
+  - Fit for it: release packages, a clean build for another platform, long checks that need no game. A small rebuild
+    stays local, where the tree is warm.
+  - The job starts by hand (`gh workflow run`), builds a pushed commit through the project's own build tool, and keeps
+    ccache and dependencies in the Actions cache (10 GB per repository).
+  - Never there: game files, BIOS files, keys, signing, installed copies, and any run that needs the game. Logs and
+    artifacts of a public repository are public.
 - Workflows are deterministic and least-privileged: actions pinned by SHA, downloads checksummed,
   explicit timeouts and permissions, optional caches. No green placeholder jobs.
 
