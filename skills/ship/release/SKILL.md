@@ -46,6 +46,10 @@ description: Ship any product — a game port or an original game — through ho
   `ditto` loses, so the updated app does not verify (LF2 v0.7.0's update failed this way, for one text file). The
   build on the Mac runs self-update's `tools/mac_package.py ZIP` on the finished ZIP: it refuses such a file, unpacks
   with plain `unzip` and runs `codesign --verify --deep --strict`. `release_signing.py sign` refuses such a file too.
+- An AppImage with the updater exports none of OpenSSL's or LibreSSL's names without a version: the system's libcurl
+  runs into them and the program crashes at the first secure request (Zelda3D: Revamped, from its Azahar library).
+  Hide them or give them a version of their own. `release_signing.py sign` refuses such a package, and self-update's
+  `tools/linux_package.py FILE` tells at build time. Try one check against the real GitHub too: plain http hides this.
 - The user gets no GitHub notice for a release of their own (the user, 2026-12-23), so a release is never created or
   published by the workflow's token (`github-actions[bot]`, which notifies every watcher). The agent creates it as the
   user, as a draft, before it pushes the tag: `gh release create <tag> --draft --title ... --notes-file ...`; the workflow only
