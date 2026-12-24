@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 from dataclasses import dataclass
@@ -15,6 +16,7 @@ START_LOAD = float(os.cpu_count() or 4)
 WARM = 1  # NSProcessInfoThermalStateFair
 START_MEMORY = 30  # percent available; a job may take 19
 PRESSURE_CRITICAL = 4
+LOW_BATTERY = 40  # percent
 THERMAL_SCRIPT = 'ObjC.import("Foundation"); $.NSProcessInfo.processInfo.thermalState'
 
 
@@ -25,6 +27,7 @@ def _output(*argv: str) -> str:
 @dataclass(frozen=True)
 class Condition:
     mains: bool
+    battery: int
     thermal: int
     pressure: int
     memory: int
@@ -33,8 +36,11 @@ class Condition:
 
     @staticmethod
     def read(folder: Path) -> "Condition":
+        power = _output("/usr/bin/pmset", "-g", "batt")
+        charge = re.search(r"(\d+)%", power)
         return Condition(
-            mains="'AC Power'" in _output("/usr/bin/pmset", "-g", "batt"),
+            mains="'AC Power'" in power,
+            battery=int(charge[1]) if charge else 0,
             thermal=int(_output("/usr/bin/osascript", "-l", "JavaScript", "-e", THERMAL_SCRIPT)),
             pressure=int(_output("/usr/sbin/sysctl", "-n", "kern.memorystatus_vm_pressure_level")),
             memory=int(_output("/usr/sbin/sysctl", "-n", "kern.memorystatus_level")),
@@ -47,8 +53,8 @@ class Condition:
         return f"less than {FREE_DISK // GB} GB of disk is free" if self.free < FREE_DISK else None
 
     def pauses(self) -> Optional[str]:
-        if not self.mains:
-            return "the Mac is on battery"
+        if not self.mains and self.battery < LOW_BATTERY:
+            return f"the battery is low ({self.battery}%)"
         if self.thermal > WARM:
             return "the Mac is hot"
         if self.pressure >= PRESSURE_CRITICAL:

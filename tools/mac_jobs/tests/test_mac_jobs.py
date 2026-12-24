@@ -11,12 +11,23 @@ import time
 import unittest
 from pathlib import Path
 
+from mac_jobs.machine import Condition
 from mac_jobs.processes import ProcessTree
 from mac_jobs.results import take
 from mac_jobs.spec import Refused, parse
 
 GOOD = {"kind": "check", "project": "xmen2", "commit": "a" * 40, "author": "xmen2", "why": "test",
         "steps": [["bash", "{inputs}/run.sh"]]}
+
+
+class ConditionTest(unittest.TestCase):
+    def test_battery(self) -> None:
+        def power(mains: bool, battery: int) -> Condition:
+            return Condition(mains=mains, battery=battery, thermal=0, pressure=1, memory=50, free=10**12, load=0.0)
+
+        self.assertIsNone(power(False, 80).holds())
+        self.assertIsNone(power(True, 10).holds())
+        self.assertIn("39%", power(False, 39).holds() or "")
 
 
 class SpecTest(unittest.TestCase):

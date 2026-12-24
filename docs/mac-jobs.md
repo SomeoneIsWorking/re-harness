@@ -27,8 +27,8 @@ says why. Jobs older than a week are removed from the queue at the next submit.
 ## Limits
 
 One job at a time, 3 GB of memory for all its processes, 5 GB of files with the game counted in, 2 hours, 4 compile jobs.
-A job starts only while the Mac has mains power, is not hot or busy, has 30% of its memory available and keeps 20 GB of
-disk free. On battery, when hot or critically short of memory it pauses and goes on later; paused time is not counted.
+A job starts only while the Mac is plugged in or has at least 40% battery, is not hot or busy, has 30% of its memory available and keeps 20 GB of
+disk free. On battery below 40%, when hot or critically short of memory it pauses and goes on later; paused time is not counted.
 Speeds and cycle counts are not comparable between runs, since the user works on the Mac meanwhile; instruction counts are.
 
 ## How it works
