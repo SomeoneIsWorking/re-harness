@@ -49,6 +49,7 @@ there four times per ABI, and 4 GB is a copy of android-port with dependencies b
 | opensu | arm64-v8a 4.2 GB, Gradle project (3 ABIs) 2.7 GB, sources 4.0 GB; 18 GB in all | arm64-v8a 682 MB, project (1 ABI) 354 MB, sources 38 MB; other ABIs not built yet | 98956d6e3 |
 | lf2 | 707 MB + 584 MB dependencies | 231 MB | e25acb0 |
 | xmen2 | 674 MB + 2.1 GB dependencies; Gradle's folder 640 MB | 236 MB; Gradle's folder 332 MB | ea83f903 |
+| psxport | 247 MB (Tomba, an old tree) | none; pins target-platform 4f5a65c, no Android or Windows package built with it yet | |
 
 The shared prefix is 76 MB per ABI and API level.
 
