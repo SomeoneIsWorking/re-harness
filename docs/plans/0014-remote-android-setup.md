@@ -1,0 +1,24 @@
+# 0014: set a game up on Android from the computer
+
+Status: in progress (2026-12-25). Owner: the ffa agent for the shared part, then each port's agent.
+
+**Request (user, 2026-12-25, for every port):** agents have to be able to set a game up on the phone from the computer, game
+files included, with nobody touching its screen.
+
+**Design:** a tool installs the APK and pushes the game file over adb into the app's own shared folder,
+`/sdcard/Android/data/<package>/files/`, under one fixed name. An app that has no game yet looks there at its start, checks
+the file with the setup screen's own rules, takes it over and deletes the pushed one, so its absence shows the computer that
+it was taken. A refused file stays and the setup screen says why. No new permission; players see nothing of it. Large games
+are moved or read in place rather than held twice.
+
+**Steps**
+1. ffa: prove it on a fresh install on the tablet.
+2. Move the tool and the app's side into `shared/android-port` (and `shared/setup-ui` where the setup screen owns the
+   rules); a port gives only its package, file names and check. Describe it in the `android` and `first-run-setup` skills.
+3. Take it up with each port's next Android build: X-Men Legends II, Zelda 3D, Borderlands 2, LF2 and Benefactor where
+   game files are needed.
+
+**Done when** each of those ports was set up on a fresh install by its tool alone.
+
+**Also check in each SDL port:** a resizable window without `SDL_HINT_ORIENTATIONS` lets SDL ask Android for any
+orientation, over the manifest's landscape (seen in ffa on the phone). X-Men Legends II sets the hint.
