@@ -267,17 +267,22 @@ class Run:
                  "queue", "!", "film."]
         with (self.folder / "film.log").open("wb") as log:
             recorder = subprocess.Popen(words, env=self.environment(), stdin=subprocess.DEVNULL, stdout=log, stderr=log)
-            try:
-                recorder.wait(seconds)
-            except subprocess.TimeoutExpired:
-                recorder.send_signal(signal.SIGINT)
+            # The second interrupt ends one that got no picture to finish with. Killed, a recorder can take Gamescope with
+            # it, which then paints into a picture that is gone (radv, Gamescope 3.16.31).
+            interrupts = 0
+            for patience in (seconds, 20, 5):
                 try:
-                    recorder.wait(20)
+                    recorder.wait(patience)
+                    break
                 except subprocess.TimeoutExpired:
-                    recorder.kill()
-                    recorder.wait()
-                    out.unlink(missing_ok=True)
-                    fail("nothing was filmed: the screen did not change once. Start the film before what it is to show")
+                    recorder.send_signal(signal.SIGINT)
+                    interrupts += 1
+            if recorder.poll() is None:
+                recorder.kill()
+                recorder.wait()
+            if interrupts > 1:
+                out.unlink(missing_ok=True)
+                fail("nothing was filmed: the screen did not change once. Start the film before what it is to show")
         if not out.exists() or out.stat().st_size == 0:
             fail(f"nothing was filmed; see {self.folder / 'film.log'}")
 
