@@ -1,6 +1,7 @@
 // One Vulkan device without a window, with the features the game's device had.
 #pragma once
 
+#include <bit>
 #include <cstdint>
 #include <stdexcept>
 #include <string>
@@ -124,6 +125,12 @@ class Device {
     [[nodiscard]] const VkPhysicalDeviceMemoryProperties& memory() const noexcept {
         return memory_;
     }
+    /// Whether a compute shader may ask for `size` threads run as one.
+    [[nodiscard]] bool offersSubgroup(std::uint32_t size) const noexcept {
+        return size >= subgroups_.minSubgroupSize && size <= subgroups_.maxSubgroupSize &&
+               std::has_single_bit(size) &&
+               (subgroups_.requiredSubgroupSizeStages & VK_SHADER_STAGE_COMPUTE_BIT) != 0;
+    }
 
     DeviceCalls vk;
 
@@ -140,6 +147,7 @@ class Device {
     std::uint32_t family_{0};
     VkPhysicalDeviceProperties properties_{};
     VkPhysicalDeviceMemoryProperties memory_{};
+    VkPhysicalDeviceSubgroupSizeControlProperties subgroups_{};
     Chip chip_;
 };
 

@@ -118,7 +118,7 @@ def arguments() -> argparse.Namespace:
         action="append",
         default=[],
         metavar="KEY=VALUE",
-        help="another change of B: skip=HASH, groups=PLACE:X,Y,Z, "
+        help="another change of B: skip=HASH, subgroup=HASH:SIZE, groups=PLACE:X,Y,Z, "
         "value=PLACE:SET.BINDING+BYTE:f32:NUMBER, push=PLACE:+BYTE:u32:NUMBER",
     )
     again.add_argument("--seconds", type=float, default=5, help="how long to measure (default 5)")

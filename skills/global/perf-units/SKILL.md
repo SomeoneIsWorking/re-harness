@@ -126,7 +126,7 @@ One pass of a RenderDoc capture is measured without the game, which is the simul
 
 ```text
 frame_cost.py extract CAPTURE --list                                             the frame's passes, once per capture
-frame_cost.py extract CAPTURE --pass "compute HASH" --out PASS                   needs room for the whole capture
+frame_cost.py extract CAPTURE --pass "compute HASH" --out PASS                   a minute; needs room for the game's images on the card
 frame_cost.py replay PASS --out RUN --replace HASH:FILE.spv                      seconds, under 2 GB: B against A
 ```
 

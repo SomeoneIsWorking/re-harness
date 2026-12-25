@@ -86,6 +86,12 @@ void Device::choose(const DeviceWish& wish) {
     }
     reinterpret_cast<PFN_vkGetPhysicalDeviceMemoryProperties>(
         call("vkGetPhysicalDeviceMemoryProperties"))(physical_, &memory_);
+    subgroups_.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_PROPERTIES;
+    VkPhysicalDeviceProperties2 more{};
+    more.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
+    more.pNext = &subgroups_;
+    reinterpret_cast<PFN_vkGetPhysicalDeviceProperties2>(call("vkGetPhysicalDeviceProperties2"))(
+        physical_, &more);
 
     const auto families = reinterpret_cast<PFN_vkGetPhysicalDeviceQueueFamilyProperties>(
         call("vkGetPhysicalDeviceQueueFamilyProperties"));

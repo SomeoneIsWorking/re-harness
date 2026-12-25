@@ -21,6 +21,11 @@ else()
   find_package(VulkanHeaders REQUIRED CONFIG)
   target_link_libraries(frame_cost PRIVATE Vulkan::Headers)
 
+  # Keeps the contents of a capture on the graphics card while a pass is taken out of it.
+  add_library(uploads_on_card MODULE EXCLUDE_FROM_ALL uploads_on_card.cpp)
+  target_compile_options(uploads_on_card PRIVATE -Wall -Wextra -Wpedantic -Werror)
+  target_link_libraries(uploads_on_card PRIVATE Vulkan::Headers)
+
   # A made-up driver whose passes cost known times (../tests/test_layer.py).
   add_executable(stand_in EXCLUDE_FROM_ALL stand_in.cpp sensors.cpp)
   target_compile_options(stand_in PRIVATE -Wall -Wextra -Wpedantic -Werror)

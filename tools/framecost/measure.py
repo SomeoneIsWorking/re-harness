@@ -24,6 +24,8 @@ LAYER = "VK_LAYER_reharness_frame_cost"
 LIBRARY = "libframe_cost.so"
 IMAGE = "frame-cost-32"
 COMPILE_CACHE = Path.home() / ".cache" / IMAGE / "ccache"
+UPLOADS = "uploads_on_card"
+UPLOADS_LAYER = "VK_LAYER_reharness_uploads_on_card"
 # Linux keeps this much of a program's name.
 NAME_LENGTH = 15
 NEEDS = (
@@ -61,6 +63,15 @@ def build(target: str = "frame_cost") -> Path:
     return BUILD
 
 
+def build_uploads() -> dict[str, str]:
+    """Builds what changed of the layer that keeps a capture's contents on the card; what loads it."""
+    _build(BUILD, ["-DCMAKE_CXX_COMPILER=clang++"], UPLOADS, NEEDS)
+    folder = BUILD / UPLOADS
+    folder.mkdir(exist_ok=True)
+    manifest(folder / f"{UPLOADS}.json", f"../lib{UPLOADS}.so", "64", UPLOADS_LAYER)
+    return {"VK_LAYER_PATH": str(folder), "VK_INSTANCE_LAYERS": UPLOADS_LAYER}
+
+
 def build_replayer() -> Path:
     """Builds what changed of the replayer of single passes; the program."""
     _build(REPLAYER_BUILD, ["-DCMAKE_CXX_COMPILER=clang++"], REPLAYER, NEEDS, REPLAYER_SOURCE)
@@ -95,9 +106,9 @@ def build32() -> bool:
     return True
 
 
-def manifest(file: Path, library: str, bits: str) -> None:
+def manifest(file: Path, library: str, bits: str, name: str = LAYER) -> None:
     told = json.loads(MANIFEST.read_text())
-    told["layer"] |= {"library_path": f"./{library}", "library_arch": bits}
+    told["layer"] |= {"name": name, "library_path": f"./{library}", "library_arch": bits}
     file.write_text(json.dumps(told, indent=2) + "\n")
 
 

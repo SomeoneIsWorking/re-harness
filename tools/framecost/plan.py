@@ -28,6 +28,7 @@ BUFFERS = (6, 7)
 CAPTURE_IMAGE, CAPTURE_SAMPLER = 0x10000, 0x8
 VULKAN_12, VULKAN_13 = "VkPhysicalDeviceVulkan12Features", "VkPhysicalDeviceVulkan13Features"
 HOST_QUERY_RESET = ("VkPhysicalDeviceHostQueryResetFeatures", 1000261000)
+SUBGROUP_SIZE = ("VkPhysicalDeviceSubgroupSizeControlFeatures", 1000225002)
 DYNAMIC_RENDERING = ("VkPhysicalDeviceDynamicRenderingFeatures", 1000044003)
 TYPES = {
     "f32": ("<f", float),
@@ -42,6 +43,8 @@ class Changes:
 
     replaced: dict[str, Path] = field(default_factory=dict)
     skipped: set[str] = field(default_factory=set)
+    # How many threads the chip runs as one, by shader.
+    subgroups: dict[str, int] = field(default_factory=dict)
     groups: dict[int, tuple[int, int, int]] = field(default_factory=dict)
     # Place, set and binding, or None for the push constants, byte offset, new bytes.
     values: list[tuple[int, tuple[int, int] | None, int, bytes]] = field(default_factory=list)
@@ -60,7 +63,7 @@ class Changes:
                 found._set(key, value)
             except (ValueError, KeyError, struct.error):
                 raise Refused(
-                    f"--set {one}: a replay knows skip=HASH, groups=PLACE:X,Y,Z, "
+                    f"--set {one}: a replay knows skip=HASH, subgroup=HASH:SIZE, groups=PLACE:X,Y,Z, "
                     "value=PLACE:SET.BINDING+BYTE:f32|u32|i32:NUMBER and push=PLACE:+BYTE:TYPE:NUMBER"
                 ) from None
         return found
@@ -68,6 +71,9 @@ class Changes:
     def _set(self, key: str, value: str) -> None:
         if key == "skip":
             self.skipped.add(value.removeprefix("compute ").strip())
+        elif key == "subgroup":
+            name, _, size = value.removeprefix("compute ").partition(":")
+            self.subgroups[name.strip()] = int(size)
         elif key == "groups":
             place, _, counts = value.partition(":")
             x, y, z = map(int, counts.split(","))
@@ -86,10 +92,14 @@ class Changes:
         else:
             raise KeyError(key)
 
+    def shaders(self) -> set[str]:
+        """Those whose pipelines B builds anew."""
+        return self.replaced.keys() | self.subgroups.keys()
+
     def check(self, steps: list[dict]) -> None:
         shaders = {name for step in steps for name in shaders_of(step)}
         works = sum(step["kind"] in ("dispatch", "draw") for step in steps)
-        for name in [*self.replaced, *self.skipped]:
+        for name in [*self.replaced, *self.skipped, *self.subgroups]:
             if name not in shaders:
                 raise Refused(f"the pass has no shader {name}; it has {', '.join(sorted(shaders))}")
         for place in [*self.groups, *(value[0] for value in self.values)]:
@@ -143,6 +153,8 @@ class Plan:
         # The timing resets its timestamps from the processor; draws need no render pass object.
         self._enable(features, VULKAN_12, HOST_QUERY_RESET, "hostQueryReset")
         self._enable(features, VULKAN_13, DYNAMIC_RENDERING, "dynamicRendering")
+        if self.changes.subgroups:
+            self._enable(features, VULKAN_13, SUBGROUP_SIZE, "subgroupSizeControl")
         for one in features.values():
             self.line("features", one["type"], len(one["enabled"]), *one["enabled"].values())
 
@@ -242,10 +254,13 @@ class Plan:
             )  # fmt: skip
             files = {stage["hash"]: f"pass/shaders/{stage['hash']}.spv" for stage in stages}
             self._pipeline(number, number, pipeline, files)
-            replaced = files.keys() & self.changes.replaced.keys()
-            if replaced:
+            if files.keys() & self.changes.shaders():
+                replaced = files.keys() & self.changes.replaced.keys()
                 own = {n: self._own_shader(self.changes.replaced[n], pipeline) for n in replaced}
-                self._pipeline(self._replacement(number), number, pipeline, files | own)
+                sizes = self.changes.subgroups
+                sized = [s | {"subgroup": sizes.get(s["hash"], s["subgroup"])} for s in stages]
+                changed = pipeline | {"stages": sized}
+                self._pipeline(self._replacement(number), number, changed, files | own)
 
     def _pipeline(self, number: int, layout: int, held: dict, files: dict[str, str]) -> None:
         stages = [self._stage(stage, files[stage["hash"]]) for stage in held["stages"]]
@@ -383,7 +398,7 @@ class Plan:
         if push:
             self.line("push", push.hex())
         pipeline = step["pipeline"]
-        if changes.replaced.keys() & set(shaders_of(step)):
+        if changes.shaders() & set(shaders_of(step)):
             pipeline = self._replacement(pipeline)
         if step["kind"] == "draw":
             if place in changes.groups:

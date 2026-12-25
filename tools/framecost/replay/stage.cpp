@@ -40,6 +40,9 @@ Stage::Stage(const Device& device, const StagePlan& plan, const std::filesystem:
         info_.pSpecializationInfo = &specialization_;
     }
     if (plan.subgroup != 0) {
+        if (plan.stage == VK_SHADER_STAGE_COMPUTE_BIT && !device.offersSubgroup(plan.subgroup)) {
+            throw Refusal{std::format("the chip does not run {} threads as one", plan.subgroup)};
+        }
         subgroup_.sType =
             VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_REQUIRED_SUBGROUP_SIZE_CREATE_INFO;
         subgroup_.requiredSubgroupSize = plan.subgroup;

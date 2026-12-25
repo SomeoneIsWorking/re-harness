@@ -349,6 +349,20 @@ def test_values_and_groups_of_b_can_be_set(kept, tmp_path):
     assert (out / "A/image2.bin").read_bytes() == (kept / "after/image2.bin").read_bytes()
 
 
+def test_b_can_run_its_threads_in_groups_of_another_size(kept, tmp_path):
+    name = replay.load(kept)["steps"][0]["shader"]
+    sizes = []
+    for size in (4, 8, 16, 32, 64, 128):
+        try:
+            said, _ = replayed(kept, tmp_path / str(size), f"subgroup={name}:{size}")
+        except Refused as why:
+            assert f"does not run {size} threads as one" in str(why)
+        else:
+            assert said.count("the same as the capture's, byte for byte") == 2
+            sizes.append(size)
+    assert sizes
+
+
 def test_a_shader_of_b_can_be_left_out(kept, tmp_path):
     _, out = replayed(kept, tmp_path, f"skip={replay.load(kept)['steps'][1]['shader']}")
     assert struct.unpack("<3I", (out / "B/buffer1.bin").read_bytes()[:12]) == (1, 2, 3)
@@ -470,11 +484,10 @@ def test_a_render_pass_is_taken_out_of_a_capture(drawn, tmp_path):
     assert said.count("the same as the capture's, byte for byte") == 2
 
 
-def test_a_capture_too_large_for_the_free_memory_is_refused(tmp_path, monkeypatch):
-    capture = tmp_path / "large.rdc"
-    with capture.open("wb") as file:
-        file.truncate(3_000_000_000)
+def test_contents_go_to_main_memory_when_the_card_is_full_and_nowhere_when_both_are(monkeypatch):
     monkeypatch.setattr(extract, "free_graphics", lambda: 8_000_000_000)
     monkeypatch.setattr(extract, "free_main", lambda: 5_000_000_000)
-    with pytest.raises(Refused, match=r"7\.2 GB of main memory.*5\.0 GB are free"):
-        extract.check_room(capture)
+    assert extract.contents_on_card(4_000_000_000, 2_500_000_000)
+    assert not extract.contents_on_card(6_000_000_000, 2_500_000_000)
+    with pytest.raises(Refused, match=r"4\.6 GB more of either; 8\.0 GB and 5\.0 GB are free"):
+        extract.contents_on_card(6_000_000_000, 4_600_000_000)

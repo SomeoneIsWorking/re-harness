@@ -16,6 +16,7 @@ import renderdoc as rd  # noqa: E402
 from framecost import Refused  # noqa: E402
 from framecost.capture.chunks import Calls  # noqa: E402
 from framecost.capture.listing import Frame, Listed  # noqa: E402
+from framecost.capture.needs import Needs  # noqa: E402
 from framecost.capture.taking import Taking  # noqa: E402
 
 
@@ -42,6 +43,8 @@ def answer() -> dict:
     opened = file.OpenFile(wish["capture"], "", None)
     if not opened.OK():
         raise Refused(f"RenderDoc cannot read the capture: {opened.Message()}")
+    if wish["needs"]:
+        return {"needs": Needs(file.GetStructuredData()).told()}
     opened, control = file.OpenCapture(rd.ReplayOptions(), None)
     if not opened.OK():
         raise Refused(f"RenderDoc cannot replay the capture: {opened.Message()}")

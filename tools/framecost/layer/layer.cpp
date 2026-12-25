@@ -13,6 +13,7 @@
 #include <vulkan/vk_layer.h>
 #include <vulkan/vulkan.h>
 
+#include "chain.hpp"
 #include "chip.hpp"
 #include "picture.hpp"
 #include "recorder.hpp"
@@ -583,18 +584,6 @@ void VKAPI_CALL DestroyDevice(VkDevice handle, const VkAllocationCallbacks* allo
     Device& device = deviceOf(handle);
     // The entry stays, since another thread may hold it as its nearest.
     device.next.DestroyDevice(handle, allocator);
-}
-
-/// The loader's link to the next layer in a create call's chain.
-template <typename Info> Info* linkIn(const void* chain, VkStructureType type) {
-    for (auto* link = static_cast<const VkBaseInStructure*>(chain); link != nullptr;
-         link = link->pNext) {
-        auto* info = reinterpret_cast<Info*>(const_cast<VkBaseInStructure*>(link));
-        if (link->sType == type && info->function == VK_LAYER_LINK_INFO) {
-            return info;
-        }
-    }
-    return nullptr;
 }
 
 VkResult VKAPI_CALL CreateInstance(const VkInstanceCreateInfo* info,

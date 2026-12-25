@@ -5,13 +5,13 @@ under Wine count too: DXVK and vkd3d turn them into Vulkan ones. `frame_cost.py 
 
 | Module in `tools/framecost/` | Owns |
 |---|---|
-| `layer/` | the Vulkan layer in the measured game: `layer` the entry points and variant B's shaders, `chip` what the driver offers, or why it cannot be timed, `recorder` and `ticks` timestamps to batches, `sensors` clocks, heat and threads, `picture` the game's own frame, `settings` |
+| `layer/` | `uploads_on_card`, the layer for RenderDoc (below), and the one in the measured game: `layer` the entry points and variant B's shaders, `chip` what the driver offers, or why it cannot be timed, `recorder` and `ticks` timestamps to batches, `sensors` clocks, heat and threads, `picture` the game's own frame, `settings` |
 | `measure.py` | building the layer, for this machine or Android, and running a game under it |
 | `batches.py` | the layer's output, read as runs |
 | `hotspots.py` | what limits the frame, and its costs by their share |
 | `compare.py` | B against A with its uncertainty, or a refusal |
 | `unity_names.py` | readable names of a Unity game's compute shaders |
-| `capture/` | taking one pass out of a RenderDoc capture: `extract` starts RenderDoc and refuses without room for it; inside it run `listing` (the frame's passes), `taking` and `drawing` (steps), `shaders`, `things` (images, buffers and their contents), `chunks` (the capture's own calls) |
+| `capture/` | taking one pass out of a RenderDoc capture: `extract` starts RenderDoc and refuses without room for it; inside it run `listing` (the frame's passes), `taking` and `drawing` (steps), `shaders`, `things` (images, buffers and their contents), `chunks` (the capture's own calls); `rdc` writes the capture's file again with less in it, by what `needs` finds in its calls |
 | `replay/` | the replayer: `plan` what to run, `memory` the limits, `resources` contents and their restoring, `pass` and `drawing` the commands; it times with the layer's `chip`, `recorder` and `sensors` |
 | `plan.py`, `replay.py` | a kept pass and variant B's changes as the replayer's plan; running it and judging the answer |
 | `pictures.py`, `formats.py`, `spirv.py` | what was written, as pictures and distances; texture formats; what a shader binds |
@@ -81,15 +81,25 @@ the pass's dispatches and draws from 1:
 |---|---|
 | `--replace HASH:FILE` | runs this SPIR-V file in the shader's place |
 | `--set skip=HASH` | leaves the dispatches or draws with this shader out |
+| `--set subgroup=HASH:SIZE` | runs this shader's threads in groups of 32 or 64, where the chip offers it |
 | `--set groups=PLACE:X,Y,Z` | dispatches so many groups |
 | `--set value=PLACE:SET.BINDING+BYTE:f32:NUMBER` | has this number in a constant or read-only buffer; also `u32`, `i32` |
 | `--set push=PLACE:+BYTE:f32:NUMBER` | has it in the push constants |
 
 **Limits.** A replay takes less than 2 GB of graphics memory and of main memory. It does not start when less than 2 GB of
 graphics memory is free, nor when the pass needs more than the limit, and says the numbers. `extract` is the exception, as
-RenderDoc loads the whole capture: it wants 1.6 times the file's size of graphics memory free and 2.4 times of main
-memory (measured: 5.0 and 7.2 GB for a file of 3.2 GB), and refuses otherwise. RenderDoc runs without network and USB, so that
-it reaches no Android device.
+RenderDoc rebuilds the whole frame. It wants the game's own memory blocks, the initial contents the frame can reach and
+0.5 GB of graphics memory, and 0.5 GB of main memory. Where the card has no room for the contents they go to main
+memory; where neither has, it refuses. A 3.1 GB capture of I Am Fish took 8.1 GB of the card and 0.2 GB of main memory
+for 80 seconds. RenderDoc runs without network and USB, so that it reaches no Android device.
+
+**What `extract` leaves out.** A capture holds the contents of every image and memory block the game had, and RenderDoc
+keeps them all in main memory, from which they cannot be swapped out. `layer/uploads_on_card.cpp`, a Vulkan layer
+loaded into RenderDoc alone, puts them on the card, and `rdc.py` writes the capture again without those no work of the
+frame can reach, which `needs.py` finds from the capture's calls: images that no descriptor in the frame's descriptor heaps, render pass or copy
+names, and the end of each memory block behind the last byte a descriptor, vertices, indices, a copy or an address in the
+push constants leads to. A call it does not know, descriptors kept in sets, or a shader whose addresses come from elsewhere
+make everything they could reach stay. The copy is not packed and lies under `build/` for the minute it is needed.
 
 **How it stays true to the game.** The device gets the extensions and features the game's had, the images their flags,
 usages and layouts, the pipelines their state and constants. The replay waits between steps where the game did. What the
@@ -168,7 +178,10 @@ A replayed pass (`replay`, RX 6700 XT, 5 seconds, a made-up compute pass of 0.63
 | None | +0.001 ± 0.002 ms: no difference |
 | 3 % more iterations | +0.018 ± 0.003 ms, 2.9 % |
 
-No pass of a real game's capture has been taken out and replayed yet.
+A real game's pass, on 2026-12-25: the lighting of I Am Fish's volumetric fog, one dispatch with 15 images and 11
+buffers, taken from a capture made on an RX 6700 XT. Kept, it is 98 MB; replayed on the ROG Ally's chip, it wrote the
+capture's volume byte for byte, with 113 MB of graphics memory and 57 MB of main memory in use. The same shader against
+itself differed by 0.14 million of 4.7 million cycles, and leaving its caustics out saved 1.6 million.
 
 `uv run --no-project --with pytest pytest tools/framecost` checks the reports on made-up runs whose true costs are known,
 and the layer itself on a made-up driver whose passes take known times: with 64-bit, 36-bit and long ticks, and with what
