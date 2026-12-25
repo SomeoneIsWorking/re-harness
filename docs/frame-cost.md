@@ -196,11 +196,11 @@ On the card that recorded them, the fog's lighting and masks and all of the soli
 included. The times are another matter:
 
 - RenderDoc's own do not serve as a check. It timed the fog's lighting at 0.95, 2.47, 2.79 and 3.29 ms in four openings of
-  one capture, as the chip's clock was low between its single steps. The replay took 0.651 ms at 2657 MHz, each
+  one capture, most likely as the chip lowers its clock between single steps. The replay took 0.651 ms at 2657 MHz, each
   time within 0.001 ms.
 - In cycles on the Ally the replay is somewhat cheaper than the running game was in the same level, from other places in
   it: lighting 4.7 against 5.3 to 6.5 million, filter 1.1 against 1.0 to 1.4 million, the first mask 0.15 against 0.18 to
-  0.29 million. In the game other work overlaps a pass.
+  0.29 million. In the game other work can overlap a pass.
 - So a replay tells what a change saves in a pass, and `run` what the pass costs in the game.
 
 `uv run --no-project --with pytest pytest tools/framecost` checks the reports on made-up runs whose true costs are known,
