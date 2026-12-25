@@ -14,13 +14,13 @@ writing code; this page exists so you know that module is there and what it deci
 
 ## What the shared module owns, and what you keep
 
-The module owns presentation, layout, staged-selection state, and the requests the player makes.
-You own the platform picker, your title's identity and validation, where an accepted selection is
+The module owns presentation, layout, staged-selection state, the requests the player makes, and the system's own
+file and folder window. You own your title's identity and validation, where an accepted selection is
 persisted, and the decision to start. Environment variables and argv remain maintainer overrides,
 never player prerequisites.
 
-Do not put title identity, ROM hashes, extension lists, wording about your game, or picker
-mechanics into the shared module. Do not grow a second setup screen in your port because the shared
+Do not put title identity, ROM hashes, extension lists or wording about your game into the
+shared module. Do not grow a second setup screen in your port because the shared
 one is missing something — extend it there and land it before the consumer that needs it.
 
 ## Two decisions, before any code
@@ -34,6 +34,13 @@ one is missing something — extend it there and land it before the consumer tha
    self-contained file the port wants its own copy of. Adopt hands over the player's location
    untouched — required when the selection is a directory or a file whose neighbours are part of
    the install, and right when your own resolver already extracts into user data.
+
+## Choosing a file or a folder
+
+A port asks the system for it, also with a controller (the user, 2026-12-25), through `setup_ui::SystemDialog`
+(`setup_ui/system_dialog.h`; README "Choosing a file or a folder"). Only `Failed`, no such window on this system, opens a
+chooser of the port's own. Android has no folder window in SDL, so a port that needs a folder keeps its picker there.
+Test runs set `SDL_FILE_DIALOG_DRIVER=none`, or a window opens on the user's desktop.
 
 ## Read the game file in place
 
