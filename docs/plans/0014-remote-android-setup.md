@@ -1,6 +1,13 @@
-# 0014: set a game up on Android from the computer
+---
+id: 0014
+title: Set a game up on Android from the computer
+status: in-progress
+created: 2026-12-25
+---
 
-Status: in progress (2026-12-25). Owner: the ffa agent for the shared part, then each port's agent.
+# Set a game up on Android from the computer
+
+Owner: the ffa agent for the shared part, then each port's agent.
 
 **Request (user, 2026-12-25, for every port):** agents have to be able to set a game up on the phone from the computer, game
 files included, with nobody touching its screen.
