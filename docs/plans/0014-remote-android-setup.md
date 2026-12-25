@@ -25,6 +25,11 @@ are moved or read in place rather than held twice.
    rules); a port gives only its package, file names and check. Describe it in the `android` and `first-run-setup` skills.
 3. Take it up with each port's next Android build: X-Men Legends II, Zelda 3D, Borderlands 2, LF2 and Benefactor where
    game files are needed.
+   - FFA: done (0.1.0).
+   - X-Men Legends II: done (45f2ff44, ships in v0.5.28). `take()` renamed its whole 2.2 GB game folder on the tablet; a
+     wrong file was refused with its reason.
+   - Zelda 3D: set up on the tablet with the tool, with dumps of 512 MB and 1 GB, a wrong file refused. It still wants one
+     press after taking the file.
 
 **Done when** each of those ports was set up on a fresh install by its tool alone.
 
