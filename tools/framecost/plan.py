@@ -250,7 +250,10 @@ class Plan:
             stages, bindings = pipeline["stages"], pipeline["bindings"]
             self.line(
                 "layout", number, pipeline["pushBytes"], sum(s["stage"] for s in stages), len(bindings),
-                *(n for b in bindings for n in (b["set"], b["binding"], b["type"], b["count"])),
+                *(n for b in bindings for n in (
+                    b["set"], b["binding"], b["type"], b["count"],
+                    int(b.get("partial", b["count"] > 1)),
+                )),
             )  # fmt: skip
             files = {stage["hash"]: f"pass/shaders/{stage['hash']}.spv" for stage in stages}
             self._pipeline(number, number, pipeline, files)
@@ -390,6 +393,8 @@ class Plan:
             if slot and slot not in places:
                 raise Refused(f"step {place} has no binding {slot[0]}.{slot[1]}")
         for bind in step["binds"]:
+            if bind["element"] is None:
+                continue
             own = [v[1:] for v in values if v[0] == (bind["set"], bind["binding"])]
             self._bind(step, bind, own)
         push = bytes.fromhex(step["push"])

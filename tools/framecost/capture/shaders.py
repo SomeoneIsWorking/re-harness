@@ -113,6 +113,14 @@ class Shaders:
                 if getattr(place, "bufferBacked", True) and key in shader.bindings:
                     binds.append(self._bind(event, key, place, one, shader.bindings[key]))
         missing = shader.bindings.keys() - {(b["set"], b["binding"]) for b in binds}
+        # Of an array of samplers RenderDoc tells the elements read: none, when no pixel was drawn.
+        for place in told.samplers:
+            key = (place.fixedBindSetOrSpace, place.fixedBindNumber)
+            if key in missing and place.bindArraySize != 1:
+                binds.append(
+                    {"set": key[0], "binding": key[1], "element": None, "array": True, "type": SAMPLER}
+                )
+                missing.remove(key)
         if missing:
             raise refuse(
                 event, f"RenderDoc does not tell what its shader's bindings {sorted(missing)} hold"
@@ -161,5 +169,6 @@ class Shaders:
             place = known.setdefault(
                 key, {"set": key[0], "binding": key[1], "type": bind["type"], "count": 1}
             )
-            place["count"] = max(place["count"], bind["element"] + 1)
+            place["count"] = max(place["count"], (bind["element"] or 0) + 1)
+            place["partial"] = place.get("partial", False) or bind["array"]
         pipeline["bindings"] = [known[key] for key in sorted(known)]

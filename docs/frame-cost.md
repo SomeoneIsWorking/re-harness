@@ -111,12 +111,13 @@ chip does not idle and lower its clock.
 - Contents are copied into images, not drawn: the chip may hold a depth or colour image compressed otherwise than in the
   game, and reading it may cost a little more or less.
 - Descriptors lie in descriptor sets, also where the game used descriptor buffers.
+- An indirect draw is replayed as a direct one with the counts that were in its buffer.
 - Nothing runs beside the pass that overlapped it in the game. RenderDoc's own timing stops the chip after each event, so
   a pass of many draws takes longer there than in a replay.
 - A result further than 1 % from the capture's is refused: it is not the same pass.
 
-**Refused by name:** copies, clears and resolves between the steps; indirect draws, mesh shaders and ray tracing; several
-samples; `vkCreateRenderPass` render passes and those of several views; waits inside a render pass; shader objects; shaders
+**Refused by name:** copies, clears and resolves between the steps; indirect dispatches and several draws in one
+indirect call, mesh shaders and ray tracing; several samples; `vkCreateRenderPass` render passes and those of several views; waits inside a render pass; shader objects; shaders
 that follow addresses in graphics memory; sparse images and the display's own; transform feedback, conditional
 rendering, conservative rasterization and coarser shading rates; a graphics driver that does not say how much memory
 is free (only amdgpu's does).
@@ -178,10 +179,18 @@ A replayed pass (`replay`, RX 6700 XT, 5 seconds, a made-up compute pass of 0.63
 | None | +0.001 ± 0.002 ms: no difference |
 | 3 % more iterations | +0.018 ± 0.003 ms, 2.9 % |
 
-A real game's pass, on 2026-12-25: the lighting of I Am Fish's volumetric fog, one dispatch with 15 images and 11
-buffers, taken from a capture made on an RX 6700 XT. Kept, it is 98 MB; replayed on the ROG Ally's chip, it wrote the
-capture's volume byte for byte, with 113 MB of graphics memory and 57 MB of main memory in use. The same shader against
-itself differed by 0.14 million of 4.7 million cycles, and leaving its caustics out saved 1.6 million.
+Passes of a real game, on 2026-12-25: I Am Fish, taken from a capture made on an RX 6700 XT and replayed on the ROG
+Ally's chip, each in less than 310 MB of graphics memory and 70 MB of main memory.
+
+| Pass | Kept | Written, against the capture |
+|---|---|---|
+| Fog, its lighting alone: 1 dispatch | 98 MB | the volume byte for byte |
+| Fog, whole: 5 dispatches | 99 MB | the masks byte for byte; the volume within 0.00 %, as its in-place filter differs from run to run |
+| Water: 1 full-screen draw | 237 MB | depth byte for byte, colour within 0.00 % |
+| Solid objects: 53 draws | 288 MB | depth and motion byte for byte, colour within 0.00 % |
+
+Each shader against itself was no difference in milliseconds; leaving the fog's caustics out saved 1.6 of its 4.7
+million cycles.
 
 `uv run --no-project --with pytest pytest tools/framecost` checks the reports on made-up runs whose true costs are known,
 and the layer itself on a made-up driver whose passes take known times: with 64-bit, 36-bit and long ticks, and with what

@@ -76,6 +76,8 @@ struct LayoutPlan {
     struct Binding {
         std::uint32_t set{0};
         VkDescriptorSetLayoutBinding info{};
+        /// The game fills only the elements it uses of an array of descriptors.
+        VkDescriptorBindingFlags flags{0};
     };
     std::vector<Binding> bindings;
     std::uint32_t pushBytes{0};
@@ -111,6 +113,8 @@ struct GraphicsPlan {
     VkBool32 restart{VK_FALSE};
     std::uint32_t patchPoints{0};
     VkPipelineRasterizationStateCreateInfo raster{};
+    /// The unit of its depth bias (VK_EXT_depth_bias_control).
+    VkDepthBiasRepresentationInfoEXT bias{};
     VkBool32 depthClip{VK_TRUE};
     std::uint32_t viewports{1};
     std::uint32_t sampleMask{~0U};

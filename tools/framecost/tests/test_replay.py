@@ -274,7 +274,7 @@ def drawn(tmp_path):
             "colourFormats": [RGBA8], "depthFormat": D32, "stencilFormat": 0, "topology": 3, "restart": 0,
             "patchPoints": 0, "vertexBindings": [[0, 12, 0, 1]],
             "attributes": [[0, 0, formats.NUMBERS["R32G32B32_SFLOAT"], 0]],
-            "raster": [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, *bits(1)], "viewports": 1, "sampleMask": 0xFFFFFFFF,
+            "raster": [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, *bits(1), 0, 0], "viewports": 1, "sampleMask": 0xFFFFFFFF,
             "alpha": [0, 0], "depth": [1, 1, LESS, 0, *bits(0, 1), 0, *keeps, *keeps], "logic": [0, 0],
             "blends": [[0, 1, 0, 0, 1, 0, 0, 15]]}},
         "steps": [begin, draw(21, (1, 0, 0, 1), 0), draw(22, (0, 1, 0, 1), 4), {"kind": "end"}],

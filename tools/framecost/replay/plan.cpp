@@ -164,6 +164,7 @@ LayoutPlan layoutOf(Words& words) {
         binding.info.descriptorType = words.as<VkDescriptorType>();
         binding.info.descriptorCount = words.as();
         binding.info.stageFlags = layout.stages;
+        binding.flags = words.as() == 0 ? 0 : VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT;
     }
     return layout;
 }
@@ -227,6 +228,9 @@ void rasterOf(Words& words, GraphicsPlan& graphics) {
     raster.depthBiasClamp = words.real();
     raster.depthBiasSlopeFactor = words.real();
     raster.lineWidth = words.real();
+    graphics.bias.sType = VK_STRUCTURE_TYPE_DEPTH_BIAS_REPRESENTATION_INFO_EXT;
+    graphics.bias.depthBiasRepresentation = words.as<VkDepthBiasRepresentationEXT>();
+    graphics.bias.depthBiasExact = words.as();
 }
 
 void depthOf(Words& words, VkPipelineDepthStencilStateCreateInfo& depth) {

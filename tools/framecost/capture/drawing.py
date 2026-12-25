@@ -32,6 +32,14 @@ LOGIC = (5, 0, 15, 3, 12, 10, 1, 14, 7, 6, 8, 9, 2, 4, 11, 13)
 
 def bits(value: float) -> int:
     return struct.unpack("<I", struct.pack("<f", value))[0]
+# The calls that draw, and whether they take indices. For an indirect one RenderDoc tells the counts
+# that were in its buffer, so it is replayed as a direct one.
+DRAWS = {
+    "vkCmdDraw": False,
+    "vkCmdDrawIndexed": True,
+    "vkCmdDrawIndirect": False,
+    "vkCmdDrawIndexedIndirect": True,
+}
 
 
 class Drawing:
@@ -131,8 +139,10 @@ class Drawing:
         if before is not None and self.frame.waits(before, event):
             raise refuse(event, "a wait inside a render pass is not replayed")
         call = self.frame.call(event).name
-        if call not in ("vkCmdDraw", "vkCmdDrawIndexed"):
+        if call not in DRAWS:
             raise refuse(event, f"{call} is not replayed")
+        if self.frame.actions[event].drawIndex:
+            raise refuse(event, "several draws in one indirect call are not replayed")
         self.control.SetFrameEvent(event, False)
         state = self.control.GetPipelineState()
         vulkan = self.control.GetVulkanPipelineState()
@@ -169,7 +179,7 @@ class Drawing:
             "firstInstance": action.instanceOffset,
             "captureMs": self.frame.ms.get(event, 0.0),
         }
-        if call == "vkCmdDrawIndexed":
+        if DRAWS[call]:
             held = vulkan.inputAssembly.indexBuffer
             at = held.byteOffset + action.indexOffset * held.byteStride
             size = action.numIndices * held.byteStride
@@ -210,8 +220,6 @@ class Drawing:
             (raster.conservativeRasterization != rd.ConservativeRaster.Disabled,
              "conservative rasterization"),
             (tuple(raster.pipelineShadingRate) != (1, 1), "drawing at a coarser shading rate"),
-            (raster.depthBiasRepresentation != rd.DepthBiasMode.Default
-             or raster.depthBiasExact, "a depth bias in another unit"),
             (vulkan.viewportScissor.depthNegativeOneToOne, "depth from -1 to 1"),
         ):  # fmt: skip
             if wrong:
@@ -230,6 +238,7 @@ class Drawing:
                 0 if raster.frontCCW else 1, int(raster.depthClampEnable), int(raster.depthClipEnable),
                 int(raster.depthBiasEnable), bits(raster.depthBias), bits(raster.depthBiasClamp),
                 bits(raster.slopeScaledDepthBias), bits(raster.lineWidth),
+                int(raster.depthBiasRepresentation), int(raster.depthBiasExact),
             ],
             "viewports": len(vulkan.viewportScissor.viewportScissors),
             "sampleMask": vulkan.multisample.sampleMask,

@@ -70,6 +70,14 @@ VkPipeline graphicsPipeline(const Device& device, const GraphicsPlan& plan, VkPi
     if ((plan.depthClip == VK_TRUE) == (raster.depthClampEnable == VK_TRUE)) {
         raster.pNext = &clip;
     }
+    VkDepthBiasRepresentationInfoEXT bias = plan.bias;
+    if (raster.depthBiasEnable == VK_TRUE &&
+        (bias.depthBiasExact == VK_TRUE ||
+         bias.depthBiasRepresentation !=
+             VK_DEPTH_BIAS_REPRESENTATION_LEAST_REPRESENTABLE_VALUE_FORMAT_EXT)) {
+        bias.pNext = raster.pNext;
+        raster.pNext = &bias;
+    }
 
     const VkPipelineMultisampleStateCreateInfo samples{
         .sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,

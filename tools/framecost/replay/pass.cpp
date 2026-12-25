@@ -50,20 +50,18 @@ Pass::Pass(const Device& device, const Plan& plan, const Resources& resources)
 
 void Pass::makeLayouts() {
     for (const auto& [id, plan] : plan_.layouts) {
-        std::vector<std::vector<VkDescriptorSetLayoutBinding>> sets;
+        struct Set {
+            std::vector<VkDescriptorSetLayoutBinding> bindings;
+            std::vector<VkDescriptorBindingFlags> flags;
+        };
+        std::vector<Set> sets;
         for (const LayoutPlan::Binding& binding : plan.bindings) {
             sets.resize(std::max<std::size_t>(sets.size(), binding.set + std::size_t{1}));
-            sets[binding.set].push_back(binding.info);
+            sets[binding.set].bindings.push_back(binding.info);
+            sets[binding.set].flags.push_back(binding.flags);
         }
         Layout& made = layouts_[id];
-        for (const std::vector<VkDescriptorSetLayoutBinding>& bindings : sets) {
-            // The game fills only the elements it uses of an array of descriptors.
-            std::vector<VkDescriptorBindingFlags> flags;
-            flags.reserve(bindings.size());
-            for (const VkDescriptorSetLayoutBinding& binding : bindings) {
-                flags.push_back(
-                    binding.descriptorCount > 1 ? VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT : 0);
-            }
+        for (const auto& [bindings, flags] : sets) {
             VkDescriptorSetLayoutBindingFlagsCreateInfo flagged{};
             flagged.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO;
             flagged.bindingCount = static_cast<std::uint32_t>(flags.size());
