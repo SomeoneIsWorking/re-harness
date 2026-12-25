@@ -31,6 +31,9 @@ are moved or read in place rather than held twice.
    - Zelda 3D: set up on the tablet with the tool, with dumps of 512 MB and 1 GB, a wrong file refused. It still wants one
      press after taking the file.
 
+Later on 2026-12-25: Zelda 3D goes on with its own set-up without a press (its plan 0130), and Borderlands 2 was set up on a fresh
+install on the tablet (2cc3563, 5.8 GB). LF2 and Benefactor are left, where they need game files.
+
 **Done when** each of those ports was set up on a fresh install by its tool alone.
 
 **Also check in each SDL port:** a resizable window without `SDL_HINT_ORIENTATIONS` lets SDL ask Android for any
