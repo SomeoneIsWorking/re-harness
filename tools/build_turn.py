@@ -15,14 +15,15 @@ beside what the running jobs declared, and nothing starts while programs stall f
 after ten minutes of waiting, the machine's reserve is enough. A job that does not fit lets a later one that does go first. Among those that fit,
 projects alternate: the one whose last turn is oldest goes next, its own jobs in the order they came. An
 --alone job that has waited a minute lets no later job in before it for five minutes, then lets them in for ten, and so
-on, so one long or hung job cannot stop the whole queue. No other job holds one back. Only one game runs at a time,
-beside any builds: keep such a run to about a minute.
+on, so one long or hung job cannot stop the whole queue. No other job holds one back. Two games run at a time
+("games"), beside any builds: keep such a run short, and measure frame or graphics time under --alone.
 
 ~/agents/.build-turns/machine.json holds a machine's limits, all optional: "cores" jobs may use, "free_mb" to leave
 free, "hold", a command (a list) whose exit status 0 means no new job starts for now, and three that spare the drive:
 "cool_c", no job starts while an NVMe drive is warmer; "pause_c", running jobs stop at this temperature and go on once
 the drive is back at "cool_c"; "smart", a drive ("/dev/nvme0") whose SMART warning keeps jobs from starting (smartctl
-through passwordless sudo). "free_disk_gb" (60): with less free, `--list` and every new turn say so and name the biggest
+through passwordless sudo). "games" (2) may run at a time. "free_disk_gb" (60): with less free, `--list` and every
+new turn say so and name the biggest
 folders of the agent that asks (disk_use.py, which has to lie beside this file).
 
 The command gets its number of jobs as CMAKE_BUILD_PARALLEL_LEVEL (`cmake --build`), CARGO_BUILD_JOBS (cargo) and
@@ -116,6 +117,7 @@ class Limits:
     pause_c: float = math.inf
     smart: str = ""
     free_disk_gb: float = disk_use.WANTED_FREE_GB
+    games: int = 2
 
 
 @dataclass(frozen=True)
@@ -129,12 +131,16 @@ class Machine:
     drive_c: float = 0.0
 
 
+def _games_full(job: Job, running: list[Job], machine: Machine) -> bool:
+    return job.plays and sum(other.plays for other in running) >= machine.limits.games
+
+
 def fits(job: Job, running: list[Job], machine: Machine, now: float) -> bool:
     if machine.drive_c > machine.limits.cool_c:
         return False
     if running and (job.alone or any(other.alone for other in running)):
         return False
-    if job.plays and any(other.plays for other in running):
+    if _games_full(job, running, machine):
         return False
     return _memory_fits(job, running, machine, now) and _cores_fit(job, running, machine, now)
 
@@ -166,8 +172,8 @@ def obstacle(job: Job, running: list[Job], machine: Machine, now: float) -> str:
         return "the drive to cool"
     if running and (job.alone or any(other.alone for other in running)):
         return "a job that runs alone"
-    if job.plays and any(other.plays for other in running):
-        return "the game that runs"
+    if _games_full(job, running, machine):
+        return "a game to end"
     if not _memory_fits(job, running, machine, now):
         return "memory"
     return "its turn" if _cores_fit(job, running, machine, now) else "cores"
@@ -557,7 +563,7 @@ def main() -> int:
     parser.add_argument("--memory", type=int, metavar="MB", help=f"memory it needs (default: {MB_PER_JOB} per job)")
     parser.add_argument("--first", action="store_true", help="go before the project's own waiting jobs")
     parser.add_argument("--alone", action="store_true", help="run with no other job of the queue beside it")
-    parser.add_argument("--game", action="store_true", help="the command runs a game: only one does at a time")
+    parser.add_argument("--game", action="store_true", help="the command runs a game: only a few do at a time")
     parser.add_argument("--wait", type=float, metavar="SECONDS", help="give up when no turn came in this time")
     parser.add_argument("project", nargs="?", type=project_name)
     parser.add_argument("command", nargs=argparse.REMAINDER)

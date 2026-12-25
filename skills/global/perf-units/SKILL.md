@@ -37,8 +37,8 @@ Repeated game runs to judge optimisations choked the user's PC; the user set thi
 
 The game runs once more only when the batch is done, before a release: about a minute from a warp or saved state, on the
 machine the numbers are for (the Ally, the phone) and not on the user's PC. Where no simulation can show a cost, say why
-and take the same single short run. Game runs go through `build_turn.py --game`, which lets one run at a time on a
-machine; `--alone` is only for the minutes in which something measures.
+and take the same single short run. Game runs go through `build_turn.py --game`, which lets two run at a time on a
+machine; a run that measures frame or graphics time takes `--alone`, for those minutes only.
 
 Runs that test gameplay logic are not measuring and may take as long as their question needs, but only those that must
 run: what the code or a small test answers gets no run (user, 2026-12-24).
