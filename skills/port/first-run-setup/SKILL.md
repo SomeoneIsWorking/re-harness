@@ -37,9 +37,11 @@ one is missing something — extend it there and land it before the consumer tha
 
 ## Choosing a file or a folder
 
-A port asks the system for it, also with a controller (the user, 2026-12-25), through `setup_ui::SystemDialog`
-(`setup_ui/system_dialog.h`; README "Choosing a file or a folder"). Only `Failed`, no such window on this system, opens a
-chooser of the port's own. Android has no folder window in SDL, so a port that needs a folder keeps its picker there.
+A port asks through `View::choose` (one file, several files or a folder; README "Choosing a file or a folder"): it opens
+the system's own window, also with a controller (the user, 2026-12-25), and where the system has none it shows a list on
+the setup screen that a gamepad alone can work. A port has no chooser of its own beside it, and shows a reason of its own
+with `Session::refuse(reason)`. An Android port keeps
+its own picker, since an app may not list the player's folders there.
 Test runs set `SDL_FILE_DIALOG_DRIVER=none`, or a window opens on the user's desktop.
 
 ## Read the game file in place
