@@ -62,6 +62,11 @@ def boundaries(beats, bpm):
     return frames
 
 
+def seek(first):
+    """The -ss of movie frame first: half a frame before it, so that rounding never skips it."""
+    return f"{max(first - 0.5, 0) / FPS:.6f}"
+
+
 def clip(src, first, count, vf, out, sfx_db):
     """count frames of src from movie frame first, filtered by vf, with its sound faded at both ends."""
     frames = int(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=nb_frames",
@@ -70,8 +75,9 @@ def clip(src, first, count, vf, out, sfx_db):
         sys.exit(f"{src} has {frames} frames; a shot from {first} needs {count}, which would take its cut off the beat")
     seconds = count / FPS
     fade = 0.012
-    ffmpeg("-ss", f"{first / FPS:.6f}", "-i", str(src), "-frames:v", str(count), "-t", f"{seconds:.6f}",
-           "-vf", f"{vf},fps={FPS},scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-af",
+    # -frames:v alone ends the picture: a rounded -t would drop its last frame.
+    ffmpeg("-ss", seek(first), "-i", str(src), "-frames:v", str(count),
+           "-vf", f"setpts=N/({FPS}*TB),{vf},scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-af",
            f"aresample=48000,apad,atrim=0:{seconds:.6f},volume={sfx_db}dB,afade=t=in:d={fade},afade=t=out:st={seconds - fade:.6f}:d={fade}",
            *X264, *HD, "-preset", "medium", "-crf", "12", "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", str(out))
 
@@ -147,12 +153,12 @@ def wiped(shot, count, look, tall, out):
     colour = look.get("accent", "#f0c23c").replace("#", "0x")
     size = (TALL[0], round(TALL[0] / shot.get("paspect", PANEL[0] / PANEL[1]) / 2) * 2) if tall else WIDE
     framed = window(*size, shot.get("zoom", 1), shot.get("cx", 0.5), shot.get("cy", 0.5))
-    inputs = [arg for src in (shot["src"], wipe["src"]) for arg in ("-ss", f"{shot['frame'] / FPS:.6f}", "-i", str(src))]
+    inputs = [arg for src in (shot["src"], wipe["src"]) for arg in ("-ss", seek(shot["frame"]), "-i", str(src))]
     ffmpeg(*inputs, "-filter_complex",
            f"[0:v]{framed},setpts=N/({FPS}*TB),format=gbrp[a];[1:v]{framed},setpts=N/({FPS}*TB),format=gbrp[b];"
            f"color=c={colour}:s={GAP}x{size[1]}:r={FPS}[l];[a][b]blend=all_expr='if(lt(X,{part}*W),B,A)'[c];"
            f"[c][l]overlay=x='{part.replace('N', 'n')}*(W+{GAP})-{GAP}':shortest=1[v]",
-           "-map", "[v]", "-map", "0:a", "-frames:v", str(count), "-t", f"{count / FPS:.6f}", *X264, "-crf", "8",
+           "-map", "[v]", "-map", "0:a", "-frames:v", str(count), "-t", f"{(count + 0.5) / FPS:.6f}", *X264, "-crf", "8",
            "-pix_fmt", "yuv444p", "-c:a", "pcm_s16le", str(out))
     return {**{name: shot[name] for name in shot if name not in ("zoom", "cx", "cy")}, "src": out, "frame": 0}
 
@@ -171,7 +177,7 @@ def panelled(shot, count, look, tall, out):
     inputs, chain = [], f"color=c={look.get('band', '#10142c').replace('#', '0x')}:s={size[0]}x{size[1]}:r={FPS}[at0];"
     framed = window(width, height, shot.get("zoom", 1), shot.get("cx", 0.5), shot.get("cy", 0.5))
     for i, panel in enumerate(panels):
-        inputs += ["-ss", f"{shot['frame'] / FPS:.6f}", "-i", str(panel["src"])]
+        inputs += ["-ss", seek(shot["frame"]), "-i", str(panel["src"])]
         x, y = (i % columns) * (width + GAP), top + (i // columns) * (height + GAP)
         label = ""
         if panel.get("label"):
@@ -181,9 +187,9 @@ def panelled(shot, count, look, tall, out):
                             look.get("band", "#10142c"), "-border", "18x6", str(line)], check=True)
             chain += f"movie={line}:loop=0,setpts=N/({FPS}*TB)[l{i}];"
             label = f"[w{i}];[w{i}][l{i}]overlay=x=(W-w)/2:y=0:shortest=1"
-        chain += f"[{i}:v]{framed.replace('lanczos', shot.get('scaling', 'lanczos'))}{label}[p{i}];[at{i}][p{i}]overlay={x}:{y}[at{i + 1}];"
+        chain += f"[{i}:v]setpts=N/({FPS}*TB),{framed.replace('lanczos', shot.get('scaling', 'lanczos'))}{label}[p{i}];[at{i}][p{i}]overlay={x}:{y}[at{i + 1}];"
     ffmpeg(*inputs, "-filter_complex", chain.rstrip(";"), "-map", f"[at{len(panels)}]", "-map", "0:a", "-frames:v", str(count),
-           "-t", f"{count / FPS:.6f}", *X264, "-crf", "8", "-pix_fmt", "yuv444p", "-c:a", "pcm_s16le", str(out))
+           "-t", f"{(count + 0.5) / FPS:.6f}", *X264, "-crf", "8", "-pix_fmt", "yuv444p", "-c:a", "pcm_s16le", str(out))
     return {"src": out, "frame": 0}
 
 
@@ -239,9 +245,9 @@ def cut(spec, out, tall):
            f"[0:a][m]amix=inputs=2:duration=first:normalize=0,aresample=192000,alimiter=limit=0.87:level=false,aresample=48000[a]",
            "-map", "0:v", "-map", "[a]", *X264, *HD, "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p",
            "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(name))
-    # ffmpeg ends a concat early, with exit code 0, at a part it cannot open.
+    # ffmpeg ends a concat early, with exit code 0, at a part it cannot open; a shot a frame short takes the rest off the beat.
     length = video_seconds(name)
-    if abs(length - total) > 0.1:
+    if abs(length - total) > 0.6 / FPS:
         raise SystemExit(f"{name}: {length:.2f} s long, expected {total:.2f} s")
     sheet(name, frames, [s["name"] for s in shots] + ["card"], out, tall)
     return name
