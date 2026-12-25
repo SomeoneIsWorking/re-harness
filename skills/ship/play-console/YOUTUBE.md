@@ -41,5 +41,6 @@ A Short is the portrait file with `#shorts` in its title.
   user's word; `watch?v=VIDEO_ID` then has `"status":"ERROR"`.
 - A replaced video gets a new address, so links go into a README only after the final one is public.
 
+A trailer has the game's own music or its own sound only, never a made-up tune (user, 2026-12-26).
 Listen to the final mix first: a take with the game's own music under the trailer's has to be cut again
 (`trailer_cut.py`, per-shot `sfx_db`; -60 silences a shot).
