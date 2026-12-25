@@ -12,6 +12,9 @@ A test's own virtual pad is let in with --input /dev/input/eventN; --offline cut
 Needs pipewire, wireplumber, bwrap and, for films, GStreamer on the host. Gamescope is the PATH's or openSU's; --box runs it
 and the command inside that distrobox, for a program that needs the box's libraries.
 
+An AppImage runs like any program: one that is the command itself is mounted for the run, one that something in the
+run starts unpacks itself into the run's own temporary folder ($TMPDIR in the run). Both are gone afterwards.
+
 It takes its own turn in build_turn.py's queue as a game (--jobs, --memory, --project), unless it already has one. The run
 ends after --limit seconds, status 124. All it started ends with it and nothing else does, also when it is killed.
 The command's status is this one's; the logs of a failed run stay in ~/.cache/hidden-run/RUN.
@@ -26,6 +29,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import select
 import shutil
 import signal
 import subprocess
@@ -38,6 +42,7 @@ import build_turn
 RUNS = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "hidden-run"
 MARK = "HIDDEN_RUN"  # in the environment of all a run starts, in the box too; what is ended goes by it
 SINK = "hidden"
+TEMPORARY = "tmp"  # in a run's folder; removed with the run, whatever its status
 # No sound card, camera or Bluetooth is opened, so there is no output anyone could hear.
 NO_HARDWARE = """wireplumber.profiles = {
   main = { hardware.audio = disabled, hardware.bluetooth = disabled, hardware.video-capture = disabled }
@@ -50,6 +55,7 @@ PIPEWIRE_STOCK = Path("/usr/share/pipewire")
 OPENSU_GAMESCOPE = ".local/lib/opensu/current/libexec/opensu/gamescope"
 # What of /dev a program may have beside the basics.
 DEVICES = ("/dev/dri", "/dev/kfd", "/dev/ntsync", "/dev/nvidia0", "/dev/nvidiactl", "/dev/nvidia-modeset", "/dev/nvidia-uvm")
+APPIMAGE_MAGIC = b"AI\x02"  # at byte 8; the older kind lacks the mark's 2 and cannot mount itself
 TIMED_OUT = 124
 LEFT_BEHIND_SECONDS = 3
 STATUS = '"$@"; echo $? > "$HIDDEN_RUN/status"'
@@ -100,6 +106,10 @@ def end_all(folder: Path) -> None:
                 pass
         while time.monotonic() < end and started_by(folder):
             time.sleep(0.1)
+    for line in Path("/proc/self/mounts").read_text().splitlines():
+        if (mounted := line.split()[1]).startswith(f"{folder}/"):  # an AppImage ended before it could unmount itself
+            subprocess.run(["fusermount3", "-uz", mounted], capture_output=True, check=False)
+    shutil.rmtree(folder / TEMPORARY, ignore_errors=True)
 
 
 def end_with_us(folder: Path) -> None:
@@ -132,15 +142,29 @@ def gamescope() -> str:
     fail("no gamescope on this machine; --box runs one inside a distrobox")
 
 
+def appimage_at(command: list[str]) -> int | None:
+    """Which word of the command is an AppImage it starts, past an `env NAME=VALUE...` before it."""
+    at = 0
+    if Path(command[0]).name == "env":
+        at = next((i for i, word in enumerate(command) if i and "=" not in word), 0)
+    try:
+        with Path(shutil.which(command[at]) or command[at]).open("rb") as program:
+            return at if program.read(11)[8:] == APPIMAGE_MAGIC else None
+    except OSError:
+        return None
+
+
 class Run:
     def __init__(self, folder: Path) -> None:
         self.folder = folder
         self.runtime = folder / "rt"
+        self.temporary = folder / TEMPORARY
         self.log = folder / "gamescope.log"
 
     def environment(self) -> dict[str, str]:
         kept = {name: value for name, value in os.environ.items() if name not in SESSION}
         return kept | {MARK: str(self.folder), "XDG_RUNTIME_DIR": str(self.runtime), "PULSE_SINK": SINK,
+                       "TMPDIR": str(self.temporary), "APPIMAGE_EXTRACT_AND_RUN": "1",
                        "PULSE_SERVER": f"unix:{self.runtime}/pulse/native",
                        "DBUS_SESSION_BUS_ADDRESS": f"unix:path={self.runtime}/no-bus"}
 
@@ -170,6 +194,25 @@ class Run:
         if outputs != [SINK]:
             fail(f"not started: the outputs are {outputs}, and only {SINK} may be there")
 
+    def with_appimage_mounted(self, command: list[str]) -> list[str]:
+        """The command with its AppImage mounted from outside the shield: inside it, FUSE's setuid helper has no rights."""
+        if (at := appimage_at(command)) is None:
+            return command
+        image = str(Path(shutil.which(command[at]) or command[at]).resolve())
+        # With APPIMAGE_EXTRACT_AND_RUN it would unpack and start instead.
+        environment = {name: value for name, value in self.environment().items() if name != "APPIMAGE_EXTRACT_AND_RUN"}
+        with (self.folder / "appimage.log").open("wb") as log:
+            mounting = subprocess.Popen([image, "--appimage-mount"], env=environment, stdin=subprocess.DEVNULL,
+                                        stdout=subprocess.PIPE, stderr=log)
+        answered, _, _ = select.select([mounting.stdout], [], [], 20)
+        mounted = Path(mounting.stdout.readline().decode().strip()) if answered else Path()
+        if not (mounted / "AppRun").exists():
+            mounting.kill()
+            print(f"hidden_run: could not mount {image}, so it unpacks itself", file=sys.stderr)
+            return command
+        return [*command[:at], "env", f"APPIMAGE={image}", f"APPDIR={mounted}", f"ARGV0={command[at]}", f"OWD={Path.cwd()}",
+                str(mounted / "AppRun"), *command[at + 1:]]
+
     def shield(self, inputs: list[Path], offline: bool) -> list[str]:
         sockets = self.folder / "x11"
         sockets.mkdir()
@@ -188,7 +231,7 @@ class Run:
         width, height = arguments.size.split("x")
         words = [*self.shield(arguments.input, arguments.offline), "gamescope" if arguments.box else gamescope(),
                  "--backend", "headless", "-W", width, "-H", height, "-w", width, "-h", height, "-r", str(arguments.fps),
-                 "--", "sh", "-c", STATUS, "sh", *arguments.command]
+                 "--", "sh", "-c", STATUS, "sh", *self.with_appimage_mounted(arguments.command)]
         environment = self.environment()
         if arguments.box:
             # distrobox finds its containers through the real runtime folder.
@@ -280,6 +323,7 @@ def run(arguments: argparse.Namespace) -> int:
         shutil.rmtree(folder)
     this = Run(folder)
     this.runtime.mkdir(parents=True, mode=0o700)
+    this.temporary.mkdir()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     signal.signal(signal.SIGHUP, lambda *_: sys.exit(129))
     end_with_us(folder)
