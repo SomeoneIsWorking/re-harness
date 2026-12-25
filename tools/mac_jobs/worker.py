@@ -110,7 +110,7 @@ class Worker:
 
     def _take(self, name: str) -> int:
         log = Log(self._queue, name, self._logs)
-        awake = subprocess.Popen(["/usr/bin/caffeinate", "-i"])
+        awake = subprocess.Popen(["/usr/bin/caffeinate", "-i", "-s"])  # -i alone lets a maintenance wake end
         try:
             job = parse(self._queue.document(name))
             log.line(f"{job.kind} of {job.project} at {job.commit} for {job.author}: {job.why}")
