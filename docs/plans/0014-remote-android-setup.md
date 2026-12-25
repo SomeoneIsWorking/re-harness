@@ -19,8 +19,9 @@ it was taken. A refused file stays and the setup screen says why. No new permiss
 are moved or read in place rather than held twice.
 
 **Steps**
-1. ffa: prove it on a fresh install on the tablet.
-2. Move the tool and the app's side into `shared/android-port` (and `shared/setup-ui` where the setup screen owns the
+1. Done 2026-12-25. ffa: prove it on a fresh install on the tablet.
+2. Done 2026-12-25 (`shared/android-port`, `docs/remote-setup.md`; `shared/setup-ui` needed no change). The C++ header has run
+   on a computer only: the first C++ port to take it up checks it on a device. Move the tool and the app's side into `shared/android-port` (and `shared/setup-ui` where the setup screen owns the
    rules); a port gives only its package, file names and check. Describe it in the `android` and `first-run-setup` skills.
 3. Take it up with each port's next Android build: X-Men Legends II, Zelda 3D, Borderlands 2, LF2 and Benefactor where
    game files are needed.

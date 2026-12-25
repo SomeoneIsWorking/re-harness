@@ -22,6 +22,11 @@ description: Android rules for any product, whatever the engine (native SDL, God
   phone may be in use by another session, so never drive its screen without asking.
 - A test device shared by several agents has a lock file, `~/agents/.<device>.lock` (`.tablet.lock` for a tablet). Whatever
   installs, launches, taps, measures or takes a screenshot there runs under `flock <lock> <command>`, one run per hold.
+- A game is set up on a device from the computer, its game files included, with nothing to tap (the user, 2026-12-25):
+  `android_port.py set-up` in `shared/android-port` (its `docs/remote-setup.md`) installs the APK and hands the files to the
+  app, which every port supports. Give `--start` only on a device nobody is using.
+- A resizable SDL window without `SDL_HINT_ORIENTATIONS` lets SDL ask Android for any orientation, over the manifest's: set
+  the hint, or make the window fixed on Android.
 - A layout check needs no use of the device's screen: `scrcpy --new-display=<w>x<h>/<dpi> --no-window` makes a hidden
   display while it runs, and `adb shell am start --display <id> -n <activity>` opens the app on it.
 - SDL apps leave and come back in ways a desktop never does; test each screen and the game itself by leaving with Home and

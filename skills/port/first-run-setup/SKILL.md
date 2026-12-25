@@ -59,6 +59,13 @@ and matches `recomplauncher.json`; all three come from the title's one identity 
 the port judges by content and takes several container formats, name what the CRC is of (the raw disk, the
 unpacked ROM).
 
+## Android: files handed over from the computer
+
+Before an Android port shows this screen it looks for files an agent left over adb (`shared/android-port`,
+`docs/remote-setup.md`; in C++ `android_port/handed_files.h`), checks them with the screen's own rules and takes them. A refusal
+shows on this screen and goes back to the computer. A large game is renamed within the app's shared-storage folder and read
+there, so it is held once.
+
 ## Worked examples, in this workspace
 
 - **LF2** (`pc/lf2/runtime/ui/setup_screen.cpp`, `setup_screen_policy.cpp`, and
