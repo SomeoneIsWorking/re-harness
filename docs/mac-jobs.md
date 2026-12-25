@@ -1,6 +1,6 @@
 # Jobs on the user's Mac
 
-The Mac (Apple silicon) runs two kinds of job for agents on Fedora: `check`, an ARM64 check of `xmen2`, `bl2`,
+The Mac (Apple silicon) runs two kinds of job for agents on Fedora: `check`, an ARM64 check of `avpe`, `xmen2`, `bl2`,
 `x86port`, `psxport` or a `psx-*` game, and `package`, a macOS app package of any project under SomeoneIsWorking. Agents use `tools/mac_job.py`
 (`--help` has examples). Nothing else runs there, and no agent gets a shell on it.
 
@@ -12,7 +12,7 @@ history, tags and submodules (a submodule's history is cut to one commit), and r
 command without a shell; what needs a shell goes in a script passed with `--input` (`bash {inputs}/run.sh`).
 
 - `--beside jit-common=<commit>` checks out another repository next to the project (`x86port` needs it).
-- `--game` copies game files from `/mnt/Boy/Games`, `/mnt/Boy/ROM/PSX CHD` or Steam's `common` folder; name the parts needed when a game is large.
+- `--game` copies game files from `/mnt/Boy/Games`, `/mnt/Boy/ROM/PS2`, `/mnt/Boy/ROM/PSX CHD` or Steam's `common` folder; name the parts needed when a game is large.
 - What comes back is in the job's folder under `results/`: everything a step wrote to `{out}`, and each `--result`.
   Links are left out, so an `.app` comes back as a zip: `ditto -c -k --sequesterRsrc --keepParent <app> {out}/<name>.zip`.
 - A check may use local ports 18450 to 18469 for a game's control channel; no other local port is open.
