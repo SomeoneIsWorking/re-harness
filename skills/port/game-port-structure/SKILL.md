@@ -182,5 +182,6 @@ Each shared repo's `README.md` says what it holds (`ls ~/repo/shared`). `ue3` is
 reference only, never a dependency.
 
 UE3 360 titles depend `title -> x360ue3 -> x360port -> Xenia`; MUA uses `x360port` and `alchemy`.
+Switch titles depend `title -> switchport`; its `docs/porting-a-game.md` is the way from a game file to a release.
 Lucent is a helper library (logging, config, HTTP, paths, identity, ZIP, touch routing), not a port
 framework.
