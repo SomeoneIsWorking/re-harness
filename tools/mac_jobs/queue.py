@@ -15,9 +15,9 @@ QUEUE = "/home/bhamil/agents/queue"
 
 
 class Queue:
-    def __init__(self, control: Path) -> None:
-        self._ssh = ["/usr/bin/ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15",
-                     "-o", "ControlMaster=auto", "-o", f"ControlPath={control}", "-o", "ControlPersist=300"]
+    def __init__(self) -> None:
+        # Over the connection the user's ssh config shares: a locked Mac cannot unlock the key for a new one.
+        self._ssh = ["/usr/bin/ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
 
     def _run(self, command: str, **options: Any) -> "subprocess.CompletedProcess[bytes]":
         return subprocess.run([*self._ssh, HOST, command], stdout=subprocess.PIPE, stderr=subprocess.PIPE, **options)

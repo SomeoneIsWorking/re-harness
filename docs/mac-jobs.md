@@ -48,6 +48,9 @@ Fedora cannot reach the Mac, so the worker asks: every 5 seconds it looks in `fe
 state to `mac.json` there. A job is a folder with `job.json` and `inputs/`; the worker adds `claimed/`, `log`,
 `results/` and `done`.
 
+The worker goes over the connection the user's ssh config keeps open (`ControlPersist`). While the Mac is locked the
+key's passphrase cannot be read, so if that connection ends too, jobs wait until the next login to Fedora after unlocking.
+
 The Mac holds the user's private and work files, so a job is treated as unknown code. It reads and writes only
 `~/mac-jobs/work`, reaches only web ports, and has no keychain, clipboard, Spotlight, other apps' settings, other
 processes or way to start a program outside the sandbox. A job's files are deleted when it ends; downloads and compiler

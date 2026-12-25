@@ -66,7 +66,7 @@ class Worker:
         self._folder = self._work / "job"
         self._staging = root / "staging"
         self._logs = root / "logs"
-        self._queue = Queue(root / "ssh-%C")
+        self._queue = Queue()
         self._state: Dict[str, Any] = {"state": "starting"}
         self._changed = threading.Event()
 
