@@ -37,6 +37,8 @@ A Short is the portrait file with `#shorts` in its title.
 - With a claim the video stays unlisted and the coordinator is told.
 - Public: `/video/VIDEO_ID/edit`, Visibility, `[name=PUBLIC]`, Done, then Save at the top right; Done alone saves nothing.
   Confirm in `/channel/CHANNEL_ID/videos/upload` and `/videos/short`.
+- Delete: `/video/VIDEO_ID/edit`, `#overflow-menu-button`, Delete, tick the box, "Delete forever". It is permanent, so only on the
+  user's word; `watch?v=VIDEO_ID` then has `"status":"ERROR"`.
 - A replaced video gets a new address, so links go into a README only after the final one is public.
 
 Listen to the final mix first: a take with the game's own music under the trailer's has to be cut again
