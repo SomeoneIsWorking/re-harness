@@ -50,7 +50,7 @@ there four times per ABI, and 4 GB is a copy of android-port with dependencies b
 | lf2 | 707 MB + 584 MB dependencies | 231 MB | e25acb0 |
 | xmen2 | 674 MB + 2.1 GB dependencies; Gradle's folder 640 MB | 236 MB; Gradle's folder 332 MB | ea83f903 |
 | bl2 | 923 MB + 749 MB dependencies | 241 MB | 9275400 |
-| fumarole | 514 MB | 198 MB (measured on disk) | 18aee49 |
+| fumarole | 514 MB | 198 MB | 18aee49 |
 | zelda3d-revamped | 3.2 GB; the core's build 4.9 GB, older core builds 9.8 GB | 0.55 GB; core 1.5 GB | dcd61fd |
 | psxport | 247 MB (Tomba, an old tree) | none; pins target-platform 4f5a65c, no Android or Windows package built with it yet | |
 
@@ -60,5 +60,6 @@ The shared prefix is 76 MB per ABI and API level.
 
 - [x] Shown on one project (benefactor): sizes, clean and no-change build times, the package starting, a crash that resolves
 - [x] The other projects, each through its agent
-- [ ] Started on a device: opensu, zelda3d-revamped
+- [x] opensu started on a device (0.7.2-845 and -851 on the tablet)
+- [ ] zelda3d-revamped started on a device
 - [ ] opensu's other two ABIs built, and their sizes
