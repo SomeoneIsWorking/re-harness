@@ -39,6 +39,10 @@ description: "This machine and the user's other devices: game files, desktop sho
   the pads and the screen (`agent_account.py install`, proven by `agent_account.py check <host>`). Silence never rests on
   a flag in the product or on muting. The player's account is used only to install and to read the player's files, and an
   install step that must run something there goes through `agent-quiet-run`.
+- A program with a picture or sound runs through `hidden_run.py run -- COMMAND` (re-harness `tools/`), on the user's PC and in the
+  agents' account alike: a hidden screen, a silent output of its own, no pads, no session bus, and a queue turn it takes
+  itself. `hidden_run.py film RUN OUT SECONDS` records picture and sound. A project's own Gamescope, null output or muting is
+  replaced by it when its launcher is next touched. For frames that must be exact, `film_sdl3.py` and `film_slow.py` stay.
 - A container a tool starts is removed when its run ends, killed runs included (`podman run --rm`
   or cleanup in the tool), and no `pasta` process is left once `podman ps -a` is empty: an
   orphaned one floods SELinux denials and desktop alerts on Fedora.

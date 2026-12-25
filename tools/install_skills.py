@@ -30,6 +30,7 @@ TOOL_NAMES = (
     "cpp_policy.py",
     "frame_cost.py",
     "go_public.py",
+    "hidden_run.py",
     "mac_job.py",
     "godot_templates.py",
     "perf_compare.py",
