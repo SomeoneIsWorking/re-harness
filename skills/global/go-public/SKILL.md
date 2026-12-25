@@ -44,6 +44,9 @@ then verify the published state.
   is all output+input reads clean here; add `private_notes/` to the ignore and
   reference it from a committed doc and C surfaces it.
 
+The author address of commits is not a finding: the user's `user.email` is public in all their repos and stays as it is
+(user, 2026-12-25). Do not ask about it, switch it to a no-reply address or rewrite history for it.
+
 ## Usage
 
 Run from the repo root:
