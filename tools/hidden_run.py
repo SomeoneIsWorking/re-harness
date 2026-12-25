@@ -16,7 +16,7 @@ It takes its own turn in build_turn.py's queue as a game (--jobs, --memory, --pr
 ends after --limit seconds, status 124. All it started ends with it and nothing else does, also when it is killed.
 The command's status is this one's; the logs of a failed run stay in ~/.cache/hidden-run/RUN.
 
-film: OUT.mkv has each picture the program showed at the time it came, to judge pacing by. OUT.mov is made from the
+film: OUT.mkv has each picture the program showed at the time it came, to judge pacing by (a still one again each half second). OUT.mov is made from the
 same at a steady 60 a second, for trailer_cut.py. A stutter in either is the program's or the machine's; for
 exact frames whatever the load use film_sdl3.py or film_slow.py.
 """
@@ -51,6 +51,7 @@ OPENSU_GAMESCOPE = ".local/lib/opensu/current/libexec/opensu/gamescope"
 # What of /dev a program may have beside the basics.
 DEVICES = ("/dev/dri", "/dev/kfd", "/dev/ntsync", "/dev/nvidia0", "/dev/nvidiactl", "/dev/nvidia-modeset", "/dev/nvidia-uvm")
 TIMED_OUT = 124
+LEFT_BEHIND_SECONDS = 3
 STATUS = '"$@"; echo $? > "$HIDDEN_RUN/status"'
 
 
@@ -216,7 +217,7 @@ class Run:
         if not encoder:
             fail("GStreamer has neither x264enc nor vah264enc")
         convert = "videoconvert" if encoder[0] == "x264enc" else "vapostproc"
-        words = ["gst-launch-1.0", "-e", "-q", "pipewiresrc", f"path={nodes[-1].decode()}", "do-timestamp=true", "!",
+        words = ["gst-launch-1.0", "-e", "-q", "pipewiresrc", f"path={nodes[-1].decode()}", "do-timestamp=true", "keepalive-time=500", "!",
                  "queue", "max-size-buffers=20", "!", convert, "!", *encoder, "key-int-max=60", "!", "h264parse", "!", "queue", "!",
                  "matroskamux", "name=film", "!", "filesink", f"location={out}",
                  "pulsesrc", f"device={SINK}.monitor", "do-timestamp=true", "!", "audioconvert", "!", "opusenc", "bitrate=160000", "!",
@@ -227,7 +228,13 @@ class Run:
                 recorder.wait(seconds)
             except subprocess.TimeoutExpired:
                 recorder.send_signal(signal.SIGINT)
-                recorder.wait(20)
+                try:
+                    recorder.wait(20)
+                except subprocess.TimeoutExpired:
+                    recorder.kill()
+                    recorder.wait()
+                    out.unlink(missing_ok=True)
+                    fail("nothing was filmed: the screen did not change once. Start the film before what it is to show")
         if not out.exists() or out.stat().st_size == 0:
             fail(f"nothing was filmed; see {self.folder / 'film.log'}")
 
@@ -239,6 +246,24 @@ def turn(arguments: argparse.Namespace) -> int | None:
     queue = Path(build_turn.__file__).resolve()
     return subprocess.run([sys.executable, str(queue), "--game", "--jobs", str(arguments.jobs), "--memory", str(arguments.memory),
                            arguments.project, sys.executable, str(Path(__file__).resolve()), *sys.argv[1:]], check=False).returncode
+
+
+def ended(screen: subprocess.Popen, status: Path, limit: float) -> bool:
+    """Whether the command ended within `limit` seconds. Gamescope stays for what the command left behind, such as
+    Wine's services, so it gets a moment and no more."""
+    end = time.monotonic() + limit
+    while time.monotonic() < end:
+        try:
+            screen.wait(0.5)
+            return True
+        except subprocess.TimeoutExpired:
+            if status.exists() and status.stat().st_size:
+                try:
+                    screen.wait(LEFT_BEHIND_SECONDS)
+                except subprocess.TimeoutExpired:
+                    print("hidden_run: the command is done; ending what it left behind", file=sys.stderr)
+                return True
+    return False
 
 
 def run(arguments: argparse.Namespace) -> int:
@@ -262,13 +287,11 @@ def run(arguments: argparse.Namespace) -> int:
     try:
         this.start_sound()
         print(f"hidden_run: {folder.name}, log {this.log}", flush=True)
-        try:
-            this.start(arguments).wait(arguments.limit)
-        except subprocess.TimeoutExpired:
+        status = folder / "status"
+        if not ended(this.start(arguments), status, arguments.limit):
             print(f"hidden_run: ended after {arguments.limit} s", file=sys.stderr)
             result = TIMED_OUT
             return result
-        status = folder / "status"
         if not status.exists():
             fail(f"Gamescope ended before the command did; see {this.log}")
         result = int(status.read_text())
