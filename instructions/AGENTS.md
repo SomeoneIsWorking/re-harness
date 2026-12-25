@@ -105,6 +105,10 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 - The user says "SVG" for anything scalable and vector: an "SVG font" is an outline font (TTF/OTF,
   SDF or MSDF rendering), not the SVG file format. Read for the intent: crisp at any resolution.
 - For an irreversible step, name the exact consequence. Do it if authorized; otherwise ask once.
+- No test waits on the user or needs them at a machine: it runs hidden, and what has to be seen comes from the product's
+  own capture, never from their eyes. Where a run truly needs their yes or their hands, everything is copied, checked and
+  tried before asking, so that it starts within seconds of the answer; if it cannot start, say so at once and let them go
+  (user, 2026-12-25).
 - Name things neutrally, never possessively: "the AppImage", "the release", not "my AppImage" or
   "our port", in comments posted as the user, commits, docs and reports.
 
