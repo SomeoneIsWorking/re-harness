@@ -192,6 +192,17 @@ Ally's chip, each in less than 310 MB of graphics memory and 70 MB of main memor
 Each shader against itself was no difference in milliseconds; leaving the fog's caustics out saved 1.6 of its 4.7
 million cycles.
 
+On the card that recorded them, the fog's lighting and masks and all of the solid objects came out byte for byte, colours
+included. The times are another matter:
+
+- RenderDoc's own do not serve as a check. It timed the fog's lighting at 0.95, 2.47, 2.79 and 3.29 ms in four openings of
+  one capture, as the chip's clock was low between its single steps. The replay took 0.651 ms at 2657 MHz, each
+  time within 0.001 ms.
+- In cycles on the Ally the replay is somewhat cheaper than the running game was in the same level, from other places in
+  it: lighting 4.7 against 5.3 to 6.5 million, filter 1.1 against 1.0 to 1.4 million, the first mask 0.15 against 0.18 to
+  0.29 million. In the game other work overlaps a pass.
+- So a replay tells what a change saves in a pass, and `run` what the pass costs in the game.
+
 `uv run --no-project --with pytest pytest tools/framecost` checks the reports on made-up runs whose true costs are known,
 and the layer itself on a made-up driver whose passes take known times: with 64-bit, 36-bit and long ticks, and with what
 a chip can lack. A made-up compute pass and a render pass are recorded with RenderDoc, taken out and replayed on Mesa's
