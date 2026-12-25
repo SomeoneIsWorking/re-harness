@@ -15,14 +15,14 @@ beside what the running jobs declared, and nothing starts while programs stall f
 after ten minutes of waiting, the machine's reserve is enough. A job that does not fit lets a later one that does go first. Among those that fit,
 projects alternate: the one whose last turn is oldest goes next, its own jobs in the order they came. An
 --alone job that has waited a minute lets no later job in before it for five minutes, then lets them in for ten, and so
-on, so one long or hung job cannot stop the whole queue. No other job holds one back. Two games run at a time
+on, so one long or hung job cannot stop the whole queue. No other job holds one back. Three games run at a time
 ("games"), beside any builds: keep such a run short, and measure frame or graphics time under --alone.
 
 ~/agents/.build-turns/machine.json holds a machine's limits, all optional: "cores" jobs may use, "free_mb" to leave
 free, "hold", a command (a list) whose exit status 0 means no new job starts for now, and three that spare the drive:
 "cool_c", no job starts while an NVMe drive is warmer; "pause_c", running jobs stop at this temperature and go on once
 the drive is back at "cool_c"; "smart", a drive ("/dev/nvme0") whose SMART warning keeps jobs from starting (smartctl
-through passwordless sudo). "games" (2) may run at a time. "free_disk_gb" (60): with less free, `--list` and every
+through passwordless sudo). "games" (3) may run at a time. "free_disk_gb" (60): with less free, `--list` and every
 new turn say so and name the biggest
 folders of the agent that asks (disk_use.py, which has to lie beside this file).
 
@@ -117,7 +117,7 @@ class Limits:
     pause_c: float = math.inf
     smart: str = ""
     free_disk_gb: float = disk_use.WANTED_FREE_GB
-    games: int = 2
+    games: int = 3
 
 
 @dataclass(frozen=True)
