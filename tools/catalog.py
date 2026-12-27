@@ -387,6 +387,57 @@ def cmd_overview(args):
         print(text, end="")
 
 
+AGENDA_STATUSES = {"issues": ("open", "investigating"), "plans": ("in-progress", "planned")}
+# Trees that hold other repos' files, or none of ours.
+AGENDA_SKIP = {".git", "node_modules", "build", "scratch", "thirdparty", "vendor", "external", "env-assets"}
+
+
+def repos_with_records(root):
+    """Every repo of its own under root with docs/issues or docs/plans; submodules and worktrees have a .git file."""
+    for top, dirs, _ in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if d not in AGENDA_SKIP and not os.path.isfile(os.path.join(top, d, ".git")))
+        if os.path.isdir(os.path.join(top, ".git")):
+            if any(os.path.isdir(os.path.join(top, "docs", kind)) for kind in AGENDA_STATUSES):
+                yield top
+            dirs.clear()
+
+
+def project_agenda(top):
+    """A repo's (kind, entry) pairs still to be done, issues first, the one updated last first."""
+    out = []
+    for kind, statuses in AGENDA_STATUSES.items():
+        entries = [e for e in _load_all(os.path.join(top, "docs", kind), refuse_if_missing=False)
+                   if e.get("status") in statuses]
+        entries.sort(key=_touched, reverse=True)
+        out += [(kind[:-1], e) for e in entries]
+    return out
+
+
+def _touched(entry):
+    return entry.get("updated") or entry.get("created") or ""
+
+
+def cmd_agenda(args):
+    root = os.path.abspath(os.path.expanduser(args.root))
+    projects = [(os.path.relpath(top, root), project_agenda(top)) for top in repos_with_records(root)]
+    if args.project:
+        projects = [(name, items) for name, items in projects if args.project.lower() in name.lower()]
+        if not projects:
+            sys.exit(f"no project with records under {root} matches {args.project!r}")
+    projects = [(name, items) for name, items in projects if items]
+    projects.sort(key=lambda p: max(_touched(e) for _, e in p[1]), reverse=True)
+    totals = dict.fromkeys(("issue", "plan"), 0)
+    for name, items in projects:
+        counts = {kind: sum(k == kind for k, _ in items) for kind in totals}
+        for kind in totals:
+            totals[kind] += counts[kind]
+        print(f"{name}: {counts['issue']} issues, {counts['plan']} plans, last updated {max(_touched(e) for _, e in items) or '?'}")
+        if not args.counts:
+            for kind, e in items:
+                print(f"  {kind} {e.get('id', '?')} [{e['status']}] {e.get('title', '')}")
+    print(f"\n{totals['issue']} issues and {totals['plan']} plans to be done in {len(projects)} projects under {root}")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description="tiny atomic-work and issue catalog")
     p.add_argument("--dir", default=DEFAULT_DIR,
@@ -449,6 +500,13 @@ def main(argv=None):
     o.add_argument("--root", action="append", default=None, help="folder of repos (repeatable; default ~/repo and ~/repo/shared)")
     o.add_argument("--write", help="write the overview to this file (re-harness docs/projects.md)")
     o.set_defaults(func=cmd_overview)
+
+    g = sub.add_parser("agenda", help="what is still to be done in every repo under the root: open issues and plans "
+                       "planned or in progress, the project updated last first; prints, writes nothing")
+    g.add_argument("--root", default="~/repo", help="folder of repos, searched at any depth (default ~/repo)")
+    g.add_argument("--project", help="only projects whose path holds this")
+    g.add_argument("--counts", action="store_true", help="one line a project")
+    g.set_defaults(func=cmd_agenda)
 
     args = p.parse_args(argv)
     if getattr(args, "cmd", None) == "overview" and not args.root:

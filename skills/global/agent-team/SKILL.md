@@ -22,6 +22,7 @@ private user-records repo (`~/repo/shared/user-records/DEVICES.md`), never in th
   machine).
 - `crossSessionInbound` is `accept` in user settings on every machine; a held message means fix that
   setting rather than approving messages one by one.
+- A coordinator reads what is on the agenda from `catalog.py agenda` (`project-state`), not from memory or messages.
 - One grand coordinator (the user's main session, named in the user-records devices file) sits over one coordinator or agent per
   project. A project's coordinator runs it day to day and sends the grand coordinator only
   milestones and anything touching another project or a machine's security limits. The grand coordinator relays to the user and between projects and does not do a

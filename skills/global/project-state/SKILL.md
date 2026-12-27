@@ -86,6 +86,11 @@ element working.
 
 ## Across projects: re-harness `docs/projects.md` and `docs/plans/`
 
+What is open anywhere: `catalog.py agenda` lists every repo's open issues and its plans planned or in progress, read
+fresh from the records (`--counts` for one line a project, `--project NAME` for one). Run it first when asked, outside
+a project, about open issues or what to do next. Its output is never committed: re-harness is public, some projects
+are not.
+
 The roadmap: all projects' progress in small detail, one row each (records updated, state counts, open issues, planned plans, the
 current focus) and the plans in progress, made from each repo's own records by
 `catalog.py overview --write <re-harness>/docs/projects.md`. A repo's records stay the authority: regenerate it
