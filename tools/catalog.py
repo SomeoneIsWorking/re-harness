@@ -349,7 +349,7 @@ def project_overview(top):
                           capture_output=True, text=True).stdout.strip()
     return {
         "name": os.path.basename(top),
-        "focus": f"Deferred: {why}" if (why := deferral(top)) else _focus(state), "counts": counts, "updated": when or "?",
+        "focus": f"Shelved: {why}" if (why := shelving(top)) else _focus(state), "counts": counts, "updated": when or "?",
         "open_issues": sum(e.get("status") in ("open", "investigating") for e in records["issues"]),
         "planned": sum(e.get("status") == "planned" for e in records["plans"]),
         "active": [f"{e.get('id')} {e.get('title')}" for e in active],
@@ -403,13 +403,13 @@ def repos_with_records(root):
             dirs.clear()
 
 
-def deferral(top):
-    """What follows 'Deferred:' in a repo's state doc, '' for a project that may be worked on."""
+def shelving(top):
+    """What follows 'Shelved:' in a repo's state doc, '' for a project that may be worked on."""
     path = os.path.join(top, "docs", "project-state.md")
     if not os.path.isfile(path):
         return ""
     with open(path, encoding="utf-8") as f:
-        found = re.search(r"^Deferred:[ \t]*(\S.*)$", f.read(), re.MULTILINE)
+        found = re.search(r"^Shelved:[ \t]*(\S.*)$", f.read(), re.MULTILINE)
     return found.group(1).strip() if found else ""
 
 
@@ -436,26 +436,26 @@ def cmd_agenda(args):
         projects = [(name, items) for name, items in projects if args.project.lower() in name.lower()]
         if not projects:
             sys.exit(f"no project with records under {root} matches {args.project!r}")
-    deferred = {name: why for name, top in tops.items() if (why := deferral(top))}
-    # Asked for by name, a deferred project still shows its items.
-    held = [(name, items) for name, items in projects if name in deferred and not args.project]
-    projects = [(name, items) for name, items in projects if items and (args.project or name not in deferred)]
+    shelved = {name: why for name, top in tops.items() if (why := shelving(top))}
+    # Asked for by name, a shelved project still shows its items.
+    held = [(name, items) for name, items in projects if name in shelved and not args.project]
+    projects = [(name, items) for name, items in projects if items and (args.project or name not in shelved)]
     projects.sort(key=lambda p: max(_touched(e) for _, e in p[1]), reverse=True)
     totals = dict.fromkeys(("issue", "plan"), 0)
     for name, items in projects:
         counts = {kind: sum(k == kind for k, _ in items) for kind in totals}
         for kind in totals:
             totals[kind] += counts[kind]
-        mark = f" DEFERRED {deferred[name]}:" if name in deferred else ""
+        mark = f" SHELVED {shelved[name]}:" if name in shelved else ""
         print(f"{name}:{mark} {counts['issue']} issues, {counts['plan']} plans, last updated {max(_touched(e) for _, e in items) or '?'}")
         if not args.counts:
             for kind, e in items:
                 print(f"  {kind} {e.get('id', '?')} [{e['status']}] {e.get('title', '')}")
     print(f"\n{totals['issue']} issues and {totals['plan']} plans to be done in {len(projects)} projects under {root}")
     if held:
-        print("\nDeferred by the user, not to be taken up:")
+        print("\nShelved by the user, not to be taken up:")
         for name, items in held:
-            print(f"  {name}: {deferred[name]} ({len(items)} items)")
+            print(f"  {name}: {shelved[name]} ({len(items)} items)")
 
 
 def main(argv=None):

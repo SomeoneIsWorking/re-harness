@@ -20,7 +20,7 @@ list, so that the coordinator knows what is on the agenda. `docs/projects.md` on
 - It reads the records each time and is never written to a file: a stored copy would go stale, and this repository is
   public while some of the projects are not.
 - Submodules and linked worktrees are left out, as their records are those of the repo itself.
-- A project deferred in its state doc (`Deferred: <date>, ...`) is left out of the list and named at its end, so that
+- A project shelved in its state doc (`Shelved: <date>, ...`) is left out of the list and named at its end, so that
   no coordinator takes it up (the user, 2026-12-27, first for Gears 1).
 - `project-state` and `agent-team` name it as the first thing to run when asked what is open.
 
