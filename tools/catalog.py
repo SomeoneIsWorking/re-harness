@@ -348,7 +348,8 @@ def project_overview(top):
     when = subprocess.run(["git", "-C", top, "log", "-1", "--format=%cs", "--", "docs"],
                           capture_output=True, text=True).stdout.strip()
     return {
-        "name": os.path.basename(top), "focus": _focus(state), "counts": counts, "updated": when or "?",
+        "name": os.path.basename(top),
+        "focus": f"Deferred: {why}" if (why := deferral(top)) else _focus(state), "counts": counts, "updated": when or "?",
         "open_issues": sum(e.get("status") in ("open", "investigating") for e in records["issues"]),
         "planned": sum(e.get("status") == "planned" for e in records["plans"]),
         "active": [f"{e.get('id')} {e.get('title')}" for e in active],
@@ -402,6 +403,16 @@ def repos_with_records(root):
             dirs.clear()
 
 
+def deferral(top):
+    """What follows 'Deferred:' in a repo's state doc, '' for a project that may be worked on."""
+    path = os.path.join(top, "docs", "project-state.md")
+    if not os.path.isfile(path):
+        return ""
+    with open(path, encoding="utf-8") as f:
+        found = re.search(r"^Deferred:[ \t]*(\S.*)$", f.read(), re.MULTILINE)
+    return found.group(1).strip() if found else ""
+
+
 def project_agenda(top):
     """A repo's (kind, entry) pairs still to be done, issues first, the one updated last first."""
     out = []
@@ -419,23 +430,32 @@ def _touched(entry):
 
 def cmd_agenda(args):
     root = os.path.abspath(os.path.expanduser(args.root))
-    projects = [(os.path.relpath(top, root), project_agenda(top)) for top in repos_with_records(root)]
+    tops = {os.path.relpath(top, root): top for top in repos_with_records(root)}
+    projects = [(name, project_agenda(top)) for name, top in tops.items()]
     if args.project:
         projects = [(name, items) for name, items in projects if args.project.lower() in name.lower()]
         if not projects:
             sys.exit(f"no project with records under {root} matches {args.project!r}")
-    projects = [(name, items) for name, items in projects if items]
+    deferred = {name: why for name, top in tops.items() if (why := deferral(top))}
+    # Asked for by name, a deferred project still shows its items.
+    held = [(name, items) for name, items in projects if name in deferred and not args.project]
+    projects = [(name, items) for name, items in projects if items and (args.project or name not in deferred)]
     projects.sort(key=lambda p: max(_touched(e) for _, e in p[1]), reverse=True)
     totals = dict.fromkeys(("issue", "plan"), 0)
     for name, items in projects:
         counts = {kind: sum(k == kind for k, _ in items) for kind in totals}
         for kind in totals:
             totals[kind] += counts[kind]
-        print(f"{name}: {counts['issue']} issues, {counts['plan']} plans, last updated {max(_touched(e) for _, e in items) or '?'}")
+        mark = f" DEFERRED {deferred[name]}:" if name in deferred else ""
+        print(f"{name}:{mark} {counts['issue']} issues, {counts['plan']} plans, last updated {max(_touched(e) for _, e in items) or '?'}")
         if not args.counts:
             for kind, e in items:
                 print(f"  {kind} {e.get('id', '?')} [{e['status']}] {e.get('title', '')}")
     print(f"\n{totals['issue']} issues and {totals['plan']} plans to be done in {len(projects)} projects under {root}")
+    if held:
+        print("\nDeferred by the user, not to be taken up:")
+        for name, items in held:
+            print(f"  {name}: {deferred[name]} ({len(items)} items)")
 
 
 def main(argv=None):

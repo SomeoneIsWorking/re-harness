@@ -25,6 +25,8 @@ What the project demonstrably does now.
 - A row is one line. Its evidence is a pointer (an issue, a commit, a warp command), never a
   measurement narrative.
 - Exactly one current focus, or `none`.
+- A project the user defers has the line `Deferred: <date>, <why or by whom>` above the table. No agent or coordinator
+  takes up its issues, plans or focus until the user says so, and then the line goes; `catalog.py agenda` lists it apart.
 - `## Comparison baseline` names the original product or prior workflow, and each user-visible
   delta from it (widescreen, loading, controls, platforms, ...) is its own row.
 
