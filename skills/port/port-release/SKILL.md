@@ -14,6 +14,12 @@ The general rules are in the `release` and `android` skills; this adds what a po
 - Real-title conformance stays local. Game files and derived caches never enter CI, secrets,
   caches, commits or packages; release packages are asset-free.
 
+## A player's start
+
+A start that asks for nothing opens the window, wherever and by whatever it was launched. A hidden or tool run happens only
+when the caller asks for it by name; it is never what the port falls back to when it does not recognise its package. What is
+missing is told on the screen, with a non-zero exit code (the user, 2026-12-28; psxport plan 0313, not built yet).
+
 ## Game files in packaged builds
 
 Packaged builds use `first-run-setup`; Lucent owns ZIP mechanics, the port owns identity. A ZIP must
