@@ -21,7 +21,7 @@ description: Ship any product — a game port or an original game — through ho
 - Where each platform builds:
   - Linux and Windows on the user's own Linux machines (the user-records devices file names them), or on
     hosted runners when those machines are overloaded (next point). Windows is cross-compiled with
-    llvm-mingw (Clang for the MinGW target) and smoke-tested under Wine before it ships.
+    llvm-mingw (Clang for the MinGW target) and tried under Wine only as "Trying a platform's package" says.
   - macOS on the user's Mac when it can be reached (a session there, or a queue its worker pulls), and on
     a hosted macOS runner only when it cannot.
 - Hosted runners take a build when the user's machines are overloaded or the queue is long (the user, 2026-12-24).
@@ -40,11 +40,18 @@ description: Ship any product — a game port or an original game — through ho
 
 ## Releases
 
+**Trying a platform's package** (the user, 2026-12-28): a platform's package is run (Windows under Wine, a Mac, a phone) for the
+product's first release there, and after that only when something that platform alone uses changed since the last release: its
+own code, its toolchain or library versions, packaging, file paths, window, input, sound or graphics start-up, or when players
+report a problem there. Read `git log <last tag>..` over the product and its shared code to decide, and say in one line which it
+was. A change to the game, its menus, texts or pictures needs no such run: it is looked at once, on Linux. A release tool that
+always does the run is changed to ask when that project next releases.
+
 - Every milestone publishes a GitHub Release with verified packages for every platform the product
   can run on: Windows `.exe`, macOS `.app` archive, Linux AppImage, Android `.apk`.
 - A Windows program's manifest sets `activeCodePage` to UTF-8; without it a game cannot open its folder when
   the user's name has an accent. target-platform's `target_platform_utf8_manifest(<target>)` adds it (its
-  README, UTF-8 file names), and `cpp-build` does by itself. Before a release, the Windows package itself (not
+  README, UTF-8 file names), and `cpp-build` does by itself. For a product's first Windows release, the package itself (not
   a build tree) starts under Wine with the real game files, reaches play and draws it, as a user named
   `Łukasz` from a folder named with the same letter (`é` is in the Western code page and can pass with the
   fault present). A setup screen or an open window proves nothing about the game.
@@ -96,7 +103,7 @@ description: Ship any product — a game port or an original game — through ho
   - The working private key stays in `~/.config/port-signing/` on this PC, the spare one on the user's Mac. Neither is
     copied, put in GitHub's secrets or printed. Every product carries both public keys and accepts either.
   - After publishing, the previous release's own packages update themselves to the new one from the real page, on Linux
-    and under Wine, before the release is reported.
+    and under Wine, only when the updater, signing or package names changed since the last release.
   - `tools/local_release.py` in self-update makes test keys and serves packages as GitHub would, to try an update
     before any release. Benefactor's `tools/release.py` (`sign`, `update_the_previous`) and `tools/update_check.py`
     (the update driven through the game's own menu) are the example to follow.
