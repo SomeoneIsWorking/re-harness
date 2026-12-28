@@ -35,6 +35,12 @@ description: Ship any product — a game port or an original game — through ho
     stay, before it is installed, released or uploaded to Play.
   - Never there: game files, BIOS files, keys, signing, installed copies, and any run that needs the game. Logs and
     artifacts of a public repository are public.
+- Nobody waits for CI (the user, 2026-12-28). Start the run, then go on with other work or end the turn. One background
+  command may watch it and speak up once, when everything has ended; an agent never asks for the state again and again,
+  sleeps on it in the foreground or reads logs of a run that passed. A failure is read once, from the failed step's log
+  only, and fixed before the next start; the same commit is not started again in the hope that it passes.
+  Work that does not depend on the result lands meanwhile, and what follows a build (publishing) is put in that background
+  command when the user has agreed to it.
 - Workflows are deterministic and least-privileged: actions pinned by SHA, downloads checksummed,
   explicit timeouts and permissions, optional caches. No green placeholder jobs.
 
@@ -44,7 +50,8 @@ description: Ship any product — a game port or an original game — through ho
 product's first release there, and after that only when something that platform alone uses changed since the last release: its
 own code, its toolchain or library versions, packaging, file paths, window, input, sound or graphics start-up, or when players
 report a problem there. Read `git log <last tag>..` over the product and its shared code to decide, and say in one line which it
-was. A change to the game, its menus, texts or pictures needs no such run: it is looked at once, on Linux. A release tool that
+was. When a Windows run is due, a hosted Windows runner may do it (building, starting, the first-run screen, self-tests); game
+files never go there, so a run that needs them stays under Wine here. A change to the game, its menus, texts or pictures needs no such run: it is looked at once, on Linux. A release tool that
 always does the run is changed to ask when that project next releases.
 
 - Every milestone publishes a GitHub Release with verified packages for every platform the product
