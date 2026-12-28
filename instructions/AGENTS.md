@@ -38,16 +38,17 @@ Every bug, regression or feature follows these steps in order. Skipping one is h
    `file:function`. Until you can, read and log on HEAD; do not edit product code.
 4. **Fix at the owner.** The smallest change that makes the owner correct. If its structure cannot
    express the fix cleanly, restructure it first in its own commit, then fix.
-5. **Prove it.** Show the expected frame, log line or value in the running product on the defect's
-   screen, reached through its warp; one real-time walk closes the pass. Look at the frames as the
-   player would: a check written for the fix is not proof, nor is a number that would read the same
-   with the defect present. A filed issue, a trace or a decision is not a fix. Run only the focused
-   tests for what the change touches; a repo's full verifier or check suite runs only when the user
-   asks.
-   Static work comes first: read, reason, build and pass the focused tests, then run the product once
-   to prove the finished change. The running product is not a debugger: no run per hypothesis, no rerun without a
-   code change between runs; when a question needs runtime data, take it once with all the counters
-   the question needs.
+5. **Look once, then hand it over.** Few checks (user, 2026-12-28): agents' checks look for the absence of errors and miss the
+   big problems, and what finds those is the user playing.
+   - Before landing: it builds, and the focused test of the changed code passes. Nothing else runs unless the user asks: no
+     full suite, no second verifier, no rerun without a code change between runs.
+   - Then one run of the product at the defect's screen, looked at as a player would: does the whole picture, sound and
+     control make sense, not only the thing changed. A clean log, exit code 0 or a green check says nothing about that and is
+     never reported as "works".
+   - Then the user is told in one or two lines what to look at and where, and what was not looked at. It counts as working
+     once they have seen it. Work does not wait for that: the change lands and the next one starts.
+   - The running product is not a debugger: no run per hypothesis; a question that needs runtime data takes it once, with all
+     the counters it needs.
 6. **Record it.** In the same commit: the owner's doc where its contract or behaviour changed, and
    the project's records moved to what the product now shows (`project-state`; `record_hook.py`
    refuses a commit without them). A change that lands without its records is not done. The agent
@@ -100,7 +101,7 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 - The user's observation of the running product outranks your evidence. Treat a reported
   regression as a falsifier and reproduce it on HEAD.
 - Report delivery state literally: dirty tree, local commit and pushed commit differ. "Done" means
-  integrated, shown working in the product, committed and pushed.
+  integrated, committed and pushed; "works" is said only of what the user has seen working.
 - Do what was asked. Suggest a better idea; do not substitute it.
 - The user says "SVG" for anything scalable and vector: an "SVG font" is an outline font (TTF/OTF,
   SDF or MSDF rendering), not the SVG file format. Read for the intent: crisp at any resolution.

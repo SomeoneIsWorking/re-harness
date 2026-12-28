@@ -111,7 +111,7 @@ description: Ship any product — a game port or an original game — through ho
   replace any link there with a plain folder.
 - The latest release follows `main`: the agent that lands a change a player would notice (a fix or a
   feature shown working) tags the next version in the same session, a patch for fixes and a minor
-  for a milestone, and verifies the packages before reporting. A release behind `main`'s
+  for a milestone, starts one package once, and tells the user what to try. A release behind `main`'s
   player-visible changes is a defect of the project (2026-12-10: an outside player downloaded a
   month-old release and could not start it).
 - Private repos publish no GitHub Releases and tag none: only public repos release. A private
