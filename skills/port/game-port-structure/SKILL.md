@@ -78,7 +78,8 @@ in `project-state.md`'s comparison baseline.
 - A control channel is built in and always open on loopback (an env var may move the port, never
   close it) so agents can drive input, read state and capture frames. Automated runs use the product's
   hidden-window mode (global instructions, Tooling): silent, and they never steal focus.
-- The resolution setting has an "Auto" choice, and it is the default. Auto follows the window's real
+- The resolution setting has an "Auto" choice, and it is the default. Its label is just "Auto", nothing
+  behind it in brackets; labels are the words PC games use. Auto follows the window's real
   pixel size live: resize, fullscreen, a move to another display, display scaling (HiDPI). With an
   upscaler such as FSR on, the output is the window's size and the game renders at that size divided
   by the chosen quality's factor; with it off, the game renders at the window's size. A fixed choice
