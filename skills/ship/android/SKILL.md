@@ -29,6 +29,8 @@ description: Android rules for any product, whatever the engine (native SDL, God
   the hint, or make the window fixed on Android.
 - A layout check needs no use of the device's screen: `scrcpy --new-display=<w>x<h>/<dpi> --no-window` makes a hidden
   display while it runs, and `adb shell am start --display <id> -n <activity>` opens the app on it.
+  Until the app is on that display scrcpy sends the phone's own screen, so what the user is doing is seen: start recording
+  or taking pictures only once the app is there, and delete at once anything that caught their screen.
 - SDL apps leave and come back in ways a desktop never does; test each screen and the game itself by leaving with Home and
   returning, several times, with a picture after each.
   `SDL_EVENT_WILL_ENTER_BACKGROUND` and `SDL_EVENT_DID_ENTER_FOREGROUND` reach only `SDL_AddEventWatch`, never the event
