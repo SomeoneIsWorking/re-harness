@@ -5,7 +5,8 @@ For what the Play Developer API cannot do (play_api.py does releases and reads):
 app content declarations, store settings, form factors, users and permissions,
 the dashboard's setup steps, sending changes for review. Pages are addressed by
 package name; account facts live in ~/.config/play-console/account.json:
-{"developer": "<account id>", "apps": {"<package>": "<app id>"}}.
+{"developer": "<account id>", "apps": {"<package>": "<app id>"}, "cookies_from": "<firefox profile dir>"}.
+start copies the user's current Google session from that profile, and this browser never renews it.
 
     play_console.py start [--headed]          # --headed shows the window, to watch a flow
     play_console.py open <package|-> <page>   # e.g. tracks/internal-testing, publishing, users-and-permissions
@@ -36,6 +37,10 @@ CONSOLE = "https://play.google.com/console/u/0/developers"
 DEFAULT_STATE = Path("~/.local/state/play-console")
 DEFAULT_ACCOUNT = Path("~/.config/play-console/account.json")
 DEFAULT_PORT = 7981
+
+# Google replaces the session's short-lived cookies here every few minutes. Two browsers holding one
+# session that both ask leave each other a stale one and signed out, so only the user's browser does.
+SESSION_RENEWAL = "https://accounts.google.com/RotateCookies*"
 
 # Visible clickable elements whose trimmed text is exactly the target, inside the open dialog if asked.
 FIND_CLICKABLE = """(() => {
@@ -111,6 +116,28 @@ class Session:
         if check and (result.returncode != 0 or out.startswith("error")):
             raise ConsoleError(out or f"weblua-ctl {args[0]} failed")
         return out
+
+    def start(self, headed: bool) -> str:
+        self.state.mkdir(parents=True, exist_ok=True)
+        profile = self.account.get("cookies_from")
+        flags = ["--headed"] if headed else []
+        out = self.ctl("start", "--url", "about:blank", "--block", SESSION_RENEWAL, *flags)
+        if profile and "already running" not in out:
+            out += "\n" + self.import_cookies(Path(profile).expanduser())
+        self.ctl("navigate", f"{CONSOLE}/")
+        return out
+
+    def import_cookies(self, profile: Path) -> str:
+        cookies = google_cookies(profile)
+        if not cookies:
+            raise ConsoleError(f"no Google cookies in {profile}; is the user signed in there?")
+        with tempfile.NamedTemporaryFile("w", suffix=".json", dir=self.state, delete=False) as out:
+            os.chmod(out.name, 0o600)
+            json.dump(cookies, out)
+        try:
+            return self.ctl("cookies", "import", out.name)
+        finally:
+            os.unlink(out.name)
 
     def eval(self, expression: str) -> str:
         out = self.ctl("eval", expression)
@@ -228,9 +255,7 @@ def main(argv: list[str] | None = None) -> int:
     session = Session.from_environment()
     try:
         if args.command == "start":
-            session.state.mkdir(parents=True, exist_ok=True)
-            flags = ["--headed"] if args.headed else []
-            print(session.ctl("start", "--url", f"{CONSOLE}/", *flags))
+            print(session.start(args.headed))
         elif args.command in ("stop", "status"):
             print(session.ctl(args.command))
         elif args.command == "open":
@@ -250,16 +275,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "review":
             print(session.review(args.package))
         elif args.command == "import-cookies":
-            cookies = google_cookies(args.profile)
-            if not cookies:
-                raise ConsoleError(f"no Google cookies in {args.profile}; is the user signed in there?")
-            with tempfile.NamedTemporaryFile("w", suffix=".json", dir=session.state, delete=False) as out:
-                os.chmod(out.name, 0o600)
-                json.dump(cookies, out)
-            try:
-                print(session.ctl("cookies", "import", out.name))
-            finally:
-                os.unlink(out.name)
+            print(session.import_cookies(args.profile))
         else:
             print(session.ctl(*args.args))
     except ConsoleError as error:

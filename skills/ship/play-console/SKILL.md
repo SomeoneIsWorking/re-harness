@@ -22,7 +22,7 @@ one shared headless WebLua session for the rest.
 
 ## Account and credentials (outside every repo)
 
-- `~/.config/play-console/account.json`: `{"developer": "<account id>", "apps": {"<package>": "<app id>"}}`.
+- `~/.config/play-console/account.json`: `{"developer": "<account id>", "apps": {"<package>": "<app id>"}, "cookies_from": "<profile dir>"}`.
   The ids are in console URLs (`/developers/<id>/app/<id>/`). Add each new app here.
 - `~/.config/play-console/service-account.json` (mode 600): the API key of a service account in its
   own Google Cloud project with the Google Play Android Developer API enabled, invited under Users
@@ -80,12 +80,16 @@ play_console.py ctl type 'textarea' '...'   # any weblua-ctl command against the
 - Material checkboxes hide their input; `check` clicks the visible box and confirms it took. A
   checkbox another permission implies is disabled and stays ticked.
 - Store listing saves ask for an AI-content declaration: choose "Don't label assets", then Save.
-- Google refuses sign-in inside an automated browser. When a page lands on accounts.google.com
-  ("Choose an account", "Signed out"), copy the user's session in from their own Firefox-family
-  browser with `import-cookies <profile dir>` (the directory holding `cookies.sqlite`; for Zen under
-  Flatpak, `~/.var/app/app.zen_browser.zen/.zen/<profile>/`). It reads a private copy, imports only
-  Google's cookies and deletes its files; never print cookie values. If the user is signed out there
-  too, ask them to sign in in their browser. Never type their password.
+- Google refuses sign-in inside an automated browser, so `start` copies the user's Google session in
+  from their own Firefox-family browser each time: `cookies_from` in `account.json` is the profile
+  directory holding `cookies.sqlite` (Zen under Flatpak: `~/.var/app/app.zen_browser.zen/.zen/<profile>/`).
+  It reads a private copy, takes only Google's cookies and deletes its files; never print cookie values.
+- Both browsers then hold one session. Google renews it every few minutes, and two browsers renewing
+  it sign each other out, so `start` blocks the renewal here and only the user's browser does it.
+  Never start this profile another way, and never sign out in it: that ends the user's session too.
+- A page on accounts.google.com ("Choose an account", "Signed out") means the copy went stale: run
+  `import-cookies <profile dir>` again. If the user is signed out there too, ask them to sign in in
+  their browser. Never type their password.
 
 ## Review and testers
 
