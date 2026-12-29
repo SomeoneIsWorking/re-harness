@@ -83,6 +83,11 @@ in `project-state.md`'s comparison baseline.
   upscaler such as FSR on, the output is the window's size and the game renders at that size divided
   by the chosen quality's factor; with it off, the game renders at the window's size. A fixed choice
   the player made stays (user, 2026-12-29).
+- A port's menus offer only the options a PC game has: display, graphics quality, sound, controls,
+  language, gameplay extras, saves and the like. Advanced emulator options (CPU or recompiler modes,
+  accuracy and sync switches, cache and thread settings, backend internals, hacks) are not shown: the
+  port picks the right value itself, and developers reach them through the config file or tool
+  switches (user, 2026-12-29).
 - Engine migrations preserve the game source: adapt only engine-coupled APIs; prefer direct
   compilation, then a deterministic transpiler; a manual gameplay rewrite needs proof neither works
   and the user's authorization.
