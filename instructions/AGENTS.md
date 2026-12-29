@@ -209,6 +209,11 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 - Bots and simulations play from game data and act through the game's own commands, so window
   size, display and cursor never change a run. Only input tests inject host input (keys, mouse,
   gamepad, touch), as real platform events into the event queue, to prove the player's input path.
+- Scripted button presses are banned in every project (user, 2026-12-29): no test, check or tool walks menus or plays
+  through a sequence of presses and waits. They are slow, and miss without notice once a menu gains an entry. What a
+  check needs done gets a control-channel command that calls the owner the button would call, and the check waits for the
+  state the product reports, never for a time. An input test sends the one input it is about, on a screen a command opened.
+  A script of presses that is come across is replaced by such a command, not repaired.
 
 ## Git and GitHub
 
