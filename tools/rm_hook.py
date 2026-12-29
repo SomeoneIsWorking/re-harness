@@ -7,6 +7,13 @@ Reads the hook's JSON on stdin. Refused, for `rm`, `find … -delete` and `find 
   `"${J:?}"/*.log` stops the command instead, and a literal path has nothing to expand; both pass.
 - with `rm -r` or find: a root, home or top-level directory, `.`, `..`, or everything in one of them.
 
+Refused for `sh -c '…'`, whatever command starts the shell, since Claude Code asks the user about it:
+
+- a script that runs `rm` or `git rm`;
+- a script with a variable or $(…) as a command, when the script names `rm` or the call runs it elsewhere.
+
+`rmdir` is refused where an empty variable leaves a root. A plain `rm` of literal paths passes.
+
 It looks through sudo, xargs and the like, $(…), `sh -c '…'`, ssh and a heredoc given to a shell. It
 guards against a slip, not against a command written to get past it. Anything else passes silently.
 install_skills.py registers it from instructions/claude-hooks.json.
@@ -31,6 +38,8 @@ NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|[0-9@*#?$!-]")
 HEREDOC = re.compile(r"<<(-?)[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
 # Marks in a word: an expansion that may be empty, and one the shell refuses when it is.
 MAYBE_EMPTY, NEVER_EMPTY = "\0", "\1"
+RM_WORD = re.compile(r"(?<![\w.-])rm(?![\w.-])")
+GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree"}
 HOME = os.path.expanduser("~")
 
 
@@ -211,6 +220,10 @@ def command_fault(words, bodies):
         return next(filter(None, map(refusal, scripts)), None)
     if name == "ssh":
         return next(filter(None, map(refusal, [*words[2:], " ".join(words[2:]), *bodies])), None)
+    if name == "rmdir":
+        faults = (path_fault(word, False) for word in words[1:]
+                  if MAYBE_EMPTY in word and not word.replace(MAYBE_EMPTY, "").strip("/*"))
+        return next(filter(None, faults), None)
     if name == "rm":
         options = [w for w in words[1:] if w.startswith("-")]
         recursive = any(re.match(r"-[a-zA-Z]*[rR]|--recursive", w) for w in options)
@@ -236,10 +249,65 @@ def refusal(text):
     return next(filter(None, (command_fault(*command) for command in commands(text))), None)
 
 
+def shell_script(words):
+    """The script a `sh -c` in these words runs, whichever command starts the shell; None without one."""
+    for start, word in enumerate(words):
+        if os.path.basename(word) not in SHELLS:
+            continue
+        i = start + 1
+        while i < len(words) - 1 and words[i][:1] in ("-", "+"):
+            if re.fullmatch(r"-[a-z]*c", words[i]):
+                return words[i + 1]
+            i += 2 if re.fullmatch(r"[-+][a-z]*o", words[i]) else 1
+    return None
+
+
+def runs_rm(text):
+    """Whether a command of the shell text is `rm` or `git rm`, also in a nested or remote shell."""
+    for words, _ in commands(text):
+        words = without_prefix(words)
+        if not words:
+            continue
+        name = os.path.basename(words[0])
+        if name == "rm" or any(word in ("-exec", "-execdir", "-ok") and os.path.basename(after) == "rm"
+                               for word, after in zip(words, words[1:])):
+            return True
+        if name == "git":
+            i = 1
+            while i < len(words) and words[i].startswith("-"):
+                i += 2 if words[i] in GIT_VALUE_OPTIONS else 1
+            if words[i:i + 1] == ["rm"]:
+                return True
+        inner = [shell_script(words) or ""]
+        # A remote shell parses its words again; so does one whose script came quoted twice.
+        if name in ("adb", "ssh") or " " in words[0]:
+            inner += [word for word in words if " " in word]
+        if name == "adb" and "shell" in words:
+            inner.append(" ".join(words[words.index("shell") + 1:]))
+        if any(runs_rm(script) for script in inner if script != text):
+            return True
+    return False
+
+
+def script_fault(text):
+    """What in a `sh -c` script of this call keeps its deletes from being checked; None without one."""
+    for words, _ in commands(text):
+        script = shell_script(words)
+        if script is None:
+            continue
+        if runs_rm(script):
+            return "a `sh -c` script runs rm"
+        heads = [without_prefix(inner)[:1] for inner, _ in commands(script)]
+        variable = any(MAYBE_EMPTY in word or NEVER_EMPTY in word for head in heads for word in head)
+        if variable and (RM_WORD.search(script) or runs_rm(text)):
+            return "a `sh -c` script has a variable or $(…) as a command, in a call that has rm"
+    return None
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Claude Code PreToolUse hook: refuse a Bash call whose rm or find -delete could hit "
-        "the wrong files. Reads the hook JSON on stdin and prints a deny decision JSON, or nothing.")
+        "the wrong files, or whose sh -c script hides an rm. Reads the hook JSON on stdin and prints a deny decision JSON, or nothing.")
     parser.parse_args(argv)
     if sys.stdin.isatty():
         return 0
@@ -247,13 +315,20 @@ def main(argv=None):
         event = json.load(sys.stdin)
     except json.JSONDecodeError:
         return 0
-    fault = refusal(str((event.get("tool_input") or {}).get("command") or ""))
-    if fault:
+    command = str((event.get("tool_input") or {}).get("command") or "")
+    reasons = []
+    if fault := refusal(command):
+        reasons.append(f"Dangerous delete: {fault}. Nothing ran. Delete by literal path, "
+                       'or write "${NAME:?}"/… so an empty variable stops the command; name the exact files or '
+                       "folder, never a whole root, home or working directory.")
+    if fault := script_fault(command):
+        reasons.append(f"Delete that cannot be checked: {fault}, which makes the user approve the command. "
+                       "Nothing ran. Delete with `cleanup-files PATHS` in a call of its own (`env -C <repo> "
+                       "cleanup-files PATHS` for another repo), and put a nested script in a file and run the file.")
+    if reasons:
         json.dump({"hookSpecificOutput": {
             "hookEventName": "PreToolUse", "permissionDecision": "deny",
-            "permissionDecisionReason": f"Dangerous delete: {fault}. Nothing ran. Delete by literal path, "
-            'or write "${NAME:?}"/… so an empty variable stops the command; name the exact files or '
-            "folder, never a whole root, home or working directory."}}, sys.stdout)
+            "permissionDecisionReason": " ".join(reasons)}}, sys.stdout)
     return 0
 
 
