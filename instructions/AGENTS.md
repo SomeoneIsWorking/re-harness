@@ -90,10 +90,10 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 - Text a reader sees (release notes, READMEs, licence notes, store listings, in-product text)
   never says "we", "our" or "us": name the subject instead ("This repository's code is MIT",
   "everything in it from other projects"). A reader cannot tell who "we" is.
-- In-product text does not talk to the user: no "you" or "your" in menus, options, help lines, messages or setup screens
-  (user, 2026-12-29). Name the thing, as PC games do: "Auto", not "Auto (your screen)"; "Choose a disc image", not
-  "Choose your disc image"; "Save not found", not "You have no save". A question is as short as it goes: "Quit?", with "Unsaved progress is lost."
-  under it where that is true, never "Are you sure you want to quit?". Wrong text is put right when come across.
+- In-product text is worded as games word it, not as a chat (user, 2026-12-29): no "your" or "you" stuck onto things in
+  labels, options, help lines and messages. "Auto", not "Auto (your screen)"; "GPU" or "This GPU", not "Your GPU";
+  "Choose a disc image", not "Choose your disc image". It is no ban on the word: the usual sentences of games stay as they
+  are, such as "Are you sure you want to quit?".
 - Comments and docs read like a developer wrote them. A comment is one short line where the code
   cannot speak: a reason, a hardware fact, a guest address. No paragraphs, history or measurement
   narration, restated code or shouting caps; delete such prose on sight.
