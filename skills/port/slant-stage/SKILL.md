@@ -55,8 +55,7 @@ For a game whose title screen is a scene and not a painting (Spyro, Crash); one 
 
 ## Proof
 
-- Logs: `picker: on <title>` on each selection, `picker: picking <title>` on each pick; input tests
-  wait on these lines.
+- Logs: `picker: on <title>` on each selection, `picker: picking <title>` on each pick.
 - Frames at the player's resolution: every panel filled, after a move (widths and colour
   changed, scales not), partway through the pick's slide, the picked game booted, and the selector again
   after a return. Two runs give the same stills.

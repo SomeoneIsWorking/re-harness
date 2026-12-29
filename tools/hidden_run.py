@@ -8,7 +8,7 @@
 The same here and on a machine whose agents' account has no speakers, pads or screen (agent_account.py). Each run gets a
 sound server of its own whose only output goes nowhere, a headless Gamescope, no session bus, and a /dev with the
 graphics card but no sound card, pad, keyboard or camera: whatever the program does, nobody hears, feels or sees it.
-A test's own virtual pad is let in with --input /dev/input/eventN; --offline cuts the network.
+--offline cuts the network.
 Needs pipewire, wireplumber, bwrap and, for films, GStreamer on the host. Gamescope is the PATH's or openSU's; --box runs it
 and the command inside that distrobox, for a program that needs the box's libraries.
 
@@ -228,7 +228,7 @@ class Run:
         return [*command[:at], "env", f"APPIMAGE={image}", f"APPDIR={mounted}", f"ARGV0={command[at]}", f"OWD={Path.cwd()}",
                 str(mounted / "AppRun"), *command[at + 1:]]
 
-    def shield(self, inputs: list[Path], offline: bool, unchanged: list[Path]) -> list[str]:
+    def shield(self, offline: bool, unchanged: list[Path]) -> list[str]:
         sockets = self.folder / "x11"
         sockets.mkdir()
         sockets.chmod(0o1777)
@@ -238,8 +238,6 @@ class Run:
                  "--tmpfs", "/run/user", "--bind", str(sockets), "/tmp/.X11-unix"]
         for device in DEVICES:
             words += ["--dev-bind-try", device, device]
-        for device in inputs:
-            words += ["--dev-bind", str(device), str(device)]
         for number, real in enumerate(unchanged):
             layers = [self.folder / WRITTEN / str(number) / name for name in ("files", "work")]
             for layer in layers:
@@ -249,7 +247,7 @@ class Run:
 
     def start(self, arguments: argparse.Namespace) -> subprocess.Popen:
         width, height = arguments.size.split("x")
-        words = [*self.shield(arguments.input, arguments.offline, arguments.unchanged), "gamescope" if arguments.box else gamescope(),
+        words = [*self.shield(arguments.offline, arguments.unchanged), "gamescope" if arguments.box else gamescope(),
                  "--backend", "headless", "-W", width, "-H", height, "-w", width, "-h", height, "-r", str(arguments.fps),
                  "--", "sh", "-c", STATUS, "sh", *self.with_appimage_mounted(arguments.command)]
         environment = self.environment()
@@ -337,10 +335,6 @@ def ended(screen: subprocess.Popen, status: Path, limit: float) -> bool:
 def run(arguments: argparse.Namespace) -> int:
     if (status := turn(arguments)) is not None:
         return status
-    for device in arguments.input:
-        # A real one is somebody's keyboard, mouse or pad.
-        if device.parent != Path("/dev/input") or "virtual" not in (Path("/sys/class/input") / device.name).resolve().parts:
-            fail(f"{device} is not a virtual device of a test")
     arguments.unchanged = [path.resolve() for path in arguments.unchanged]
     for path in arguments.unchanged:
         if not path.is_dir():
@@ -390,7 +384,6 @@ def main() -> int:
     start.add_argument("--box", help="distrobox that Gamescope and the command run in")
     start.add_argument("--name", help="what film calls this run by; its process number when left out")
     start.add_argument("--limit", type=float, default=600, metavar="SECONDS")
-    start.add_argument("--input", type=Path, action="append", default=[], metavar="/dev/input/eventN", help="a test's virtual pad")
     start.add_argument("--offline", action="store_true", help="no network, not even this machine's own ports")
     start.add_argument("--unchanged", type=Path, action="append", default=[], metavar="FOLDER",
                        help="what the run writes there is gone with it")

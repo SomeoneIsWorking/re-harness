@@ -138,7 +138,9 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
     breaks on a wanted change is deleted or rewritten to check what the player gets, never given the new value;
   - one that walks menus or plays through scripted button presses and waits, checks and tools included. A control-channel
     command calls the owner the button would call, and the check waits for the state the product reports, never for a
-    time. An input test sends the one input it is about, on a screen a command opened.
+    time. No test, check or tool simulates a press, touch or pointer move at all: no virtual pad or `uinput` device, no
+    injected key, mouse or touch events. A virtual device is seen by the whole machine: one started a game on the user's
+    desktop (user, 2026-12-30). Whether the real input path works is for the user to see.
     Level walks are the same: only when absolutely necessary, an agent walks a level live itself, in the hidden product
     through its control channel, and writes no test or script for it.
   This takes judgement, not the letter: ask what the check would tell a player. A remake (Fantastic Quest) is not a port,
@@ -222,8 +224,7 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
   session, no vsync, errors logged instead of shown as dialogs. No Xvfb, offscreen drivers or
   stripped `DISPLAY` inside a tool; headless CI wraps the whole job.
 - Bots and simulations play from game data and act through the game's own commands, so window
-  size, display and cursor never change a run. Only input tests inject host input (keys, mouse,
-  gamepad, touch), as real platform events into the event queue, to prove the player's input path.
+  size, display and cursor never change a run. Nothing injects host input (keys, mouse, gamepad, touch).
   A script of presses that is come across is replaced by such a command, not repaired.
 
 ## Git and GitHub
