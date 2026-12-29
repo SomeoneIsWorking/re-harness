@@ -58,7 +58,8 @@ SESSION = ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "PULSE_SERVER", "PIPEWIRE
 PIPEWIRE_STOCK = Path("/usr/share/pipewire")
 OPENSU_GAMESCOPE = ".local/lib/opensu/current/libexec/opensu/gamescope"
 # What of /dev a program may have beside the basics.
-DEVICES = ("/dev/dri", "/dev/kfd", "/dev/ntsync", "/dev/nvidia0", "/dev/nvidiactl", "/dev/nvidia-modeset", "/dev/nvidia-uvm")
+DEVICES = ("/dev/dri", "/dev/kfd", "/dev/ntsync", "/dev/nvidia0", "/dev/nvidiactl", "/dev/nvidia-modeset", "/dev/nvidia-uvm",
+           "/dev/udmabuf")  # shares a program's own memory with the graphics card
 APPIMAGE_MAGIC = b"AI\x02"  # at byte 8; the older kind lacks the mark's 2 and cannot mount itself
 TIMED_OUT = 124
 LEFT_BEHIND_SECONDS = 3
