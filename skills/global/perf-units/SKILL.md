@@ -35,6 +35,18 @@ Repeated game runs to judge optimisations choked the user's PC; the user set thi
 3. **Optimise** against the simulation until its count is down and its output is unchanged.
 4. **Move on** to the next issue. A fix proven in the simulation needs no game run of its own.
 
+**The simulation comes before the change** (user, 2026-12-29, after asking for it many times, in several ports). An
+optimisation is not started while the only way to see what it saves is to run the game; that tool is built first. It weighs
+operations with as little dependence on the game and the hardware as is practical:
+
+- Record the slow scene's work once, as data: the draw lists, commands or calls that go into the code being changed.
+- Run the recording through the shipping code with and without the change, and count its operations: draws, binds,
+  uploads, passes, instances.
+- Weigh each kind of operation by its price in instructions, measured once in a bench or replay of the layer that carries it
+  out. The sum ranks changes. It is an estimate, so its error is checked against one real pair of runs before it is relied on.
+- A game run to count draws or compare fps of a change is the mistake this rule exists for. The game is started to
+  make a recording, and to look at the picture of a finished change.
+
 The game runs once more only when the batch is done, before a release: about a minute from a warp or saved state, on the
 machine the numbers are for (the Ally, the phone) and not on the user's PC. Where no simulation can show a cost, say why
 and take the same single short run. Game runs go through `build_turn.py --game`, which lets three run at a time on a
