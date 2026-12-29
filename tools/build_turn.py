@@ -19,7 +19,8 @@ on, so one long or hung job cannot stop the whole queue. No other job holds one 
 ("games"), beside any builds: keep such a run short, and measure frame or graphics time under --alone.
 
 ~/agents/.build-turns/machine.json holds a machine's limits, all optional: "cores" jobs may use, "free_mb" to leave
-free, "hold", a command (a list) whose exit status 0 means no new job starts for now, and three that spare the drive:
+free, "hold", a command (a list) whose exit status 0 means no new job starts for now; with "hold_pauses" true the running
+ones stop as well until it is over. Three spare the drive:
 "cool_c", no job starts while an NVMe drive is warmer; "pause_c", running jobs stop at this temperature and go on once
 the drive is back at "cool_c"; "smart", a drive ("/dev/nvme0") whose SMART warning keeps jobs from starting (smartctl
 through passwordless sudo). "games" (3) may run at a time. "free_disk_gb" (60): with less free, `--list` and every
@@ -32,7 +33,7 @@ OMP_THREAD_LIMIT (`nproc`, OpenMP); a lower number the caller set stays. A -j in
 them on: `podman run --env CMAKE_BUILD_PARALLEL_LEVEL`, and `podman build --build-arg` with an ARG. `--list` says "OVER"
 beside a job with clearly more processes at work than it declared.
 
-A turn asked for inside a turn runs at once, as part of it. Only heat pauses a job (SIGSTOP to all its processes, in
+A turn asked for inside a turn runs at once, as part of it. Only heat and "hold_pauses" pause a job (SIGSTOP to all its processes, in
 containers too) and nothing is killed, so a hung job keeps what it declared: start one that may hang under
 `timeout 30m`. A job left paused by a killed queue process goes on with SIGCONT. The exit status is the
 command's (128 + the signal's number when one ended it). State is in ~/agents/.build-turns. Linux, standard library only.
@@ -113,6 +114,7 @@ class Limits:
     cores: int = os.cpu_count() or 1
     free_mb: int = 2048
     hold: tuple[str, ...] = ()
+    hold_pauses: bool = False
     cool_c: float = math.inf
     pause_c: float = math.inf
     smart: str = ""
@@ -308,21 +310,28 @@ class Processes:
                 pass
 
 
-class Cooling:
-    """Pauses a running job while the drive is too hot."""
+class Pauses:
+    """Stops a running job while the drive is too hot or the machine is on hold."""
 
     def __init__(self, limits: Limits, processes: Processes):
         self._limits = limits
+        self._held = Hold(limits.hold if limits.hold_pauses else ())
         self._processes = processes
-        self._paused = False
+        self._paused = self._hot = False
+
+    @property
+    def possible(self) -> bool:
+        return self._limits.pause_c < math.inf or (self._limits.hold_pauses and bool(self._limits.hold))
 
     def follow(self, heat: float) -> None:
-        if not self._paused and heat >= self._limits.pause_c:
-            print(f"[build-turn] paused: the drive is at {heat:.0f} C", file=sys.stderr, flush=True)
+        self._hot = heat > self._limits.cool_c if self._hot else heat >= self._limits.pause_c
+        why = "the machine is on hold" if self._held() else f"the drive is at {heat:.0f} C" if self._hot else ""
+        if why and not self._paused:
+            print(f"[build-turn] paused: {why}", file=sys.stderr, flush=True)
             self._paused = True
             self._processes.pause()
-        elif self._paused and heat <= self._limits.cool_c:
-            print(f"[build-turn] goes on: the drive is at {heat:.0f} C", file=sys.stderr, flush=True)
+        elif self._paused and not why:
+            print("[build-turn] goes on", file=sys.stderr, flush=True)
             self.end()
 
     def end(self) -> None:
@@ -340,12 +349,12 @@ def with_jobs(environment: Mapping[str, str], jobs: int) -> dict[str, str]:
     return result
 
 
-def run_cooled(command: list[str], file: int, mark: str, job: Job, limits: Limits) -> int:
+def run_pausing(command: list[str], file: int, mark: str, job: Job, limits: Limits) -> int:
     """Runs `command`, which inherits `file`, and gives its return code."""
-    cooling = Cooling(limits, Processes(mark))
+    pauses = Pauses(limits, Processes(mark))
 
     def leave(number: int, _frame) -> None:
-        cooling.end()
+        pauses.end()
         signal.signal(number, signal.SIG_DFL)
         signal.raise_signal(number)
 
@@ -356,14 +365,14 @@ def run_cooled(command: list[str], file: int, mark: str, job: Job, limits: Limit
         try:
             while True:
                 try:
-                    return process.wait(HEAT_CHECK_S if limits.pause_c < math.inf else None)
+                    return process.wait(HEAT_CHECK_S if pauses.possible else None)
                 except subprocess.TimeoutExpired:
-                    cooling.follow(drive_heat())
+                    pauses.follow(drive_heat())
         except BaseException:
             process.kill()
             raise
         finally:
-            cooling.end()
+            pauses.end()
 
 
 class Hold:
@@ -452,7 +461,7 @@ class Turns:
                     return GAVE_UP
                 path = running
                 # The command holds the lock too, so it still counts when this process is killed.
-                code = run_cooled(command, mine.fileno(), path.stem, job, self.limits())
+                code = run_pausing(command, mine.fileno(), path.stem, job, self.limits())
             finally:
                 path.unlink(missing_ok=True)
         return code if code >= 0 else 128 - code
