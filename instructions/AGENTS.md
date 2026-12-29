@@ -227,6 +227,8 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 - No simulated input that can reach another program: no virtual pad or `uinput` device, no key, mouse or touch events
   sent to the desktop. A test pad started a game on the user's desktop that way (user, 2026-12-30). Input that stays
   inside the product is fine: its control channel's own press commands, and replays such as those in bug reports.
+  Exception: a pure input test of something that makes such a device itself, such as openSU's streaming, is run by hand
+  as a one-off and is never part of a standard test run.
 
 ## Git and GitHub
 
