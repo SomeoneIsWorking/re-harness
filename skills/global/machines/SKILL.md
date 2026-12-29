@@ -18,6 +18,10 @@ description: "This machine and the user's other devices: game files, desktop sho
   id made from the program's path: keep that path, and never add it by hand as well, which gives it a new id and loses
   its history. Only a game outside such a folder is registered, with `opensu games add <its .desktop file>`. openSU
   also shows Steam's non-Steam entries, so an old one goes only after the library shows the game without it.
+- An agent changes the user's own openSU on the Mac itself, over its control channel (port 7311), rather than telling
+  them which setting to pick (the user, 2026-12-29 on the Mac). openSU's `docs/guide/environment.md` lists the requests;
+  the Mac's token is in `$TMPDIR/openSU/control-7311.token`, read into a header file and never printed. Look at
+  `GET /state` first and leave a running game alone. Tests use a hidden openSU of their own.
 - No rule puts a product on every device: it goes where the user asks, and every existing install is
   kept current. An install is the player build and its game files under the device's games
   folder, with a menu and Desktop entry; the user-records devices file gives each device's layout.
