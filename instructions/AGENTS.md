@@ -252,10 +252,11 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
   - A pull request is reviewed against these rules like our own code. Its good commits are
     cherry-picked onto `main` with the contributor kept as author (a closed one need not be
     reopened); a hunk that breaks a rule or cannot be proven is dropped, with the reason recorded.
-  - The coordinator posts replies to players' reviews and reports (Quiver, RecompLauncher, comments
-    answering an issue on the user's own repos) without asking for each one; comments on other
-    people's repos and pull request reviews only when the user asks (user, 2026-12-29).
-    Any other agent reports the outcome to it with a suggested reply that names the landing commit.
+  - The agent that fixed a report answers it itself where it was made (YouTube, RecompLauncher, Quiver,
+    the user's own GitHub repos), without approval for each one: once, after looking for an existing reply,
+    and when a released version players can get there carries the fix. The coordinator answers reports
+    no agent owns. Comments on other people's repos and pull request reviews only when the user asks
+    (user, 2026-12-29). How: `YOUTUBE.md` of `play-console`; the user-records repo, "Answering reports".
     A reply to a player says what was wrong and which version fixes it; it never explains how to play
     the game (user, 2026-12-24).
   - A report whose logs are too thin to find the cause: if the product does not log what is needed, or a player

@@ -1,4 +1,4 @@
-# Uploading a video to the YouTube channel
+# The YouTube channel: uploading a video, answering comments
 
 The channel is SomeoneIsWorking, reached with the browser session of `play_console.py` (headless WebLua, port 7981,
 already signed in). Permission for an upload comes from the user, per project.
@@ -40,6 +40,22 @@ A Short is the portrait file with `#shorts` in its title.
 - Delete: `/video/VIDEO_ID/edit`, `#overflow-menu-button`, Delete, tick the box, "Delete forever". It is permanent, so only on the
   user's word; `watch?v=VIDEO_ID` then has `"status":"ERROR"`.
 - A replaced video gets a new address, so links go into a README only after the final one is public.
+
+## Answering comments
+
+Not tried yet: correct these steps after the first reply. When to answer and what a reply says is in `AGENTS.md`.
+
+1. Read the comments without the browser or a login, in the project's `scratch/`:
+   `uvx yt-dlp --skip-download --write-comments -o comments 'https://www.youtube.com/watch?v=VIDEO_ID'`. In
+   `comments.info.json`, a reply's `parent` is the `id` of the comment it answers. One from the channel already there: stop.
+2. Take a turn (above), then `ctl navigate https://studio.youtube.com/video/VIDEO_ID/comments`. A screenshot must show the
+   channel SomeoneIsWorking, or the reply goes out under another name.
+3. Clear the list's filter if it hides comments, and find the comment by its author and text. Open Reply under that comment,
+   not the one beside it.
+4. Type the text (`ctl`), take a screenshot, and check the comment, the channel and the text before pressing the Reply button.
+5. Run step 1 again: the reply is there once, under the right comment. If it is not, look at the page before sending anything again.
+
+## Trailers
 
 A port's trailer has no music, and shows only what the port adds or changes (frame rate, wide picture, controls, new moves and
 options, loading), all of it: Spider-Man's left out the web zip. What the original game already had stays out: X-Men's showed too
