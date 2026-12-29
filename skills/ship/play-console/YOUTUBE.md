@@ -43,17 +43,17 @@ A Short is the portrait file with `#shorts` in its title.
 
 ## Answering comments
 
-Not tried yet: correct these steps after the first reply. When to answer and what a reply says is in `AGENTS.md`.
+Tried once, 2026-12-29. When to answer and what a reply says is in `AGENTS.md`.
 
 1. Read the comments without the browser or a login, in the project's `scratch/`:
    `uvx yt-dlp --skip-download --write-comments -o comments 'https://www.youtube.com/watch?v=VIDEO_ID'`. In
    `comments.info.json`, a reply's `parent` is the `id` of the comment it answers. One from the channel already there: stop.
 2. Take a turn (above), then `ctl navigate https://studio.youtube.com/video/VIDEO_ID/comments`. A screenshot must show the
    channel SomeoneIsWorking, or the reply goes out under another name.
-3. Clear the list's filter if it hides comments, and find the comment by its author and text. Open Reply under that comment,
+3. Clear the list's filter "Unresponded", which hides answered threads, and find the comment by its author and text. Open Reply under that comment,
    not the one beside it.
 4. Type the text (`ctl`), take a screenshot, and check the comment, the channel and the text before pressing the Reply button.
-5. Run step 1 again: the reply is there once, under the right comment. If it is not, look at the page before sending anything again.
+5. Reload the Studio page and clear the filter: the reply is there once, under the right comment. yt-dlp still lacked it after two minutes. If it is not, look at the page before sending anything again.
 
 ## Trailers
 
