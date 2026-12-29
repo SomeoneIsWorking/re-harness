@@ -252,10 +252,14 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
   - A pull request is reviewed against these rules like our own code. Its good commits are
     cherry-picked onto `main` with the contributor kept as author (a closed one need not be
     reopened); a hunk that breaks a rule or cannot be proven is dropped, with the reason recorded.
-  - The conversation is the user's: comment or review only when the user asks. Otherwise report the
-    outcome to the user with a suggested reply that names the landing commit.
+  - The conversation is the user's: comment or review only when the user asks, or to ask a reporter
+    for a log (next point). Otherwise report the outcome to the user with a suggested reply that
+    names the landing commit.
     A reply to a player says what was wrong and which version fixes it; it never explains how to play
     the game (user, 2026-12-24).
+  - A report whose logs are too thin to find the cause: if the product does not log what is needed, or a player
+    cannot get at the log, fix and ship that first. Then ask the reporter for the log, with the exact steps to
+    find it; asking needs no approval (user, 2026-12-29).
   - Never close, lock or mark one as duplicate on your own judgement, even when its work has landed
     on `main` another way or seems superseded; tell the user. When the user asks for one to be
     closed, close it with a comment saying why (which commit carries the work, or what is wrong).
