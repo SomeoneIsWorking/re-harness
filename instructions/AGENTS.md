@@ -343,6 +343,9 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
   go between steps (never end on "When you say go: build, commit…"). Wait only for a decision that
   is genuinely the user's (irreversible or outward-facing) or a blocker you cannot clear; an agent
   idle on finished-but-uncommitted work is stalled.
+- A build seen working is installed for the user at once, each part by itself: a fixed tool or library does not wait for the
+  rest of the change, for its commit or for another program's build. When a part needs a setting until the rest is in, set it
+  and say so. Never tell the user something works while their own copy still has the old one (user, 2026-12-29).
 - Routine releases of the user's own projects on GitHub and updates of the user's installed copies need no
   approval: do them when the work is done and checked, keep saves and settings, never replace a copy that is
   running, and report the version. An app that is on Google Play gets every release uploaded there too, to the
