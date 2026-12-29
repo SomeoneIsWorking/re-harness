@@ -125,6 +125,10 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 - One implementation of each rule, formula, parser, state transition and mapping: run
   `codemap.py find` before adding any definition and extend the owner it finds (`codemap`).
 - Tests exercise the shipping code through a seam, never a copy.
+- A test names a fault a player or user would notice. One that repeats the code (how many lines a menu has, the order of
+  pages, exact wording, a constant) is deleted when come across, with no separate pass to hunt for them. A test that
+  breaks on a wanted change is deleted or rewritten to check what the player gets, never given the new value
+  (user, 2026-12-29).
 - No dead code, stale names, warnings or compatibility paths once their replacement exists.
 - Errors preserve valid state: fail fast or propagate; catch only to restore an invariant, add
   context, retry an idempotent operation, or terminate cleanly.
