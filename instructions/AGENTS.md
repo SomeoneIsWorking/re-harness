@@ -90,6 +90,9 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 - Text a reader sees (release notes, READMEs, licence notes, store listings, in-product text)
   never says "we", "our" or "us": name the subject instead ("This repository's code is MIT",
   "everything in it from other projects"). A reader cannot tell who "we" is.
+- In-product text does not talk to the user: no "you" or "your" in menus, options, help lines, messages or setup screens
+  (user, 2026-12-29). Name the thing, as PC games do: "Auto", not "Auto (your screen)"; "Choose a disc image", not
+  "Choose your disc image"; "Save not found", not "You have no save". Wrong text is put right when come across.
 - Comments and docs read like a developer wrote them. A comment is one short line where the code
   cannot speak: a reason, a hardware fact, a guest address. No paragraphs, history or measurement
   narration, restated code or shouting caps; delete such prose on sight.
