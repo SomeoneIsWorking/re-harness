@@ -280,6 +280,8 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
   session scratchpad) needs no ask to the user: check what the folder holds and that no process or
   other agent is using it, then delete it. Game data, saves, keys, `env-assets/`, anything under a
   `.scratch-keep` marker and uncommitted work are not testing artifacts.
+- Nothing is duplicated on disk: a test reads the installed game, disc, data and prefix in place, or through links or a
+  reflink, and never makes a copy of a game (user, 2026-12-29).
 - Nothing unneeded keeps disk space: a tool that makes a run folder, copy or build tree removes it when its result has
   been kept, and finished work's worktrees, build trees and scratch go when the work lands.
   `disk_use.py --for <project or agent>` shows what each holds, biggest first. When `build_turn.py` warns that the drive
