@@ -4,7 +4,9 @@
     uv run --no-project tools/feedback_inbox.py mark <report-dir>... --record <repo-relative path or URL>
 
 Reports live in each product's user-data folder: `$XDG_CONFIG_HOME/<product>/bug-reports/<id>/` and
-`$XDG_DATA_HOME/<product>/bug-reports/<id>/` (defaults ~/.config and ~/.local/share); drafts (`*.draft`) are skipped.
+`$XDG_DATA_HOME/<product>/bug-reports/<id>/` (defaults ~/.config and ~/.local/share), a LÖVE game run from its source in
+`$XDG_DATA_HOME/love/<product>/bug-reports/<id>/`; drafts (`*.draft`) are skipped. A recording of the last seconds is an
+attachment of the role "recording"; `list` names its file.
 
 `list` prints every report with no `recorded.json`, oldest first: folder, application, time, summary and the
 description. `--all` lists the marked ones too, with their record.
@@ -33,7 +35,7 @@ def roots() -> list[Path]:
 def reports() -> list[Path]:
     found = []
     for root in roots():
-        for folder in root.glob("*/bug-reports/*"):
+        for folder in [*root.glob("*/bug-reports/*"), *root.glob("love/*/bug-reports/*")]:
             if folder.is_dir() and not folder.name.endswith(".draft") and (folder / "report.json").is_file():
                 found.append(folder)
     return sorted(found, key=lambda p: p.name)
@@ -48,6 +50,7 @@ def describe(folder: Path) -> str:
     lines = [f"{folder}", f"  {report.get('application', '?')} | {report.get('created', '?')} | {report.get('summary', '')}"]
     if text and text != report.get("summary"):
         lines.append(f"  {text}")
+    lines += [f"  recording: {folder / a['file']}" for a in report.get("attachments", []) if a.get("role") == "recording"]
     return "\n".join(lines)
 
 
