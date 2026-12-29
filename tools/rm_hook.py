@@ -14,6 +14,9 @@ Refused for `sh -c '…'`, whatever command starts the shell, since Claude Code 
 
 `rmdir` is refused where an empty variable leaves a root. A plain `rm` of literal paths passes.
 
+Refused in any call, since Claude Code then cannot rule out a delete and asks the user: the zsh-only
+expansions `${${…}…}`, `${$(…)…}` and `${V:#pattern}`, where the shell itself expands them.
+
 It looks through sudo, xargs and the like, $(…), `sh -c '…'`, ssh and a heredoc given to a shell. It
 guards against a slip, not against a command written to get past it. Anything else passes silently.
 install_skills.py registers it from instructions/claude-hooks.json.
@@ -38,7 +41,9 @@ NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|[0-9@*#?$!-]")
 HEREDOC = re.compile(r"<<(-?)[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
 # Marks in a word: an expansion that may be empty, and one the shell refuses when it is.
 MAYBE_EMPTY, NEVER_EMPTY = "\0", "\1"
-RM_WORD = re.compile(r"(?<![\w.-])rm(?![\w.-])")
+# `${${…}…}`, `${$(…)…}`, `${#${…}}` and `${V:#pattern}`; `${=V}` is zsh only too, but Claude Code reads it.
+ZSH_ONLY = re.compile(r"\$\{#?\$[{(]|\$\{\w+(\[[^]]*\])?:#")
+RM_WORD =re.compile(r"(?<![\w.-])rm(?![\w.-])")
 GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree"}
 HOME = os.path.expanduser("~")
 
@@ -85,10 +90,21 @@ def expansion(text, i, nested):
     return (MAYBE_EMPTY, name.end()) if name else ("$", i + 1)
 
 
-def commands(text):
-    """The simple commands of a shell text as (words, heredoc bodies), those inside $(…) included."""
+def commands(text, expansions=None):
+    """The simple commands of a shell text as (words, heredoc bodies), those inside $(…) included.
+
+    The text of each `$…` the shell expands is appended to the list `expansions`.
+    """
+    expansions = [] if expansions is None else expansions
     found, words, bodies, nested, waiting = [], [], [], [], []
     word, i = None, 0
+
+    def expand():
+        nonlocal i
+        start = i
+        mark, i = expansion(text, start, nested)
+        expansions.append(text[start:i])
+        return mark
 
     def end_word():
         nonlocal word
@@ -152,19 +168,17 @@ def commands(text):
                 if text[i] == "\\":
                     word, i = word + text[i + 1:i + 2], i + 2
                 elif text[i] in "$`":
-                    mark, i = expansion(text, i, nested)
-                    word += mark
+                    word += expand()
                 else:
                     word, i = word + text[i], i + 1
             i += 1
         elif c in "$`":
-            mark, i = expansion(text, i, nested)
-            word = (word or "") + mark
+            word = (word or "") + expand()
         else:
             word, i = (word or "") + c, i + 1
     end_command()
     for inner in nested:
-        found += commands(inner)
+        found += commands(inner, expansions)
     return found
 
 
@@ -304,10 +318,18 @@ def script_fault(text):
     return None
 
 
+def zsh_only(text):
+    """The first expansion in the call that Claude Code cannot read as the shell will; None without one."""
+    expansions = []
+    commands(text, expansions)
+    return next(filter(ZSH_ONLY.match, expansions), None)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Claude Code PreToolUse hook: refuse a Bash call whose rm or find -delete could hit "
-        "the wrong files, or whose sh -c script hides an rm. Reads the hook JSON on stdin and prints a deny decision JSON, or nothing.")
+        "the wrong files, whose sh -c script hides an rm, or that has a zsh-only expansion Claude Code cannot "
+        "read. Reads the hook JSON on stdin and prints a deny decision JSON, or nothing.")
     parser.parse_args(argv)
     if sys.stdin.isatty():
         return 0
@@ -325,6 +347,11 @@ def main(argv=None):
         reasons.append(f"Delete that cannot be checked: {fault}, which makes the user approve the command. "
                        "Nothing ran. Delete with `cleanup-files PATHS` in a call of its own (`env -C <repo> "
                        "cleanup-files PATHS` for another repo), and put a nested script in a file and run the file.")
+    if fault := zsh_only(command):
+        reasons.append(f"Unreadable expansion: `{fault}` is zsh only, so Claude Code cannot tell what the call "
+                       "deletes and makes the user approve it. Nothing ran. Write it plainly: one step per variable "
+                       "(`b=${f##*/}; b=${b%.*}`), grep -v or a case in a loop to filter a list, an array passed as "
+                       '"${a[@]}", or a script in a file that is run as a file.')
     if reasons:
         json.dump({"hookSpecificOutput": {
             "hookEventName": "PreToolUse", "permissionDecision": "deny",

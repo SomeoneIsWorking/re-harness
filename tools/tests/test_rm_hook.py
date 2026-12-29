@@ -66,6 +66,26 @@ PASSES = [
     "cat > run.sh <<'E'\nbash -c 'rm a.txt'\n$TOOL\nE",
     "python3 - <<'E'\nprint(\"rm $x/*\")\nE",
     "ssh box 'rm run/a.log'",
+    "print -l ${=V}",
+    "for w in ${=$(cat names)}; do echo $w; done",
+    "echo ${V:?} ${V:?unset} ${V:-x} ${V:-${W}} ${V#a/} ${V##*/} ${V%.*} ${V//a/b} ${#V} ${V:0:3} ${V:$N}",
+    "echo \"${a[@]}\" ${#a[@]} ${a[@]:1} ${!V}",
+    "echo '${${f:t}:r} ${F:#*.hpp}'",
+    "echo \\${F:#*.hpp}",
+    "python3 - <<'E'\nprint('${${f:t}:r}', '${F:#a}')\nE",
+    "cat > run.zsh <<'E'\nprint -l ${F:#*.hpp}\nE\nzsh run.zsh",
+    "grep -n '${F:#' run.zsh",
+    "echo a # ${F:#b}",
+]
+ZSH_REFUSED = [
+    "F=(a b); F=(${F:#vendor*}); print -l $F",
+    "clang-tidy ${F:#*hpp} | head",
+    "echo \"${a[@]:#x}\"",
+    "for f in *.png; do cp $f out/${${f:t}#frame_}; done",
+    "echo ${${m:t}:r}",
+    "echo ${#${=V}}",
+    "echo ${$(command -v a):-b}",
+    "x=$(echo ${F:#b})",
 ]
 
 
@@ -90,6 +110,11 @@ class RmHookTest(unittest.TestCase):
         for command in PATH_REFUSED:
             with self.subTest(command):
                 self.assertIn("Dangerous delete", reason(command) or "")
+
+    def test_zsh_expansion_that_cannot_be_read_is_refused_with_the_hint(self):
+        for command in ZSH_REFUSED:
+            with self.subTest(command):
+                self.assertIn("Write it plainly", reason(command) or "")
 
     def test_other_commands_pass(self):
         for command in PASSES:
