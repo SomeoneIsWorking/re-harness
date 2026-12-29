@@ -41,7 +41,8 @@ A Short is the portrait file with `#shorts` in its title.
   user's word; `watch?v=VIDEO_ID` then has `"status":"ERROR"`.
 - A replaced video gets a new address, so links go into a README only after the final one is public.
 
-A port's trailer shows what the port changes (frame rate, wide picture, controls, loading) and leaves the rest of the game out. Its sound is
-low: the game's own ambient sounds, or quiet music of the game, or none; never a made-up tune (user, 2026-12-26 and 27).
+A port's trailer has no music, and shows only what the port adds or changes (frame rate, wide picture, controls, new moves and
+options, loading), all of it: Spider-Man's left out the web zip. What the original game already had stays out: X-Men's showed too
+much of it (user, 2026-12-29).
 Listen to the final mix first: a take with the game's own music under the trailer's has to be cut again
 (`trailer_cut.py`, per-shot `sfx_db`; -60 silences a shot).
