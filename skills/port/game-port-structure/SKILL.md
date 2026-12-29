@@ -76,8 +76,7 @@ in `project-state.md`'s comparison baseline.
   dependency does not expose the read, add it to our fork of that dependency.
 
 - A control channel is built in and always open on loopback (an env var may move the port, never
-  close it) so agents can call the game's own commands, read state and capture frames; it
-  simulates no presses. Automated runs use the product's
+  close it) so agents can drive input, read state and capture frames. Automated runs use the product's
   hidden-window mode (global instructions, Tooling): silent, and they never steal focus.
 - The resolution setting has an "Auto" choice, and it is the default. Its label is just "Auto", nothing
   behind it in brackets; labels are the words PC games use. Auto follows the window's real
