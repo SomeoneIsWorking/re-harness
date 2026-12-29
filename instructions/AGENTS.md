@@ -132,8 +132,11 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
   - one that walks menus or plays through scripted button presses and waits, checks and tools included. A control-channel
     command calls the owner the button would call, and the check waits for the state the product reports, never for a
     time. An input test sends the one input it is about, on a screen a command opened.
-    Level walks are the same: an agent that needs to walk a level plays it live itself, in the hidden product through its
-    control channel, and writes no test or script for it.
+    Level walks are the same: only when absolutely necessary, an agent walks a level live itself, in the hidden product
+    through its control channel, and writes no test or script for it.
+  This takes judgement, not the letter: ask what the check would tell a player. A remake (Fantastic Quest) is not a port,
+  so whether it can still be finished is a fair question there; it is checked through the game's own commands, on demand
+  after a drastic change that could break it, never as a standard test.
 - No dead code, stale names, warnings or compatibility paths once their replacement exists.
 - Errors preserve valid state: fail fast or propagate; catch only to restore an invariant, add
   context, retry an idempotent operation, or terminate cleanly.
