@@ -92,8 +92,9 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
   "everything in it from other projects"). A reader cannot tell who "we" is.
 - In-product text is worded as games word it, not as a chat (user, 2026-12-29): no "your" or "you" stuck onto things in
   labels, options, help lines and messages. "Auto", not "Auto (your screen)"; "GPU" or "This GPU", not "Your GPU";
-  "Choose a disc image", not "Choose your disc image". It is no ban on the word: the usual sentences of games stay as they
-  are, such as "Are you sure you want to quit?".
+  "Choose a disc image", not "Choose your disc image"; "Uses the added picture packs", not "Uses the picture packs you
+  have added"; "Save the game first", not "Save your game first". It is no ban on the word: a question games usually ask
+  stays as it is, such as "Are you sure you want to quit?".
 - Comments and docs read like a developer wrote them. A comment is one short line where the code
   cannot speak: a reason, a hardware fact, a guest address. No paragraphs, history or measurement
   narration, restated code or shouting caps; delete such prose on sight.
