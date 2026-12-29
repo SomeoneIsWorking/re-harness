@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Runs a program on a hidden screen with sound nobody hears and no pad to shake, and films it in real time.
 
-    hidden_run.py run [--size 1920x1080] [--fps 60] [--limit 600] [--box NAME] [--name RUN] -- COMMAND ARG...
+    hidden_run.py run [--size 1920x1080] [--fps 60] [--limit 600] [--box NAME] [--name RUN] [--unchanged FOLDER] -- COMMAND ARG...
     hidden_run.py film RUN OUT SECONDS      picture and sound of a run that is up
     hidden_run.py list                      the runs that are up
 
@@ -14,6 +14,9 @@ and the command inside that distrobox, for a program that needs the box's librar
 
 An AppImage runs like any program: one that is the command itself is mounted for the run, one that something in the
 run starts unpacks itself into the run's own temporary folder ($TMPDIR in the run). Both are gone afterwards.
+
+A game, its prefix and its saves are used where they are and never copied for a test: with --unchanged FOLDER the program
+may write there as usual, but what it writes lies in the run's own folder and goes with the run. Give each folder it could change.
 
 It takes its own turn in build_turn.py's queue as a game (--jobs, --memory, --project), unless it already has one. The run
 ends after --limit seconds, status 124. All it started ends with it and nothing else does, also when it is killed.
@@ -43,6 +46,7 @@ RUNS = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "hidden-
 MARK = "HIDDEN_RUN"  # in the environment of all a run starts, in the box too; what is ended goes by it
 SINK = "hidden"
 TEMPORARY = "tmp"  # in a run's folder; removed with the run, whatever its status
+WRITTEN = "written"  # likewise: what a run wrote into the folders it leaves unchanged
 # No sound card, camera or Bluetooth is opened, so there is no output anyone could hear.
 NO_HARDWARE = """wireplumber.profiles = {
   main = { hardware.audio = disabled, hardware.bluetooth = disabled, hardware.video-capture = disabled }
@@ -96,6 +100,15 @@ def started_by(folder: Path) -> list[int]:
     return sorted(found - {os.getpid()})
 
 
+def remove(folder: Path) -> None:
+    """The folder with all in it; an overlay leaves a work folder nobody may enter, its owner included."""
+    for path, _, _ in os.walk(folder):
+        for entry in os.scandir(path):
+            if entry.is_dir(follow_symlinks=False):
+                os.chmod(entry.path, 0o700)
+    shutil.rmtree(folder, ignore_errors=True)
+
+
 def end_all(folder: Path) -> None:
     for number, seconds in ((signal.SIGTERM, 5), (signal.SIGKILL, 5)):
         end = time.monotonic() + seconds
@@ -109,7 +122,8 @@ def end_all(folder: Path) -> None:
     for line in Path("/proc/self/mounts").read_text().splitlines():
         if (mounted := line.split()[1]).startswith(f"{folder}/"):  # an AppImage ended before it could unmount itself
             subprocess.run(["fusermount3", "-uz", mounted], capture_output=True, check=False)
-    shutil.rmtree(folder / TEMPORARY, ignore_errors=True)
+    for name in (TEMPORARY, WRITTEN):
+        remove(folder / name)
 
 
 def end_with_us(folder: Path) -> None:
@@ -213,7 +227,7 @@ class Run:
         return [*command[:at], "env", f"APPIMAGE={image}", f"APPDIR={mounted}", f"ARGV0={command[at]}", f"OWD={Path.cwd()}",
                 str(mounted / "AppRun"), *command[at + 1:]]
 
-    def shield(self, inputs: list[Path], offline: bool) -> list[str]:
+    def shield(self, inputs: list[Path], offline: bool, unchanged: list[Path]) -> list[str]:
         sockets = self.folder / "x11"
         sockets.mkdir()
         sockets.chmod(0o1777)
@@ -225,11 +239,16 @@ class Run:
             words += ["--dev-bind-try", device, device]
         for device in inputs:
             words += ["--dev-bind", str(device), str(device)]
+        for number, real in enumerate(unchanged):
+            layers = [self.folder / WRITTEN / str(number) / name for name in ("files", "work")]
+            for layer in layers:
+                layer.mkdir(parents=True)
+            words += ["--overlay-src", str(real), "--overlay", *map(str, layers), str(real)]
         return words + (["--unshare-net"] if offline else [])
 
     def start(self, arguments: argparse.Namespace) -> subprocess.Popen:
         width, height = arguments.size.split("x")
-        words = [*self.shield(arguments.input, arguments.offline), "gamescope" if arguments.box else gamescope(),
+        words = [*self.shield(arguments.input, arguments.offline, arguments.unchanged), "gamescope" if arguments.box else gamescope(),
                  "--backend", "headless", "-W", width, "-H", height, "-w", width, "-h", height, "-r", str(arguments.fps),
                  "--", "sh", "-c", STATUS, "sh", *self.with_appimage_mounted(arguments.command)]
         environment = self.environment()
@@ -321,11 +340,15 @@ def run(arguments: argparse.Namespace) -> int:
         # A real one is somebody's keyboard, mouse or pad.
         if device.parent != Path("/dev/input") or "virtual" not in (Path("/sys/class/input") / device.name).resolve().parts:
             fail(f"{device} is not a virtual device of a test")
+    arguments.unchanged = [path.resolve() for path in arguments.unchanged]
+    for path in arguments.unchanged:
+        if not path.is_dir():
+            fail(f"{path} is no folder")
     folder = RUNS / (arguments.name or str(os.getpid()))
     if folder.exists():
         if started_by(folder):
             fail(f"{folder.name} is up already")
-        shutil.rmtree(folder)
+        remove(folder)
     this = Run(folder)
     this.runtime.mkdir(parents=True, mode=0o700)
     this.temporary.mkdir()
@@ -348,7 +371,7 @@ def run(arguments: argparse.Namespace) -> int:
     finally:
         end_all(folder)
         if result == 0:
-            shutil.rmtree(folder, ignore_errors=True)
+            remove(folder)
 
 
 def existing(name: str) -> Run:
@@ -368,6 +391,8 @@ def main() -> int:
     start.add_argument("--limit", type=float, default=600, metavar="SECONDS")
     start.add_argument("--input", type=Path, action="append", default=[], metavar="/dev/input/eventN", help="a test's virtual pad")
     start.add_argument("--offline", action="store_true", help="no network, not even this machine's own ports")
+    start.add_argument("--unchanged", type=Path, action="append", default=[], metavar="FOLDER",
+                       help="what the run writes there is gone with it")
     start.add_argument("--jobs", type=int, default=4, help="cores asked of the queue")
     start.add_argument("--memory", type=int, default=2500, metavar="MB", help="memory asked of the queue")
     start.add_argument("--project", default=Path.cwd().name, help="whose turn it is; this folder's name when left out")
