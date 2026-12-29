@@ -111,6 +111,8 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 - The user says "SVG" for anything scalable and vector: an "SVG font" is an outline font (TTF/OTF,
   SDF or MSDF rendering), not the SVG file format. Read for the intent: crisp at any resolution.
 - For an irreversible step, name the exact consequence. Do it if authorized; otherwise ask once.
+- No test makes a sound, at night above all. A run that starts a game first checks that its sound is really diverted (the
+  folder or null device exists) and refuses to start otherwise; setting the variable alone is no check (user, 2026-12-29).
 - No test waits on the user or needs them at a machine: it runs hidden, and what has to be seen comes from the product's
   own capture, never from their eyes. Where a run truly needs their yes or their hands, everything is copied, checked and
   tried before asking, so that it starts within seconds of the answer; if it cannot start, say so at once and let them go
