@@ -120,8 +120,9 @@ def end_all(folder: Path) -> None:
                 pass
         while time.monotonic() < end and started_by(folder):
             time.sleep(0.1)
+    inside = f"{folder.resolve()}/"  # the mount table has no links: /home is one to /var/home on Bazzite
     for line in Path("/proc/self/mounts").read_text().splitlines():
-        if (mounted := line.split()[1]).startswith(f"{folder}/"):  # an AppImage ended before it could unmount itself
+        if (mounted := line.split()[1]).startswith(inside):  # an AppImage ended before it could unmount itself
             subprocess.run(["fusermount3", "-uz", mounted], capture_output=True, check=False)
     for name in (TEMPORARY, WRITTEN):
         remove(folder / name)
