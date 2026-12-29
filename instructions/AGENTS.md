@@ -125,10 +125,13 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 - One implementation of each rule, formula, parser, state transition and mapping: run
   `codemap.py find` before adding any definition and extend the owner it finds (`codemap`).
 - Tests exercise the shipping code through a seam, never a copy.
-- A test names a fault a player or user would notice. One that repeats the code (how many lines a menu has, the order of
-  pages, exact wording, a constant) is deleted when come across, with no separate pass to hunt for them. A test that
-  breaks on a wanted change is deleted or rewritten to check what the player gets, never given the new value
-  (user, 2026-12-29).
+- No laughable tests (user, 2026-12-29): a test names a fault a player or user would notice, and reaches it directly.
+  Deleted when come across, with no separate pass to hunt for them:
+  - one that repeats the code (how many lines a menu has, the order of pages, exact wording, a constant). A test that
+    breaks on a wanted change is deleted or rewritten to check what the player gets, never given the new value;
+  - one that walks menus or plays through scripted button presses and waits, checks and tools included. A control-channel
+    command calls the owner the button would call, and the check waits for the state the product reports, never for a
+    time. An input test sends the one input it is about, on a screen a command opened.
 - No dead code, stale names, warnings or compatibility paths once their replacement exists.
 - Errors preserve valid state: fail fast or propagate; catch only to restore an invariant, add
   context, retry an idempotent operation, or terminate cleanly.
@@ -209,10 +212,6 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 - Bots and simulations play from game data and act through the game's own commands, so window
   size, display and cursor never change a run. Only input tests inject host input (keys, mouse,
   gamepad, touch), as real platform events into the event queue, to prove the player's input path.
-- Scripted button presses are banned in every project (user, 2026-12-29): no test, check or tool walks menus or plays
-  through a sequence of presses and waits. They are slow, and miss without notice once a menu gains an entry. What a
-  check needs done gets a control-channel command that calls the owner the button would call, and the check waits for the
-  state the product reports, never for a time. An input test sends the one input it is about, on a screen a command opened.
   A script of presses that is come across is replaced by such a command, not repaired.
 
 ## Git and GitHub
