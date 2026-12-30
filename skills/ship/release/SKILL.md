@@ -49,7 +49,9 @@ description: Ship any product — a game port or an original game — through ho
 **Trying a platform's package** (the user, 2026-12-28): a platform's package is run (Windows under Wine, a Mac, a phone) for the
 product's first release there, and after that only when something that platform alone uses changed since the last release: its
 own code, its toolchain or library versions, packaging, file paths, window, input, sound or graphics start-up, or when players
-report a problem there. Read `git log <last tag>..` over the product and its shared code to decide, and say in one line which it
+report a problem there alone. The same holds for the release files on GitHub (the user, 2026-12-30): with nothing changed for a package type
+or a platform, neither the built package nor the downloaded one is run or checked again, on any platform, Linux included,
+and a player's report is reproduced in the build tree. Read `git log <last tag>..` over the product and its shared code to decide, and say in one line which it
 was. When a Windows run is due, a hosted Windows runner may do it (building, starting, the first-run screen, self-tests); game
 files never go there, so a run that needs them stays under Wine here. A change to the game, its menus, texts or pictures needs no such run: it is looked at once, on Linux. A release tool that
 always does the run is changed to ask when that project next releases.
@@ -84,7 +86,7 @@ always does the run is changed to ask when that project next releases.
   between the upload to the draft and `--draft=false`, on this PC and never in the workflow:
   - The workflow's publish job attests the packages before it uploads them (`actions/attest-build-provenance`,
     pinned by SHA, with `id-token: write` and `attestations: write`).
-  - The release check downloads the draft's packages, plays them, then runs `tools/release_signing.py sign` from
+  - The release check downloads the draft's packages, plays them where "Trying a platform's package" says so, then runs `tools/release_signing.py sign` from
     self-update. It refuses a package that GitHub does not attest as built by that workflow from the tag's commit,
     and writes `self-update.json` and `self-update.json.minisig`. Both go up to the draft before it is published; a
     published release without them updates nobody.
