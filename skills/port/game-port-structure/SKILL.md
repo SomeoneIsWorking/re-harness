@@ -94,6 +94,9 @@ in `project-state.md`'s comparison baseline.
   accuracy and sync switches, cache and thread settings, backend internals, hacks) are not shown: the
   port picks the right value itself, and developers reach them through the config file or tool
   switches (user, 2026-12-29).
+- Worth considering for each port, current or new: where a game forgets what was collected in a level once the player leaves it
+  (Banjo-Kazooie does), an option that keeps it per level, so nothing is gathered twice. The original behaviour stays
+  available. It is an idea to weigh, not a requirement; Toy Story 2 is the first to get it (user, 2026-12-30).
 - Engine migrations preserve the game source: adapt only engine-coupled APIs; prefer direct
   compilation, then a deterministic transpiler; a manual gameplay rewrite needs proof neither works
   and the user's authorization.
