@@ -52,6 +52,10 @@ machine the numbers are for (the Ally, the phone) and not on the user's PC. Wher
 and take the same single short run. Game runs go through `build_turn.py --game`, which lets three run at a time on a
 machine; a run that measures frame or graphics time takes `--alone`, for those minutes only.
 
+A measurement takes 30 seconds at most (user, 2026-12-30). What would take minutes, or a boot of the game, is taken from a
+recorded frame instead; a value the recording lacks is added to the recording. A new hook in the game says in its log, once,
+that it works or why not, so that a run without it ends in seconds.
+
 Runs that test gameplay logic are not measuring and may take as long as their question needs, but only those that must
 run: what the code or a small test answers gets no run (user, 2026-12-24).
 
