@@ -32,6 +32,7 @@
     X(CmdDispatch)                                                                                 \
     X(CmdDispatchIndirect)                                                                         \
     X(CmdBindPipeline)                                                                             \
+    X(CmdBindShadersEXT)                                                                           \
     X(CmdDraw)                                                                                     \
     X(CmdDrawIndexed)                                                                              \
     X(CmdDrawMultiEXT)                                                                             \
@@ -42,6 +43,7 @@
     X(CmdDrawIndexedIndirectCount)                                                                 \
     X(CreateShaderModule)                                                                          \
     X(CreateComputePipelines)                                                                      \
+    X(CreateShadersEXT)                                                                            \
     X(CreateImageView)                                                                             \
     X(CreateRenderPass)                                                                            \
     X(CreateRenderPass2)                                                                           \
@@ -85,6 +87,9 @@ struct Device {
     std::unordered_map<VkFramebuffer, std::uint32_t> framebufferLayers;
     std::unordered_map<VkShaderModule, std::uint64_t> modules;
     std::unordered_map<VkPipeline, Compute> computes;
+    /// Compute shaders that need no pipeline (VK_EXT_shader_object); variant B only leaves them
+    /// out.
+    std::unordered_map<VkShaderEXT, Compute> computeShaders;
     std::unordered_map<VkCommandBuffer, Compute> bound;
 };
 
@@ -130,18 +135,21 @@ std::uint64_t hashOf(std::span<const std::byte> bytes) {
     return hash;
 }
 
-/// The shader's hash; its code is kept in `shaders/`, for its name in the report.
-std::uint64_t keep(const Device& device, const VkShaderModuleCreateInfo& info) {
-    const std::span code{reinterpret_cast<const std::byte*>(info.pCode), info.codeSize};
+/// The hash of a shader's SPIR-V; its code is kept in `shaders/`, for its name in the report.
+std::uint64_t keep(const Device& device, std::span<const std::byte> code) {
     const std::uint64_t hash = hashOf(code);
     const std::filesystem::path file =
         device.settings.folder / "shaders" / std::format("{:016x}.spv", hash);
     std::error_code ec;
     if (!std::filesystem::exists(file, ec)) {
-        std::ofstream{file, std::ios::binary}.write(reinterpret_cast<const char*>(info.pCode),
-                                                    static_cast<std::streamsize>(info.codeSize));
+        std::ofstream{file, std::ios::binary}.write(reinterpret_cast<const char*>(code.data()),
+                                                    static_cast<std::streamsize>(code.size()));
     }
     return hash;
+}
+
+std::span<const std::byte> codeOf(const VkShaderModuleCreateInfo& info) {
+    return {reinterpret_cast<const std::byte*>(info.pCode), info.codeSize};
 }
 
 // NOLINTBEGIN(bugprone-easily-swappable-parameters): Vulkan's own signatures.
@@ -243,6 +251,21 @@ void VKAPI_CALL CmdBindPipeline(VkCommandBuffer commands, VkPipelineBindPoint po
         }
     }
     device.next.CmdBindPipeline(commands, point, pipeline);
+}
+
+void VKAPI_CALL CmdBindShadersEXT(VkCommandBuffer commands, std::uint32_t count,
+                                  const VkShaderStageFlagBits* stages, const VkShaderEXT* shaders) {
+    Device& device = deviceOf(commands);
+    for (std::uint32_t i = 0; i < count; ++i) {
+        if (stages[i] == VK_SHADER_STAGE_COMPUTE_BIT) {
+            const std::unique_lock lock{device.mutex};
+            const auto known = shaders == nullptr ? device.computeShaders.end()
+                                                  : device.computeShaders.find(shaders[i]);
+            device.bound[commands] =
+                known == device.computeShaders.end() ? Compute{} : known->second;
+        }
+    }
+    device.next.CmdBindShadersEXT(commands, count, stages, shaders);
 }
 
 /// Runs `dispatch` as the bound compute shader's work, or leaves it out where variant B does.
@@ -368,7 +391,7 @@ VkResult VKAPI_CALL CreateShaderModule(VkDevice handle, const VkShaderModuleCrea
     Device& device = deviceOf(handle);
     const VkResult result = device.next.CreateShaderModule(handle, info, allocator, made);
     if (result == VK_SUCCESS) {
-        const std::uint64_t hash = keep(device, *info);
+        const std::uint64_t hash = keep(device, codeOf(*info));
         const std::unique_lock lock{device.mutex};
         device.modules[*made] = hash;
     }
@@ -385,7 +408,7 @@ std::uint64_t shaderOf(Device& device, const VkPipelineShaderStageCreateInfo& st
     for (auto* link = static_cast<const VkBaseInStructure*>(stage.pNext); link != nullptr;
          link = link->pNext) {
         if (link->sType == VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO) {
-            return keep(device, *reinterpret_cast<const VkShaderModuleCreateInfo*>(link));
+            return keep(device, codeOf(*reinterpret_cast<const VkShaderModuleCreateInfo*>(link)));
         }
     }
     return 0;
@@ -436,6 +459,26 @@ VkResult VKAPI_CALL CreateComputePipelines(VkDevice handle, VkPipelineCache cach
         }
         const std::unique_lock lock{device.mutex};
         device.computes[made[i]] = compute;
+    }
+    return result;
+}
+
+VkResult VKAPI_CALL CreateShadersEXT(VkDevice handle, std::uint32_t count,
+                                     const VkShaderCreateInfoEXT* infos,
+                                     const VkAllocationCallbacks* allocator, VkShaderEXT* made) {
+    Device& device = deviceOf(handle);
+    const VkResult result = device.next.CreateShadersEXT(handle, count, infos, allocator, made);
+    for (std::uint32_t i = 0; result >= VK_SUCCESS && i < count; ++i) {
+        if (infos[i].stage != VK_SHADER_STAGE_COMPUTE_BIT || made[i] == VK_NULL_HANDLE) {
+            continue;
+        }
+        const std::uint64_t shader =
+            keep(device, {static_cast<const std::byte*>(infos[i].pCode), infos[i].codeSize});
+        const Compute compute{
+            .work = device.recorder->idOf({.kind = Work::Kind::Compute, .shader = shader}),
+            .skipped = device.settings.skipped.contains(shader)};
+        const std::unique_lock lock{device.mutex};
+        device.computeShaders[made[i]] = compute;
     }
     return result;
 }

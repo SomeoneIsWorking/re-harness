@@ -126,7 +126,8 @@ is free (only amdgpu's does).
 
 - A timestamp is written after each render pass and each dispatch, once all earlier work is done. The time between two
   belongs to the work recorded between them; the time before a command buffer's first stamp is `waiting`.
-- Compute shaders are named by the hash of their SPIR-V, which is kept in `shaders/`; passes by size and formats.
+- Compute shaders are named by the hash of their SPIR-V, which is kept in `shaders/`, those bound as shader objects too; variant B can leave the latter out but not change
+  them. Passes are named by size and formats.
 - Work that overlaps on the chip is counted where it ends, so a single pass can look cheaper than it is; the whole
   frame's sum cannot.
 - `waiting` holds other programs' use of the chip as well: the compositor's, for one.

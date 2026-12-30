@@ -60,6 +60,14 @@ def test_passes_cost_what_the_chip_took(play, tmp_path, chip):
     assert batches.read(tmp_path / "batches.jsonl").batches[-1].missed == 0
 
 
+def test_a_shader_object_has_its_name_and_cost(play, tmp_path):
+    play("compute=1")
+    (shader,) = (tmp_path / "shaders").glob("*.spv")
+    run = batches.read(tmp_path / "batches.jsonl")
+    assert run.mean_ms(f"compute {shader.stem}") == pytest.approx(3.0, abs=0.001)
+    assert costs(tmp_path)["between passes"] == pytest.approx(0.5, abs=0.001)
+
+
 def test_passes_are_told_apart_by_their_place(play, tmp_path):
     play(settings="order=1\n")
     run = batches.read(tmp_path / "batches.jsonl")

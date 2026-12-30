@@ -1,7 +1,8 @@
 // A program with a made-up graphics chip under the layer. Its frames hold a 640x480 pass of 2 ms, a
-// 320x240 pass of 1 ms and 0.5 ms between them, and it prints what the driver was asked for.
+// 320x240 pass of 1 ms and 0.5 ms between them, and it prints what the driver was asked for. With
+// `compute=1` a shader object computes for 3 ms after them.
 //
-//   stand_in LAYER [bits=N] [period=NS] [reset=0] [frames=N] [turn=N]
+//   stand_in LAYER [bits=N] [period=NS] [reset=0] [frames=N] [turn=N] [compute=1]
 //   stand_in --sensors SYSTEM_FOLDER      what the layer reads of a machine's files
 #include <array>
 #include <cstdint>
@@ -50,6 +51,7 @@ Handle commands{&table};
 Handle timestamps{&table};
 Handle passObject{&table};
 Handle framebufferObject{&table};
+Handle shaderObject{&table};
 
 template <typename Vulkan> Vulkan as(Handle& handle) {
     return reinterpret_cast<Vulkan>(&handle);
@@ -134,6 +136,20 @@ void VKAPI_CALL endPass(VkCommandBuffer) {
 void VKAPI_CALL draw(VkCommandBuffer, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t) {
 }
 
+VkResult VKAPI_CALL createShaders(VkDevice, std::uint32_t, const VkShaderCreateInfoEXT*,
+                                  const VkAllocationCallbacks*, VkShaderEXT* made) {
+    *made = as<VkShaderEXT>(shaderObject);
+    return VK_SUCCESS;
+}
+
+void VKAPI_CALL bindShaders(VkCommandBuffer, std::uint32_t, const VkShaderStageFlagBits*,
+                            const VkShaderEXT*) {
+}
+
+void VKAPI_CALL dispatch(VkCommandBuffer, std::uint32_t, std::uint32_t, std::uint32_t) {
+    chip.nanoseconds += 3e6;
+}
+
 VkResult VKAPI_CALL submit(VkQueue, std::uint32_t, const VkSubmitInfo*, VkFence) {
     return VK_SUCCESS;
 }
@@ -195,6 +211,9 @@ PFN_vkVoidFunction VKAPI_CALL deviceCall(VkDevice, const char* name) {
         {"vkCreateRenderPass", plain(createPass)},
         {"vkCreateFramebuffer", plain(createFramebuffer)},
         {"vkCmdDraw", plain(draw)},
+        {"vkCreateShadersEXT", plain(createShaders)},
+        {"vkCmdBindShadersEXT", plain(bindShaders)},
+        {"vkCmdDispatch", plain(dispatch)},
         {"vkQueueSubmit", plain(submit)},
         {"vkQueuePresentKHR", plain(present)},
         {"vkGetDeviceQueue", plain(getQueue)},
@@ -299,15 +318,30 @@ class Game {
         framebufferInfo.layers = 1;
         reinterpret_cast<PFN_vkCreateFramebuffer>(call("vkCreateFramebuffer"))(
             device_, &framebufferInfo, nullptr, &framebuffer_);
+
+        const std::array<std::uint32_t, 2> code{VK_MAKE_API_VERSION(0, 1, 3, 0), 0};
+        VkShaderCreateInfoEXT shaderInfo{};
+        shaderInfo.stage = VK_SHADER_STAGE_COMPUTE_BIT;
+        shaderInfo.codeSize = sizeof(code);
+        shaderInfo.pCode = code.data();
+        reinterpret_cast<PFN_vkCreateShadersEXT>(call("vkCreateShadersEXT"))(
+            device_, 1, &shaderInfo, nullptr, &shader_);
+        bindShaders_ = reinterpret_cast<PFN_vkCmdBindShadersEXT>(call("vkCmdBindShadersEXT"));
+        dispatch_ = reinterpret_cast<PFN_vkCmdDispatch>(call("vkCmdDispatch"));
     }
 
-    void frame(bool withSmallPass) const {
+    void frame(bool withSmallPass, bool withCompute) const {
         auto* const list = as<VkCommandBuffer>(commands);
         begin_(list, nullptr);
         pass(list, {.width = 640, .height = 480});
         chip.nanoseconds += 5e5;
         if (withSmallPass) {
             pass(list, {.width = 320, .height = 240});
+        }
+        if (withCompute) {
+            const VkShaderStageFlagBits stage = VK_SHADER_STAGE_COMPUTE_BIT;
+            bindShaders_(list, 1, &stage, &shader_);
+            dispatch_(list, 1, 1, 1);
         }
         end_(list);
         VkSubmitInfo work{};
@@ -339,13 +373,16 @@ class Game {
     PFN_vkCmdBeginRenderPass beginPass_{nullptr};
     PFN_vkCmdEndRenderPass endPass_{nullptr};
     PFN_vkCmdDraw draw_{nullptr};
+    VkShaderEXT shader_{VK_NULL_HANDLE};
+    PFN_vkCmdBindShadersEXT bindShaders_{nullptr};
+    PFN_vkCmdDispatch dispatch_{nullptr};
     PFN_vkQueueSubmit submit_{nullptr};
     PFN_vkQueuePresentKHR present_{nullptr};
 };
 
 /// With `turn`, the game changes every so many frames and says so: A, X without the small pass, A,
 /// Y which is like A.
-int play(const char* library, unsigned frames, unsigned turn) {
+int play(const char* library, unsigned frames, unsigned turn, bool withCompute) {
     void* loaded = dlopen(library, RTLD_NOW | RTLD_LOCAL);
     if (loaded == nullptr) {
         std::fprintf(stderr, "%s\n", dlerror());
@@ -366,7 +403,7 @@ int play(const char* library, unsigned frames, unsigned turn) {
         if (turn != 0 && i % turn == 0) {
             std::ofstream{std::filesystem::path{std::getenv("FRAME_COST_DIR")} / "turn"} << variant;
         }
-        game.frame(variant != 'X');
+        game.frame(variant != 'X', withCompute);
     }
     std::printf("passes %u\ntimestamps %u\nusage %u\n", chip.passes, chip.written,
                 chip.swapchainUsage);
@@ -388,11 +425,13 @@ int main(int count, char** arguments) {
         return stand_in::readSensors(arguments[2]);
     }
     if (count < 2) {
-        std::fprintf(stderr, "stand_in LAYER [bits=N] [period=NS] [reset=0] [frames=N] [turn=N]\n");
+        std::fprintf(
+            stderr,
+            "stand_in LAYER [bits=N] [period=NS] [reset=0] [frames=N] [turn=N] [compute=1]\n");
         return 1;
     }
-    std::map<std::string, double> set{
-        {"bits", 64}, {"period", 1}, {"reset", 1}, {"frames", 300}, {"turn", 0}};
+    std::map<std::string, double> set{{"bits", 64},    {"period", 1}, {"reset", 1},
+                                      {"frames", 300}, {"turn", 0},   {"compute", 0}};
     for (int i = 2; i < count; ++i) {
         const std::string option = arguments[i];
         const std::size_t equals = option.find('=');
@@ -402,5 +441,5 @@ int main(int count, char** arguments) {
     stand_in::chip.period = set["period"];
     stand_in::chip.reset = set["reset"] != 0;
     return stand_in::play(arguments[1], static_cast<unsigned>(set["frames"]),
-                          static_cast<unsigned>(set["turn"]));
+                          static_cast<unsigned>(set["turn"]), set["compute"] != 0);
 }
