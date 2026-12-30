@@ -78,6 +78,9 @@ in `project-state.md`'s comparison baseline.
 - A control channel is built in and always open on loopback (an env var may move the port, never
   close it) so agents can drive input, read state and capture frames. Automated runs use the product's
   hidden-window mode (global instructions, Tooling): silent, and they never steal focus.
+- The game keeps full speed on a screen slower than its picture rate (a Steam Deck in Gaming Mode may run at
+  50 or 40 Hz): surplus pictures are left out, and neither the logic nor the sound waits for the screen. Check it
+  hidden with `ENABLE_GAMESCOPE_WSI=1 gamescope --backend headless -r 50 -- GAME`; the ticks per second stay the same.
 - The resolution setting has an "Auto" choice, and it is the default. Its label is just "Auto", nothing
   behind it in brackets; labels are the words PC games use. Auto follows the window's real
   pixel size live: resize, fullscreen, a move to another display, display scaling (HiDPI). With an
