@@ -86,6 +86,9 @@ in `project-state.md`'s comparison baseline.
   the player made stays (user, 2026-12-29).
 - No option needs a restart: each takes effect while the game runs, with no "restart needed" note and no restart
   done by the port in its place (user, 2026-12-29).
+- A port with play for two or more on one machine has a page in its own menu that lists each device with the player it plays for,
+  and whether more than one plays is no option (user, 2026-12-30). The rule for who plays with what is Lucent's `player_devices`,
+  never a second one; Super Mario Sunshine's joining and leaving is the user's example of a good one.
 - A port's menus offer only the options a PC game has: display, graphics quality, sound, controls,
   language, gameplay extras, saves and the like. Advanced emulator options (CPU or recompiler modes,
   accuracy and sync switches, cache and thread settings, backend internals, hacks) are not shown: the
