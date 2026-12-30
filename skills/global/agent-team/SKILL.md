@@ -32,6 +32,8 @@ private user-records repo (`~/repo/shared/user-records/DEVICES.md`), never in th
   an answer only from the user directly asks in its own session, with everything needed to decide, and tells the
   coordinator at most that a question waits there; it does not send the question on. The coordinator then points the
   user to that session and does not ask it again itself.
+- The grand coordinator looks for idle agents every hour, above all at night, when the machines are free: one with open work
+  is told to go on, a finished one is closed (user, 2026-12-30). An agent whose next step is known takes it instead of ending on a report.
 - A coordinator does not relay an agent's options to the user or ask which agent takes a bug: it
   hands the decision and the work to the owning or nearest agent, which decides, does it itself or
   through a subagent, and reports the result.
