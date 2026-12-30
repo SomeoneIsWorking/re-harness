@@ -81,6 +81,8 @@ in `project-state.md`'s comparison baseline.
 - The game keeps full speed on a screen slower than its picture rate (a Steam Deck in Gaming Mode may run at
   50 or 40 Hz): surplus pictures are left out, and neither the logic nor the sound waits for the screen. Check it
   hidden with `ENABLE_GAMESCOPE_WSI=1 gamescope --backend headless -r 50 -- GAME`; the ticks per second stay the same.
+  The machine needs Gamescope's Vulkan layer (`VkLayer_FROG_gamescope_wsi`), or the variable does nothing: the
+  Fedora PC has it, the Ally does not. Try each vsync choice.
 - The resolution setting has an "Auto" choice, and it is the default. Its label is just "Auto", nothing
   behind it in brackets; labels are the words PC games use. Auto follows the window's real
   pixel size live: resize, fullscreen, a move to another display, display scaling (HiDPI). With an
