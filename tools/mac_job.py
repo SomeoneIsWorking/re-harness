@@ -25,7 +25,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from mac_jobs.spec import CHECK, JOB_ID, PACKAGE, Refused, parse
+from mac_jobs.spec import CHECK, JOB_ID, PACKAGE, SOURCE, Refused, parse
 
 QUEUE = Path.home() / "agents" / "queue"
 KEPT_DAYS = 7
@@ -62,6 +62,20 @@ def commit_id(name: str) -> str:
     return found.stdout.strip()
 
 
+def carry(commit: str, target: Path) -> None:
+    """The commit's history and tags from this checkout, as a bare repository in `target`."""
+    def git(*words: str) -> str:
+        done = subprocess.run(["git", *words], capture_output=True, text=True)
+        if done.returncode != 0:
+            raise Refused(f"git {words[0]}: {done.stderr.strip()}")
+        return done.stdout
+    if not git("branch", "-r", "--contains", commit).strip():
+        raise Refused(f"{commit} is not pushed")
+    git("init", "-q", "--bare", str(target))
+    tags = [f"refs/tags/{tag}" for tag in git("tag", "--merged", commit).split()]
+    git("push", "-q", "--no-verify", str(target), f"{commit}:refs/heads/job", *tags)
+
+
 def pairs(settings: list[str]) -> dict[str, str]:
     return dict(setting.partition("=")[::2] for setting in settings)
 
@@ -71,7 +85,7 @@ def submit(arguments: argparse.Namespace) -> int:
         "kind": arguments.kind, "project": arguments.project, "commit": commit_id(arguments.commit),
         "steps": [shlex.split(step) for step in arguments.step], "author": arguments.author, "why": arguments.why,
         "beside": pairs(arguments.beside), "games": arguments.game, "results": arguments.result,
-        "env": pairs(arguments.env),
+        "env": pairs(arguments.env), "carried": arguments.carry,
     })
     for folder in jobs():
         done = folder / "done"
@@ -86,6 +100,12 @@ def submit(arguments: argparse.Namespace) -> int:
             shutil.copytree(source, target)
         else:
             shutil.copy2(source, target)
+    if job.carried:
+        try:
+            carry(job.commit, draft / "inputs" / SOURCE)
+        except Refused:
+            shutil.rmtree(draft)
+            raise
     (draft / "job.json").write_text(json.dumps(job.document(), indent=1))
     draft.rename(QUEUE / name)
     print(name)
@@ -152,6 +172,8 @@ def main() -> int:
     new.add_argument("--why", required=True, help="one line on what it is for")
     new.add_argument("--beside", action="append", default=[], metavar="PROJECT=COMMIT",
                      help="another repository to check out next to this one")
+    new.add_argument("--carry", action="store_true",
+                     help="send the commit from this checkout, for a private repository, which the Mac cannot clone")
     new.add_argument("--input", action="append", default=[], type=Path, help="a file or folder the job needs")
     new.add_argument("--game", action="append", default=[], help="absolute path of game files on Fedora")
     new.add_argument("--result", action="append", default=[], help="a file or folder of the checkout to bring back")

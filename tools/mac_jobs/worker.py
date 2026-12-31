@@ -17,7 +17,7 @@ from .machine import FREE_DISK, GB, Condition
 from .queue import Queue
 from .results import take
 from .sandbox import FOLDER, Sandbox, folder_size
-from .spec import CHECK, OWNER_URL, PLACES, Job, Refused, parse
+from .spec import CHECK, OWNER_URL, PLACES, SOURCE, Job, Refused, parse
 
 POLL_S = 5
 REPORT_S = 30
@@ -112,7 +112,7 @@ class Worker:
         log = Log(self._queue, name, self._logs)
         awake = subprocess.Popen(["/usr/bin/caffeinate", "-i", "-s"])  # -i alone lets a maintenance wake end
         try:
-            job = parse(self._queue.document(name))
+            job = parse(self._queue.document(name), self._private_projects())
             log.line(f"{job.kind} of {job.project} at {job.commit} for {job.author}: {job.why}")
             code = self._run(name, job, log)
             log.line(f"exit {code}")
@@ -128,6 +128,11 @@ class Worker:
             awake.wait()
             self._clear()
             log.close()
+
+    def _private_projects(self) -> List[str]:
+        """One name a line, kept on the Mac alone: this repository is public."""
+        listed = self._root / "private-projects"
+        return listed.read_text().split() if listed.exists() else []
 
     def _bring(self, name: str, job: Job, log: Log) -> None:
         for part in ("home", "tmp", "games", "inputs", "out", "src"):
@@ -157,7 +162,8 @@ class Worker:
                           lambda: self._queue.cancelled(name))
         checkout = self._folder / "src" / job.project
         for project, commit in {job.project: job.commit, **job.beside}.items():
-            for argv in self._clone(project, commit):
+            origin = str(self._folder / "inputs" / SOURCE) if job.carried and project == job.project else ""
+            for argv in self._clone(project, commit, origin):
                 code = sandbox.run(argv, self._folder / "src")
                 if code != 0:
                     log.line(f"could not check out {project} at {commit}; is it pushed?")
@@ -181,11 +187,12 @@ class Worker:
         return code
 
     @staticmethod
-    def _clone(project: str, commit: str) -> List[List[str]]:
+    def _clone(project: str, commit: str, carried: str) -> List[List[str]]:
         """With tags and history, which packages read their version from; old file contents stay on GitHub."""
+        origin = [carried] if carried else ["--filter=blob:none", f"{OWNER_URL}/{project}.git"]
         git = ["git", "-C", project, "-c", "advice.detachedHead=false"]
         return [
-            ["git", "clone", "-q", "--filter=blob:none", "--no-checkout", f"{OWNER_URL}/{project}.git", project],
+            ["git", "clone", "-q", "--no-checkout", *origin, project],
             [*git, "fetch", "-q", "origin", commit],
             [*git, "checkout", "-q", "--detach", commit],
             [*git, "submodule", "--quiet", "update", "--init", "--recursive", "--depth", "1"],

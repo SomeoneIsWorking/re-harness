@@ -1,7 +1,7 @@
 # Jobs on the user's Mac
 
-The Mac (Apple silicon) runs two kinds of job for agents on Fedora: `check`, an ARM64 check of `avpe`, `xmen2`, `bl2`,
-`x86port`, `psxport`, `switchport` or a `psx-*` game, and `package`, a macOS app package of any project under SomeoneIsWorking. Agents use `tools/mac_job.py`
+The Mac (Apple silicon) runs two kinds of job for agents on Fedora: `check`, an ARM64 check of a project in
+`CHECK_PROJECTS` (`spec.py`), and `package`, a macOS app package of any project under SomeoneIsWorking. Agents use `tools/mac_job.py`
 (`--help` has examples). Nothing else runs there, and no agent gets a shell on it.
 
 ## Asking for a job
@@ -12,6 +12,8 @@ history, tags and submodules (a submodule's history is cut to one commit), and r
 command without a shell; what needs a shell goes in a script passed with `--input` (`bash {inputs}/run.sh`).
 
 - `--beside jit-common=<commit>` checks out another repository next to the project (`x86port` needs it).
+- `--carry` is for a private repository, which a job has no login for: the commit goes to the Mac with the job, from the
+  checkout `submit` is run in. Its submodules still have to be public.
 - `--game` copies game files from `/mnt/Boy/Games`, `/mnt/Boy/ROM/PS2`, `/mnt/Boy/ROM/PSX CHD` or Steam's `common` folder; name the parts needed when a game is large.
 - What comes back is in the job's folder under `results/`: everything a step wrote to `{out}`, and each `--result`.
   Links are left out, so an `.app` comes back as a zip: `ditto -c -k --sequesterRsrc --keepParent <app> {out}/<name>.zip`.
@@ -63,7 +65,8 @@ caches stay per kind and are dropped above 2 GB.
 The worker runs from its installed copy, so a push here changes nothing on the Mac until `tools/mac_jobs/install.py` is
 run there. A change to `job.sb` is proven by trying what it should refuse, in the sandbox, before it is installed.
 
-The projects a check runs for are `CHECK_PROJECTS` in `spec.py`. The user's Mac session adds another of the user's own
+The projects a check runs for are `CHECK_PROJECTS` in `spec.py`; private ones are in `~/mac-jobs/private-projects` on the Mac
+alone, since this repository is public. The user's Mac session adds another of the user's own
 projects when its agent asks, without asking the user (user, 2026-12-31); the sandbox and the limits stay as they are.
 
 Tests, on the Mac: `python3 -m unittest discover -s tools/mac_jobs/tests -t tools`.

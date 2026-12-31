@@ -8,20 +8,21 @@ from __future__ import annotations
 import posixpath
 import re
 from dataclasses import asdict, dataclass, field
-from typing import Any, Dict, List
+from typing import Any, Dict, Iterable, List, Optional
 
 OWNER_URL = "https://github.com/SomeoneIsWorking"
 CHECK = "check"
 PACKAGE = "package"
 CHECK_PROJECTS = (
-    "avpe", "bl2", "psx-c12", "psx-crash", "psx-crash-bash", "psx-crash-team-racing", "psx-mega-man-x4", "psx-spider-man",
-    "psx-spyro", "psx-tekken-3", "psx-tomba", "psx-toy-story-2", "psx-vagrant-story", "psxport", "switchport", "x86port",
-    "xmen2",
+    "avpe", "bl2", "fantastic-quest", "psx-c12", "psx-crash", "psx-crash-bash", "psx-crash-team-racing",
+    "psx-mega-man-x4", "psx-spider-man", "psx-spyro", "psx-tekken-3", "psx-tomba", "psx-toy-story-2",
+    "psx-vagrant-story", "psxport", "switchport", "x86port", "xmen2", "zelda3d-revamped",
 )
 CHECK_PROGRAMS = ("bash", "cmake", "ctest", "ninja", "uv")
 UV_PYTHON = ["uv", "run", "--frozen", "python"]
 GAME_ROOTS = ("/mnt/Boy/Games", "/mnt/Boy/ROM/PS2", "/mnt/Boy/ROM/PSX CHD",
               "/mnt/Boy/SteamLibrary/steamapps/common")
+SOURCE = "source.git"  # the input folder a private project's history comes in
 PLACES = ("{inputs}", "{games}", "{out}")
 
 JOB_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
@@ -48,6 +49,7 @@ class Job:
     games: List[str] = field(default_factory=list)
     results: List[str] = field(default_factory=list)
     env: Dict[str, str] = field(default_factory=dict)
+    carried: bool = False  # the project's history is in the SOURCE input: a job has no login for a private repository
 
     def document(self) -> Dict[str, Any]:
         return asdict(self)
@@ -94,7 +96,8 @@ def _game(path: str) -> str:
     return path
 
 
-def parse(document: object) -> Job:
+def parse(document: object, private: Optional[Iterable[str]] = None) -> Job:
+    """`private`: the private projects the Mac takes; Fedora does not know them, and leaves it to the Mac."""
     if not isinstance(document, dict):
         raise Refused("a job is a JSON object")
     unknown = set(document) - set(Job.__dataclass_fields__)
@@ -104,7 +107,11 @@ def parse(document: object) -> Job:
     if kind not in (CHECK, PACKAGE):
         raise Refused(f"kind is {CHECK} or {PACKAGE}: {kind!r}")
     project = _matching(document.get("project"), NAME, "a repository name")
-    if kind == CHECK and project not in CHECK_PROJECTS:
+    carried = document.get("carried", False)
+    if not isinstance(carried, bool):
+        raise Refused("carried is true or false")
+    allowed = project in CHECK_PROJECTS or (carried and (private is None or project in private))
+    if kind == CHECK and not allowed:
         raise Refused(f"checks run for {', '.join(CHECK_PROJECTS)} only: {project!r}")
     steps = document.get("steps")
     if not isinstance(steps, list) or not steps:
@@ -139,4 +146,5 @@ def parse(document: object) -> Job:
         games=games,
         results=[_inside(path, "a result") for path in _texts(document.get("results", []), "results")],
         env=dict(env),
+        carried=carried,
     )

@@ -11,10 +11,12 @@ import time
 import unittest
 from pathlib import Path
 
+import mac_job
 from mac_jobs.machine import Condition
 from mac_jobs.processes import ProcessTree
 from mac_jobs.results import take
 from mac_jobs.spec import Refused, parse
+from mac_jobs.worker import Worker
 
 GOOD = {"kind": "check", "project": "xmen2", "commit": "a" * 40, "author": "xmen2", "why": "test",
         "steps": [["bash", "{inputs}/run.sh"]]}
@@ -35,6 +37,14 @@ class SpecTest(unittest.TestCase):
         self.assertEqual(parse(parse({**GOOD, "games": ["/mnt/Boy/Games/X-Men Legends II"]}).document()).project, "xmen2")
         parse({**GOOD, "kind": "package", "project": "zelda3d", "steps": [["uv", "run", "--frozen", "python", "x.py"]]})
 
+    def test_a_private_project_is_the_macs_to_allow(self) -> None:
+        job = {**GOOD, "project": "secret", "carried": True}
+        parse(job)
+        parse(job, ["secret"])
+        for document, private in ((job, []), (job, ["other"]), ({**job, "carried": False}, ["secret"])):
+            with self.subTest(private), self.assertRaises(Refused):
+                parse(document, private)
+
     def test_refuses(self) -> None:
         for change in (
             {"kind": "shell"}, {"project": "opensu"}, {"project": "../x"}, {"commit": "main"}, {"commit": "a" * 40 + "\n"},
@@ -45,6 +55,41 @@ class SpecTest(unittest.TestCase):
         ):
             with self.subTest(change), self.assertRaises(Refused):
                 parse({**GOOD, **change})
+
+
+class CarriedSourceTest(unittest.TestCase):
+    def test_a_pushed_commit_is_checked_out_from_what_the_job_carries(self) -> None:
+        with tempfile.TemporaryDirectory() as scratch:
+            here, remote, bare, target = (Path(scratch, name) for name in ("here", "remote", "bare", "src"))
+            target.mkdir()
+
+            def git(*words: str) -> str:
+                return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *words], cwd=here, check=True,
+                                      capture_output=True, text=True).stdout.strip()
+
+            here.mkdir()
+            git("init", "-q")
+            (here / "game").write_text("one")
+            git("add", "game")
+            git("commit", "-qm", "one")
+            git("tag", "v1")
+            commit = git("rev-parse", "HEAD")
+            before = Path.cwd()
+            os.chdir(here)
+            try:
+                with self.assertRaisesRegex(Refused, "not pushed"):
+                    mac_job.carry(commit, bare)
+                git("init", "-q", "--bare", str(remote))
+                git("remote", "add", "origin", str(remote))
+                git("push", "-q", "origin", "HEAD:main")
+                mac_job.carry(commit, bare)
+            finally:
+                os.chdir(before)
+            for argv in Worker._clone("game", commit, str(bare)):
+                subprocess.run(argv, cwd=target, check=True, capture_output=True)
+            self.assertEqual((target / "game" / "game").read_text(), "one")
+            self.assertEqual(subprocess.run(["git", "describe", "--tags"], cwd=target / "game", capture_output=True,
+                                            text=True).stdout.strip(), "v1")
 
 
 class ResultsTest(unittest.TestCase):
