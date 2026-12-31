@@ -57,24 +57,24 @@
     X(QueuePresentKHR)
 
 // Work outside passes that `copies=1` times by its call.
-#define FRAME_COST_COPIES(X)                                                                      \
-    X(CopyBuffer)                                                                                 \
-    X(CopyBuffer2)                                                                                \
-    X(CopyImage)                                                                                  \
-    X(CopyImage2)                                                                                 \
-    X(CopyBufferToImage)                                                                          \
-    X(CopyBufferToImage2)                                                                         \
-    X(CopyImageToBuffer)                                                                          \
-    X(CopyImageToBuffer2)                                                                         \
-    X(BlitImage)                                                                                  \
-    X(BlitImage2)                                                                                 \
-    X(ResolveImage)                                                                               \
-    X(ResolveImage2)                                                                              \
-    X(ClearColorImage)                                                                            \
-    X(ClearDepthStencilImage)                                                                     \
-    X(FillBuffer)                                                                                 \
-    X(UpdateBuffer)                                                                               \
-    X(PipelineBarrier)                                                                            \
+#define FRAME_COST_COPIES(X)                                                                       \
+    X(CopyBuffer)                                                                                  \
+    X(CopyBuffer2)                                                                                 \
+    X(CopyImage)                                                                                   \
+    X(CopyImage2)                                                                                  \
+    X(CopyBufferToImage)                                                                           \
+    X(CopyBufferToImage2)                                                                          \
+    X(CopyImageToBuffer)                                                                           \
+    X(CopyImageToBuffer2)                                                                          \
+    X(BlitImage)                                                                                   \
+    X(BlitImage2)                                                                                  \
+    X(ResolveImage)                                                                                \
+    X(ResolveImage2)                                                                               \
+    X(ClearColorImage)                                                                             \
+    X(ClearDepthStencilImage)                                                                      \
+    X(FillBuffer)                                                                                  \
+    X(UpdateBuffer)                                                                                \
+    X(PipelineBarrier)                                                                             \
     X(PipelineBarrier2)
 
 namespace frame_cost {
@@ -845,7 +845,7 @@ PFN_vkVoidFunction ownCall(std::string_view name) {
 #define X(call)                                                                                    \
     if (name == "vkCmd" #call || name == "vkCmd" #call "KHR") {                                    \
         return reinterpret_cast<PFN_vkVoidFunction>(                                               \
-            Copying<&Next::call, call##Name, PFN_vkCmd##call>::run);                             \
+            Copying<&Next::call, call##Name, PFN_vkCmd##call>::run);                               \
     }
     FRAME_COST_COPIES(X)
 #undef X
