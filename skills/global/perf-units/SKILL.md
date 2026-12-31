@@ -197,4 +197,4 @@ Settings, how it works, what a replay refuses, tile-based chips, its proof and A
 - Measure the meter's own overhead (whole-process `perf stat -e instructions:u` with the channel on and
   off) and state it. Off, each hook is one cached branch.
 - Reference users: psxport `runtime/psx/debug/gpu_perf.*` (`docs/presentation.md`, Cost and cadence)
-  on Lucent; Nebula Reset, Devoid and Tazoru `tools/perf-check/` on GodotPerfUnits.
+  on Lucent; Godot games `tools/perf-check/` on GodotPerfUnits.
