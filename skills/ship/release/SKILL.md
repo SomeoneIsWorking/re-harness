@@ -56,6 +56,11 @@ was. When a Windows run is due, a hosted Windows runner may do it (building, sta
 files never go there, so a run that needs them stays under Wine here. A change to the game, its menus, texts or pictures needs no such run: it is looked at once, on Linux. A release tool that
 always does the run is changed to ask when that project next releases.
 
+**A release starts for a player** (the user, 2026-12-31: never release something that does not work; fix forward). Before
+publishing, the package of one platform that changed is started the way a player starts it and looked at in play: files chosen in the
+product, no test variable or argument that names them, once without settings and once with those of the last release. Test
+variables change what a player sees: Sparks 0.6.6 had one settings card fewer in every test, and stopped at the start for players.
+
 - Every milestone publishes a GitHub Release with verified packages for every platform the product
   can run on: Windows `.exe`, macOS `.app` archive, Linux AppImage, Android `.apk`.
 - A Windows program's manifest sets `activeCodePage` to UTF-8; without it a game cannot open its folder when
