@@ -45,6 +45,11 @@ description: Android rules for any product, whatever the engine (native SDL, God
   - It is the same feature as openSU's Suspend game (user, 2026-12-31): one owner in the port writes and reads the state, and
     both use it. openSU asks through `suspend` and `resume` of its SDK (`sdk/port/README.md`, item 8), Android's leave calls the
     same owner. Never a second state format or a second way back in.
+  - What is common to ports is written once (user, 2026-12-31), before a second port needs it. `shared/game-suspend` (openSU's
+    session owns it): the state file with its version, compression, changed pages and safe replacement, Android's leave and the
+    foreground service, the start that goes on, clearing on quit, and the link to openSU's SDK. `shared/x86port`: guest memory
+    and processor contexts. `shared/win32-guest`: guest threads, handles, files and kernel objects. The PS1 framework: the
+    console. A port writes only what is its own: its pictures, sounds and native parts.
   - Android gives no notice of the kill. What is small is on disk before the call that reports the leave returns
     (`SDL_EVENT_WILL_ENTER_BACKGROUND`, seen by the event watch). A large state is made small first (only pages that changed,
     nothing that can be read from the game's files again, compressed), and the rest is written right after leaving, under a
