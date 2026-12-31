@@ -31,7 +31,8 @@ class ForegroundHookTest(unittest.TestCase):
 
     def test_short_calls_pass(self):
         for command in ("git status", "python3 /repo/tools/build_turn.py --list | head", "cat tools/build_turn.py",
-                        "on_ally.py --help", "grep -n x tools/mac_job.py", "ssh ally 'python3 ~/agents/build_turn.py --list'"):
+                        "on_ally.py --help", "grep -n x tools/mac_job.py", "ssh ally 'date; python3 ~/agents/build_turn.py --list | cut -c1-9'; sed -n 1,9p build_turn.py",
+                        "cat > a.py <<'E'\nQUEUES = (build_turn.py|on_ally.py x)\nE\ngit status"):
             with self.subTest(command):
                 self.assertFalse(refused(command, timeout=120000))
 

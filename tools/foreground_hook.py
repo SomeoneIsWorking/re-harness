@@ -8,13 +8,28 @@ install_skills.py registers it from instructions/claude-hooks.json.
 """
 import argparse
 import json
+import os
 import re
 import sys
 
+from rm_hook import commands, without_prefix
+
 LONGEST_MS = 120_000
-QUEUED = re.compile(r"\b(build_turn|on_ally|ally_build|mac_job)\.py\b(?!['\"]?\s+(--list|--help|-h)\b)")
-RUNS = re.compile(r"(^|[;&|(\n]|\$\()\s*(\w+=\S*\s+)*((env|timeout|nice|uv|python3?|exec|time)\s+([\w./~$={}\"-]+\s+)*)?"
-                  r"[\w./~$={}\"-]*(build_turn|on_ally|ally_build|mac_job)\.py")
+QUEUES = {"build_turn.py", "on_ally.py", "ally_build.py", "mac_job.py"}
+ASKS_ONLY = {"--list", "--help", "-h", "--remove", "list", "log", "submit", "cancel"}
+# Words before a queue's script in the command that starts it.
+STARTERS = re.compile(r"(python3?|uv|run|-.*|.*/python3?)$")
+
+
+def queued(command):
+    """Whether a simple command of the shell text starts a job through a build queue."""
+    for words, _ in commands(command):
+        words = without_prefix(words)
+        while words and STARTERS.match(words[0]):
+            words = words[1:]
+        if words and os.path.basename(words[0]) in QUEUES and not ASKS_ONLY & set(words[1:2]):
+            return True
+    return False
 
 
 def reason(event):
@@ -24,7 +39,7 @@ def reason(event):
     command = str(call.get("command") or "")
     if (call.get("timeout") or 0) > LONGEST_MS:
         return "the call may take more than two minutes"
-    if RUNS.search(command) and QUEUED.search(command):
+    if queued(command):
         return "the call waits in a build queue"
     return None
 
