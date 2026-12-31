@@ -145,10 +145,15 @@ private copy.
 
 Every port shows button pictures drawn by people, from freely licensed packs, by default (user, 2026-12-31):
 
-- **Default:** Kenney's Input Prompts (CC0), the sets `kenney-xbox`, `kenney-playstation` and `kenney-keyboard` of `port-assets`.
+- **Default:** Kenney's Input Prompts (CC0), the sets `kenney-xbox`, `kenney-playstation`, `kenney-nintendo`,
+  `kenney-steamdeck` and `kenney-keyboard` of `port-assets`.
 - **More packs** may be added as further choices. Each comes in as a set of its own in `port-assets`, unchanged, with its licence
-  file, author and source: CC0 first (Xelu's Controller & Keyboard Prompts is one to look at), then licences that allow
-  use, change and redistribution with credit. No noncommercial, no-derivatives, unlicensed or AI-made pack, and none of unknown origin.
+  file, author and source: CC0 first, then licences that allow
+  use, change and redistribution with credit. No noncommercial, no-derivatives or unlicensed pack, no AI-made pack by someone
+  else, and none of unknown origin; the ports' own "Outlined" sets are the user's and stay.
+  The second choice is "Zacksly" (`zacksly-xbox`, `zacksly-playstation`, `zacksly-nintendo`, CC BY 3.0): its credit line, in
+  `port-assets`' README, is required wherever it ships; keys and the Steam Deck come from Kenney's.
+  `port-assets`' `docs/project-state.md` lists the packs already turned down.
   Read the licence at the author's own page, not at a mirror.
 - **The setting** "Button art" in the port's options names each choice by its author ("Kenney") and acts at once. The sets made
   for the ports stay as the choice "Outlined", never the default for players; the user's own copies are set to it.
