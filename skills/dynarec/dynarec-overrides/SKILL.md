@@ -11,6 +11,9 @@ description: >-
 A native override deliberately transfers ownership of behavior at a known guest entry address to
 maintained host code. It is runtime dispatch policy, independent of block compilation.
 
+An override made to change the game replaces the function that owns the behaviour; it does not run
+after the game to correct it (`game-port-structure`, Changing a part of the game).
+
 ## Runtime registration
 
 Register overrides in one address-keyed table consulted before ordinary translation dispatch. Make

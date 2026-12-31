@@ -28,6 +28,19 @@ by feature: what it covers, platforms, rendering, presentation, menus, input, li
 comes from reading its source (through `gh api`, never cloning and building), not from its README
 or a tracker. Record the comparison in the title's `docs/prior-art.md`.
 
+## Changing a part of the game
+
+A part of the game that is to look or behave differently is rewritten, not patched (user, 2026-12-31).
+Native code replaces the function or screen that owns it, and from then on owns its state, layout
+and drawing. The game's version is not left running while something corrects its result.
+
+- A fix that has to undo what the game does every frame (a position it keeps resetting, a value
+  written back after its update) sits outside the owner: find the function that writes it and
+  replace that one.
+- "The game keeps resetting it" is never a reason a change cannot be made. The port controls the game.
+- Rewrite the smallest owner that covers the change; the rest of the game stays as it is.
+- An outside patch come across in the area being changed is replaced the same way and deleted.
+
 ## Required workflow
 
 1. Read the target project's `AGENTS.md`, codemap, and existing subsystem tree.
