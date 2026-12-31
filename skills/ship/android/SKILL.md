@@ -42,6 +42,9 @@ description: Android rules for any product, whatever the engine (native SDL, God
     it makes, so it keeps the whole state as an emulator's save state does: stopped at a safe point, with files, pictures and
     sounds written as what is needed to make them again. "The nearest place" is a stopgap, taken only after a try has shown
     which part cannot be brought back, and that part is named to the user.
+  - It is the same feature as openSU's Suspend game (user, 2026-12-31): one owner in the port writes and reads the state, and
+    both use it. openSU asks through `suspend` and `resume` of its SDK (`sdk/port/README.md`, item 8), Android's leave calls the
+    same owner. Never a second state format or a second way back in.
   - Android gives no notice of the kill. What is small is on disk before the call that reports the leave returns
     (`SDL_EVENT_WILL_ENTER_BACKGROUND`, seen by the event watch). A large state is made small first (only pages that changed,
     nothing that can be read from the game's files again, compressed), and the rest is written right after leaving, under a
