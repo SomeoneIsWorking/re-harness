@@ -274,6 +274,9 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
     agent to the user.
   - An issue is a reported problem: record it in the project's records, then work it as in "How to
     work a problem" on HEAD. "Does not reproduce" is reported with the run that shows it.
+    What the report says fails is what gets tested: mods or other published files it names are fetched from where they are
+    published, as data, and tried before the answer. A stand-in made here is no proof, and the test is never handed back to
+    the player (user, 2027-01-01).
   - A pull request's whole diff is read before anything from it is built or run, including
     submodule and dependency pins, build files, workflows and binaries. A diff too large or
     convoluted to read line by line, or that touches those, is flagged to the user, who decides.
