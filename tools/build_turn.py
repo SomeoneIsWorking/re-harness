@@ -12,7 +12,7 @@
 Several jobs run at once. One starts when the cores it wants were idle over the last seconds, whoever uses the others;
 after a minute of waiting one idle core is enough. Its memory (--memory, by default 500 MB per job) has to be free too,
 beside what the running jobs may still take: in a job's first minute the rest of what it declared, later half of what it
-uses again, and always enough for one of them to reach all it declared. Nothing starts while programs stall for memory.
+uses again, and in all enough for any one of them to reach all it declared. Nothing starts while programs stall for memory.
 When no other job runs, or after ten minutes of waiting, the machine's reserve is enough. A job that does not fit lets a later one that does go first. Among those that fit,
 projects alternate: the one whose last turn is oldest goes next, its own jobs in the order they came. An
 --alone job that has waited a minute lets no later job in before it for five minutes, then lets them in for ten, and so
@@ -182,10 +182,10 @@ def _memory_fits(job: Job, running: list[Job], machine: Machine, now: float) -> 
 
 def _growth(running: list[Job], ramping: list[Job]) -> float:
     """The memory in MB that `running` may still take, of which `ramping` have only begun."""
-    settled = [job for job in running if job not in ramping]
-    likely = sum(job.growth_mb(min(job.memory_mb, job.used_mb * MEMORY_GROWTH)) for job in settled)
-    one_at_most = max((job.growth_mb(job.memory_mb) for job in settled), default=0)
-    return sum(job.growth_mb(job.memory_mb) for job in ramping) + max(likely, one_at_most)
+    at_most = [job.growth_mb(job.memory_mb) for job in running]
+    likely = [most if job in ramping else job.growth_mb(min(job.memory_mb, job.used_mb * MEMORY_GROWTH))
+              for job, most in zip(running, at_most, strict=True)]
+    return max(sum(likely), *at_most)
 
 
 def _cores_fit(job: Job, running: list[Job], machine: Machine, now: float) -> bool:
