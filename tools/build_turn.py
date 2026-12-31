@@ -11,8 +11,9 @@
 
 Several jobs run at once. One starts when the cores it wants were idle over the last seconds, whoever uses the others;
 after a minute of waiting one idle core is enough. Its memory (--memory, by default 500 MB per job) has to be free too,
-beside what the running jobs declared, and nothing starts while programs stall for memory. When no other job runs, or
-after ten minutes of waiting, the machine's reserve is enough. A job that does not fit lets a later one that does go first. Among those that fit,
+beside what the running jobs may still take: in a job's first minute the rest of what it declared, later half of what it
+uses again, and always enough for one of them to reach all it declared. Nothing starts while programs stall for memory.
+When no other job runs, or after ten minutes of waiting, the machine's reserve is enough. A job that does not fit lets a later one that does go first. Among those that fit,
 projects alternate: the one whose last turn is oldest goes next, its own jobs in the order they came. An
 --alone job that has waited a minute lets no later job in before it for five minutes, then lets them in for ten, and so
 on, so one long or hung job cannot stop the whole queue. No other job holds one back. Three games run at a time
@@ -33,6 +34,11 @@ OMP_THREAD_LIMIT (`nproc`, OpenMP); a lower number the caller set stays. A -j in
 them on: `podman run --env CMAKE_BUILD_PARALLEL_LEVEL`, and `podman build --build-arg` with an ARG. `--list` says "OVER"
 beside a job with clearly more processes at work than it declared.
 
+For a program that waits in the queues of several machines: --list --json gives the list as JSON, with a project also
+whether such a job could start now ("starts") or else what keeps it waiting ("obstacle"). --confirm prints "turn" when the
+job may start and starts it, saying "started", once "go" comes on stdin; without an answer the turn is given up, status 75.
+The end of stdin ends the job with all its processes, waiting or running. --waited SECONDS counts time waited elsewhere.
+
 A turn asked for inside a turn runs at once, as part of it. Only heat and "hold_pauses" pause a job (SIGSTOP to all its processes, in
 containers too) and nothing is killed, so a hung job keeps what it declared: start one that may hang under
 `timeout 30m`. A job left paused by a killed queue process goes on with SIGCONT. The exit status is the
@@ -44,6 +50,7 @@ import json
 import math
 import os
 import re
+import select
 import signal
 import subprocess
 import sys
@@ -51,7 +58,7 @@ import time
 from collections import deque
 from collections.abc import Mapping
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import TextIO
 
@@ -75,6 +82,10 @@ MEMORY_PATIENCE_S = 600
 RAMP_S = 20
 # Memory grows for longer: links come last.
 MEMORY_RAMP_S = 60
+# After that it is expected to stay below this many times what it uses.
+MEMORY_GROWTH = 1.5
+# All waiters share one measurement of the running jobs' memory for this long.
+MEMORY_CHECK_S = 5
 # Idle cores are measured over this time, so a pause between two compiles is not idleness.
 WINDOW_S = 10
 MIN_WINDOW_S = 3
@@ -88,6 +99,10 @@ SMART_BAD = 0b1010
 # Where build programs read how many jobs to run.
 JOB_VARIABLES = ("CMAKE_BUILD_PARALLEL_LEVEL", "CARGO_BUILD_JOBS", "OMP_THREAD_LIMIT")
 SAMPLE_S = 0.25
+CALLER_CHECK_S = 1
+CALLER_PATIENCE_S = 20
+END_PATIENCE_S = 5
+UNIT_KB = {"": 1 / 1024, "KiB": 1, "MiB": 1024}
 JOBS_OPTION = re.compile(r"(?:-j|--jobs|--parallel)(?:=?(\d+))?")
 
 
@@ -101,6 +116,13 @@ class Job:
     asked: float
     started: float = 0.0
     alone: bool = False
+    # Measured, swap included; never written to the job's file.
+    used_mb: int = 0
+    swapped_mb: int = 0
+
+    def growth_mb(self, most: float) -> float:
+        """The memory it takes on its way to using `most` MB. What was swapped out may come back."""
+        return max(most, self.used_mb) - self.used_mb + self.swapped_mb
 
     @property
     def plays(self) -> bool:
@@ -127,7 +149,6 @@ class Machine:
     limits: Limits
     cores: int
     idle_cores: float
-    total_mb: int
     available_mb: int
     memory_stall: float
     drive_c: float = 0.0
@@ -153,12 +174,18 @@ def _memory_fits(job: Job, running: list[Job], machine: Machine, now: float) -> 
         return False
     if not running:
         return True
-    promised = sum(other.memory_mb for other in running if now - other.started < MEMORY_RAMP_S)
-    if now - job.asked >= MEMORY_PATIENCE_S and not promised:
+    ramping = [other for other in running if now - other.started < MEMORY_RAMP_S]
+    if now - job.asked >= MEMORY_PATIENCE_S and not ramping:
         return True
-    declared = sum(other.memory_mb for other in running)
-    return (machine.available_mb >= free + promised + job.memory_mb
-            and machine.total_mb >= free + declared + job.memory_mb)
+    return machine.available_mb >= free + _growth(running, ramping) + job.memory_mb
+
+
+def _growth(running: list[Job], ramping: list[Job]) -> float:
+    """The memory in MB that `running` may still take, of which `ramping` have only begun."""
+    settled = [job for job in running if job not in ramping]
+    likely = sum(job.growth_mb(min(job.memory_mb, job.used_mb * MEMORY_GROWTH)) for job in settled)
+    one_at_most = max((job.growth_mb(job.memory_mb) for job in settled), default=0)
+    return sum(job.growth_mb(job.memory_mb) for job in ramping) + max(likely, one_at_most)
 
 
 def _cores_fit(job: Job, running: list[Job], machine: Machine, now: float) -> bool:
@@ -227,7 +254,7 @@ def machine_now(limits: Limits, idle_cores: float) -> Machine:
         stall = re.search(r"some avg10=([\d.]+)", Path("/proc/pressure/memory").read_text())
     except OSError:  # a kernel without pressure accounting
         stall = None
-    return Machine(limits, os.cpu_count() or 1, idle_cores, memory["MemTotal"], memory["MemAvailable"],
+    return Machine(limits, os.cpu_count() or 1, idle_cores, memory["MemAvailable"],
                    float(stall[1]) if stall else 0.0, drive_heat())
 
 
@@ -250,6 +277,7 @@ class ProcessTable:
     """The processes there are now, and which belong to a job: those that carry its mark and their descendants."""
 
     def __init__(self, root: Path = Path("/proc")):
+        self._root = root
         self._children: dict[int, list[int]] = {}
         self._marked: dict[bytes, list[int]] = {}
         self._working: set[int] = set()
@@ -280,6 +308,34 @@ class ProcessTable:
     def working(self, mark: str) -> int:
         return len(self.of(mark) & self._working)
 
+    def memory_mb(self, mark: str) -> tuple[int, int]:
+        """What the job uses, and how much of it is swapped out. Pages that processes share count once."""
+        resident = swapped = 0.0
+        clients: set[str] = set()
+        for process in self.of(mark):
+            try:
+                sizes = dict(re.findall(r"^(Pss|SwapPss):\s+(\d+)", (self._root / str(process) / "smaps_rollup").read_text(), re.M))
+                resident += int(sizes.get("Pss", 0)) + self._graphics_kb(process, clients)
+                swapped += int(sizes.get("SwapPss", 0))
+            except OSError:  # gone, or another user's
+                continue
+        return round((resident + swapped) / 1024), round(swapped / 1024)
+
+    def _graphics_kb(self, process: int, clients: set[str]) -> float:
+        """The main memory its graphics card uses for it, which is in no process's own numbers. `clients` were counted."""
+        found = 0.0
+        for file in (self._root / str(process) / "fdinfo").iterdir():
+            try:
+                text = file.read_text()
+            except OSError:  # closed meanwhile
+                continue
+            client = re.search(r"^drm-client-id:\s+(\d+)", text, re.M)
+            size = re.search(r"^drm-resident-gtt:\s+(\d+) ?(\w*)", text, re.M)
+            if client and size and client[1] not in clients:
+                clients.add(client[1])
+                found += int(size[1]) * UNIT_KB[size[2]]
+        return found
+
 
 class Processes:
     """One job's processes, all of them."""
@@ -297,6 +353,14 @@ class Processes:
 
     def go_on(self) -> None:
         self._signal(self._find(), signal.SIGCONT)
+
+    def end(self) -> None:
+        for number in (signal.SIGTERM, signal.SIGKILL):
+            until = time.monotonic() + END_PATIENCE_S
+            while (found := self._find()) and time.monotonic() < until:
+                self._signal(found, number)
+                self._signal(found, signal.SIGCONT)
+                time.sleep(SAMPLE_S)
 
     def _find(self) -> set[int]:
         return ProcessTable(self._root).of(self._mark)
@@ -340,6 +404,31 @@ class Pauses:
             self._paused = False
 
 
+class Caller:
+    """The program at the other end of stdin and stdout with --confirm."""
+
+    def __init__(self, asks: int = 0):
+        self._asks = asks
+
+    def gone(self) -> bool:
+        return self._word(0) == b""
+
+    def agrees(self) -> bool:
+        """Whether the job is to start here, now that it may."""
+        try:
+            print("turn", flush=True)
+            if (self._word(CALLER_PATIENCE_S) or b"").strip() != b"go":
+                return False
+            print("started", flush=True)
+        except BrokenPipeError:
+            return False
+        return True
+
+    def _word(self, seconds: float) -> bytes | None:
+        """What it says within `seconds`: None for nothing, b"" once it is gone."""
+        return os.read(self._asks, 64) if select.select([self._asks], [], [], seconds)[0] else None
+
+
 def with_jobs(environment: Mapping[str, str], jobs: int) -> dict[str, str]:
     """`environment` with the variables that tell build programs to run `jobs` jobs, or the lower number it has."""
     result = dict(environment)
@@ -349,25 +438,33 @@ def with_jobs(environment: Mapping[str, str], jobs: int) -> dict[str, str]:
     return result
 
 
-def run_pausing(command: list[str], file: int, mark: str, job: Job, limits: Limits) -> int:
-    """Runs `command`, which inherits `file`, and gives its return code."""
-    pauses = Pauses(limits, Processes(mark))
+def run_pausing(command: list[str], file: int, mark: str, job: Job, limits: Limits, caller: Caller | None) -> int:
+    """Runs `command`, which inherits `file`, and gives its return code. With a caller it ends when that is gone."""
+    processes = Processes(mark)
+    pauses = Pauses(limits, processes)
 
     def leave(number: int, _frame) -> None:
         pauses.end()
+        if caller:
+            processes.end()
         signal.signal(number, signal.SIG_DFL)
         signal.raise_signal(number)
 
     for number in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(number, leave)
     environment = {**with_jobs(os.environ, job.jobs), INSIDE: job.project, MARK: mark}
-    with subprocess.Popen(command, pass_fds=(file,), env=environment) as process:
+    check_s = CALLER_CHECK_S if caller else HEAT_CHECK_S if pauses.possible else None
+    with subprocess.Popen(command, pass_fds=(file,), env=environment, stdin=subprocess.DEVNULL if caller else None) as process:
         try:
             while True:
                 try:
-                    return process.wait(HEAT_CHECK_S if pauses.possible else None)
+                    return process.wait(check_s)
                 except subprocess.TimeoutExpired:
-                    pauses.follow(drive_heat())
+                    if caller and caller.gone():
+                        pauses.end()
+                        processes.end()
+                    elif pauses.possible:
+                        pauses.follow(drive_heat())
         except BaseException:
             process.kill()
             raise
@@ -443,10 +540,23 @@ class Turns:
                 pass
         return found
 
+    def running(self) -> list[Job]:
+        """The running jobs with the memory they use. To be called while deciding."""
+        started = self.read("running")
+        shared = self._folder / "memory.json"
+        if not started:
+            return []
+        if not shared.is_file() or not 0 <= time.time() - shared.stat().st_mtime < MEMORY_CHECK_S:
+            table = ProcessTable()
+            draft = shared.with_suffix(".draft")
+            draft.write_text(json.dumps({path.stem: table.memory_mb(path.stem) for path in started}))
+            draft.rename(shared)
+        return [measured(job, json.loads(shared.read_text()).get(path.stem, (0, 0))) for path, job in started.items()]
+
     def last_turns(self) -> dict[str, float]:
         return {path.stem: path.stat().st_mtime for path in self._folder.glob("*.last")}
 
-    def run(self, job: Job, command: list[str], patience: float | None) -> int:
+    def run(self, job: Job, command: list[str], patience: float | None, caller: Caller | None) -> int:
         path = self._folder / f"{time.time_ns()}-{os.getpid()}.waiting"
         # Locked under another name first, so no one takes it for a dead job's.
         draft = path.with_suffix(".draft")
@@ -455,13 +565,16 @@ class Turns:
             self._write(mine, job)
             draft.rename(path)
             try:
-                running = self._wait(path, mine, job, patience)
+                running = self._wait(path, mine, job, patience, caller)
                 if running is None:
-                    print(f"[build-turn] no turn within {patience:g} s", file=sys.stderr)
                     return GAVE_UP
                 path = running
+                if caller:
+                    if not caller.agrees():
+                        return GAVE_UP
+                    self._note_turn(job)
                 # The command holds the lock too, so it still counts when this process is killed.
-                code = run_pausing(command, mine.fileno(), path.stem, job, self.limits())
+                code = run_pausing(command, mine.fileno(), path.stem, job, self.limits(), caller)
             finally:
                 path.unlink(missing_ok=True)
         return code if code >= 0 else 128 - code
@@ -469,51 +582,64 @@ class Turns:
     @staticmethod
     def _write(file, job: Job) -> None:
         file.seek(0)
-        # A waiter started before `alone` existed can still read a job without it.
-        file.write(json.dumps({name: value for name, value in asdict(job).items() if name != "alone" or value}))
+        # Queue processes older than a field can still read a job without it.
+        file.write(json.dumps({name: value for name, value in asdict(job).items() if value != getattr(Job, name, None)}))
         file.truncate()
         file.flush()
 
-    def _wait(self, path: Path, mine, job: Job, patience: float | None) -> Path | None:
-        """The job's file once it may run."""
+    def _note_turn(self, job: Job) -> None:
+        (self._folder / f"{job.project}.last").touch()
+
+    def _wait(self, path: Path, mine, job: Job, patience: float | None, caller: Caller | None) -> Path | None:
+        """The job's file once it may run, None when it is not to run any more."""
         limits = self.limits()
         meter, held, warned = CpuMeter(), Hold(limits.hold), SmartWarning(limits.smart)
         while True:
             time.sleep(1)
+            if caller and caller.gone():
+                return None
             idle = meter.idle_cores()
             if idle is not None and not held() and not warned():
                 with self.deciding():
                     waiting = self.read("waiting")
-                    chosen = next_job(list(waiting.values()), list(self.read("running").values()), self.last_turns(),
+                    chosen = next_job(list(waiting.values()), self.running(), self.last_turns(),
                                       machine_now(limits, idle), time.time())
                     if chosen is not None and waiting.get(path) == chosen:
                         self._write(mine, replace(job, started=time.time()))
-                        (self._folder / f"{job.project}.last").touch()
+                        if not caller:  # with one, once it agrees: it may have a turn elsewhere
+                            self._note_turn(job)
                         return path.rename(path.with_suffix(".running"))
             if patience is not None and time.time() - job.asked >= patience:
+                print(f"[build-turn] no turn within {patience:g} s", file=sys.stderr)
                 return None
 
-    def show(self) -> None:
+    def survey(self, asked: Job | None = None) -> "Survey":
         limits, meter = self.limits(), CpuMeter()
         tables = []
         until = time.monotonic() + MIN_WINDOW_S
         while time.monotonic() < until:
             tables.append(ProcessTable())
             time.sleep(SAMPLE_S)
-        machine, now = machine_now(limits, meter.idle_cores() or 0.0), time.time()
+        machine = machine_now(limits, meter.idle_cores() or 0.0)
+        started = self.read("running")
+        running = [measured(job, tables[-1].memory_mb(path.stem)) for path, job in started.items()]
+        working = [sum(table.working(path.stem) for table in tables) / len(tables) for path in started]
+        return Survey(machine, Hold(limits.hold)(), SmartWarning(limits.smart)(), running, working,
+                      list(self.read("waiting").values()), self.last_turns(), asked)
+
+    def show(self) -> None:
+        now = self.survey()
+        machine, limits = now.machine, now.machine.limits
         print(f"{machine.idle_cores:.1f} of {machine.cores} cores idle, jobs may use {limits.cores}; "
               f"{machine.available_mb} MB available, {limits.free_mb} stay free; "
               f"memory stalls {machine.memory_stall:.0f}%{self._drive(machine)}"
-              f"{'; on hold' if Hold(limits.hold)() else ''}{'; SMART warning' if SmartWarning(limits.smart)() else ''}")
+              f"{'; on hold' if now.held else ''}{'; SMART warning' if now.warned else ''}")
         self.warn_of_disk("", sys.stdout)
-        started = self.read("running")
-        for path, job in started.items():
-            working = sum(table.working(path.stem) for table in tables) / len(tables)
-            print(f"runs    {self._summary(job)}{over(job.jobs, working)}  {int(now - job.started)} s  {job.command}")
-        running = list(started.values())
-        for job in in_order(list(self.read("waiting").values()), self.last_turns()):
-            print(f"waits   {self._summary(job)}  {int(now - job.asked)} s for {obstacle(job, running, machine, now)}  "
+        for job, working in zip(now.running, now.working, strict=True):
+            print(f"runs    {self._summary(job)}, uses {job.used_mb}{over(job.jobs, working)}  {int(now.at - job.started)} s  "
                   f"{job.command}")
+        for job in in_order(now.waiting, now.last_turns):
+            print(f"waits   {self._summary(job)}  {int(now.at - job.asked)} s for {now.obstacle(job)}  {job.command}")
 
     def warn_of_disk(self, project: str, out: TextIO) -> None:
         for line in disk_use.low_space(project, self.limits().free_disk_gb):
@@ -530,6 +656,51 @@ class Turns:
     @staticmethod
     def _summary(job: Job) -> str:
         return f"{job.project}  -j{job.jobs} {job.memory_mb} MB{' alone' if job.alone else ''}"
+
+
+@dataclass(frozen=True)
+class Survey:
+    """A machine and its queue as they are, seen by a job that is `asked` about."""
+
+    machine: Machine
+    held: bool
+    warned: bool
+    running: list[Job]
+    working: list[float]
+    waiting: list[Job]
+    last_turns: dict[str, float]
+    asked: Job | None
+    at: float = field(default_factory=time.time)
+
+    def obstacle(self, job: Job) -> str:
+        if self.held or self.warned:
+            return "the machine's hold to end" if self.held else "a drive without a SMART warning"
+        return obstacle(job, self.running, self.machine, self.at)
+
+    def starts(self, job: Job) -> bool:
+        return not self.held and not self.warned and job is next_job(
+            [*self.waiting, job], self.running, self.last_turns, self.machine, self.at)
+
+    def as_json(self) -> str:
+        def listed(job: Job, since: float, **more) -> dict:
+            return {"project": job.project, "command": job.command, "jobs": job.jobs, "memory_mb": job.memory_mb,
+                    "seconds": int(self.at - since), **more}
+
+        machine = self.machine
+        state = {
+            "held": self.held, "cores": machine.cores, "idle_cores": round(machine.idle_cores, 1),
+            "available_mb": machine.available_mb, "free_mb": machine.limits.free_mb, "memory_stall": machine.memory_stall,
+            "running": [listed(job, job.started, used_mb=job.used_mb) for job in self.running],
+            "waiting": [listed(job, job.asked, obstacle=self.obstacle(job)) for job in in_order(self.waiting, self.last_turns)],
+        }
+        if self.asked:
+            starts = self.starts(self.asked)
+            state |= {"starts": starts, "obstacle": "" if starts else self.obstacle(self.asked)}
+        return json.dumps(state)
+
+
+def measured(job: Job, memory: tuple[int, int]) -> Job:
+    return replace(job, used_mb=memory[0], swapped_mb=memory[1])
 
 
 def over(jobs: int, working: float) -> str:
@@ -553,6 +724,10 @@ def project_name(text: str) -> str:
     return text
 
 
+def project_of(checkout: Path) -> str:
+    return re.sub(r"[^A-Za-z0-9_-]", "-", checkout.name) or "tools"
+
+
 def own_turn(jobs: int, memory: int, command: list[str]) -> int | None:
     """For a tool that is heavy itself: runs `command`, the tool called again, as a turn and gives its exit status.
 
@@ -560,7 +735,7 @@ def own_turn(jobs: int, memory: int, command: list[str]) -> int | None:
     if os.environ.get(INSIDE):
         return None
     asked = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False).stdout.strip()
-    project = re.sub(r"[^A-Za-z0-9_-]", "-", Path(asked or Path.cwd()).name) or "tools"
+    project = project_of(Path(asked or Path.cwd()))
     turn = [sys.executable, str(Path(__file__).resolve()), "--jobs", str(jobs), "--memory", str(memory), project]
     return subprocess.run([*turn, *command], check=False).returncode
 
@@ -568,31 +743,39 @@ def own_turn(jobs: int, memory: int, command: list[str]) -> int | None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--list", action="store_true", help="show the jobs and exit")
+    parser.add_argument("--json", action="store_true", help="with --list: as JSON")
     parser.add_argument("--jobs", type=int, help="cores the command uses (default: the -j it names)")
     parser.add_argument("--memory", type=int, metavar="MB", help=f"memory it needs (default: {MB_PER_JOB} per job)")
     parser.add_argument("--first", action="store_true", help="go before the project's own waiting jobs")
     parser.add_argument("--alone", action="store_true", help="run with no other job of the queue beside it")
     parser.add_argument("--game", action="store_true", help="the command runs a game: only a few do at a time")
     parser.add_argument("--wait", type=float, metavar="SECONDS", help="give up when no turn came in this time")
+    parser.add_argument("--confirm", action="store_true", help="ask on stdout and stdin before the job starts")
+    parser.add_argument("--waited", type=float, default=0, metavar="SECONDS", help="time it waited elsewhere already")
     parser.add_argument("project", nargs="?", type=project_name)
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     turns = Turns(Path.home() / "agents" / ".build-turns")
-    if args.list:
+    if args.list and not args.json:
         turns.show()
         return 0
-    if not args.project or not args.command:
+    if not args.list and not (args.project and args.command):
         parser.error("a project and a command are needed")
     jobs = args.jobs or jobs_named(args.command)
-    if not jobs:
+    if not jobs and args.project:
         parser.error("the command names no -j; say how many cores it uses with --jobs")
+    job = None
+    if args.project:
+        memory = args.memory if args.memory is not None else jobs * MB_PER_JOB
+        shown = (GAME if args.game else "") + " ".join(args.command)[:200]
+        job = Job(args.project, shown, jobs, memory, args.first, time.time() - args.waited, alone=args.alone)
+    if args.list:
+        print(turns.survey(job).as_json())
+        return 0
     if os.environ.get(INSIDE):
         return subprocess.run(args.command, env=with_jobs(os.environ, jobs), check=False).returncode
-    memory = args.memory if args.memory is not None else jobs * MB_PER_JOB
-    shown = (GAME if args.game else "") + " ".join(args.command)[:200]
-    job = Job(args.project, shown, jobs, memory, args.first, time.time(), alone=args.alone)
     turns.warn_of_disk(args.project, sys.stderr)
-    return turns.run(job, args.command, args.wait)
+    return turns.run(job, args.command, args.wait, Caller() if args.confirm else None)
 
 
 if __name__ == "__main__":

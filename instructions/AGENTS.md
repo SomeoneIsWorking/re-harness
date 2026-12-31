@@ -344,6 +344,9 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 
 ## Machines and other agents
 
+- Every build, test, lint or game run starts through `anywhere.py` of the user-records repo (`--help`), which takes the
+  machine that is free; `--here-only WHY` for what needs this one. A job that waits for memory or cores is no report to
+  the user or the coordinator (user, 2026-12-31).
 - Anything an agent is not working on can be closed: leftover processes on this machine as well as
   agents' own.
 - Wait for something (a process, a log line, a file, a restart) with a polling loop that checks

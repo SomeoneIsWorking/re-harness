@@ -15,7 +15,7 @@ import sys
 from rm_hook import commands, without_prefix
 
 LONGEST_MS = 120_000
-QUEUES = {"build_turn.py", "on_ally.py", "ally_build.py", "mac_job.py"}
+QUEUES = {"anywhere.py", "build_turn.py", "on_ally.py", "ally_build.py", "mac_job.py"}
 ASKS_ONLY = {"--list", "--help", "-h", "--remove", "list", "log", "submit", "cancel"}
 # Words before a queue's script in the command that starts it.
 STARTERS = re.compile(r"(python3?|uv|run|-.*|.*/python3?)$")

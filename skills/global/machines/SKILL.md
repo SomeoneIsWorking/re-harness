@@ -29,9 +29,9 @@ description: "This machine and the user's other devices: game files, desktop sho
   (`~/.local`, any of the user's devices) is reinstalled through its own install step
   after every change it ships lands on `main`. A running copy is left for the user to restart, and
   the report says it needs one.
-- A heavy build or run that shares a machine with other agents goes through
-  `build_turn.py <project> <command>`, which starts it as soon as the cores and memory it declares are free (`--list`
-  shows who runs and waits). Never hold one lock for a whole machine: no build waits while cores are idle.
+- A heavy build or run goes through the user-records repo's `anywhere.py`, which waits in the queue of each machine that can
+  take it and runs it on the first that has room. A queue is `build_turn.py <project> <command>`: it starts a job as soon
+  as its cores and memory are free beside what the running jobs really use (`--list` shows who runs and waits). Never hold one lock for a whole machine: no build waits while cores are idle.
   It hands the command its number of jobs as `CMAKE_BUILD_PARALLEL_LEVEL`, `CARGO_BUILD_JOBS` and `OMP_THREAD_LIMIT`
   (`nproc`). A build tool honours that number instead of naming every core, and passes it into any container it starts
   (`podman run --env CMAKE_BUILD_PARALLEL_LEVEL`). Plain `ninja` ignores it: use `cmake --build` or give `-j`.
