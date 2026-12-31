@@ -151,6 +151,8 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 - Generic art (button and key prompts, device icons, HUD frames) comes from the shared
   `port-assets` repo: search its manifests before drawing any, and improve its set instead of
   drawing a second one in a project (`game-port-structure`).
+  Button pictures come from Kenney's or another freely licensed pack drawn by people, by default
+  (`game-port-structure`, Button pictures).
 - Weak hardware is met by removing needless work; new work is cheap when it lands, and how its
   cost is measured and counted follows `perf-units`.
 ### C++
