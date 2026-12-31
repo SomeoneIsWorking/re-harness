@@ -69,7 +69,7 @@ processes or way to start a program outside the sandbox. A job's files are delet
 caches stay per kind and are dropped above 2 GB.
 
 The worker runs from its installed copy, so a push here changes nothing on the Mac until `tools/mac_jobs/install.py` is
-run there. A change to `job.sb` is proven by trying what it should refuse, in the sandbox, before it is installed.
+run there. It lets a running job finish and starts none meanwhile (`~/mac-jobs/pause`). A change to `job.sb` is proven by trying what it should refuse, in the sandbox, before it is installed.
 
 The projects a check runs for are `CHECK_PROJECTS` in `spec.py`; private ones are in `~/mac-jobs/private-projects` on the Mac
 alone, since this repository is public. The user's Mac session adds another of the user's own

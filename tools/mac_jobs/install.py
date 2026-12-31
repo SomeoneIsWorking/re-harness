@@ -1,5 +1,6 @@
 """Installs or updates the worker on the Mac: a copy of these modules, the uv jobs use, and the launchd agent.
 
+A running job is let finish first; no new one starts meanwhile.
 The worker runs from the copy, so a push to this repository changes nothing on the Mac until this is run there.
 """
 
@@ -14,8 +15,15 @@ import sys
 import time
 from pathlib import Path
 
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from mac_jobs.worker import PAUSE
+
 LABEL = "local.mac-jobs"
 EXIT_SECONDS = 60
+JOB_SECONDS = 3 * 3600
+# Longer than the worker takes from its look at the pause file to a job's folder.
+QUIET_SECONDS = 15
 ROOT = Path.home() / "mac-jobs"
 AGENT = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
 HERE = Path(__file__).resolve().parent
@@ -36,6 +44,19 @@ def ended(service: str) -> bool:
     return True
 
 
+def job_ended(work: Path) -> bool:
+    """Whether no job has had a folder there for a while; False when one is still running after the longest a job may take."""
+    end = time.monotonic() + JOB_SECONDS
+    quiet = time.monotonic()
+    while time.monotonic() - quiet < QUIET_SECONDS:
+        if (work / "job").exists():
+            quiet = time.monotonic()
+            if quiet > end:
+                return False
+        time.sleep(1)
+    return True
+
+
 def put_hidden(folder: Path) -> None:
     """`hidden` (hidden/hidden.py), on a job's PATH, and the library it loads."""
     subprocess.run(["/usr/bin/xcrun", "clang", "-dynamiclib", "-fobjc-arc", "-Wall", "-Werror", "-O1", "-arch", "arm64", "-arch",
@@ -45,24 +66,25 @@ def put_hidden(folder: Path) -> None:
     (folder / "hidden").chmod(0o755)
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--uninstall", action="store_true", help="stop the worker and remove its launchd agent")
-    arguments = parser.parse_args()
-    if sys.platform != "darwin":
-        parser.error("this runs on the Mac")
+def change(uninstall: bool) -> int:
     domain = f"gui/{os.getuid()}"
+    if launchctl("print", f"{domain}/{LABEL}") == 0:
+        (ROOT / PAUSE).touch()
+        if not job_ended(ROOT / "work"):
+            print("a job is still running after three hours; nothing was changed", file=sys.stderr)
+            return 1
     launchctl("bootout", f"{domain}/{LABEL}")
     if not ended(f"{domain}/{LABEL}"):
         print(f"{LABEL} is still running {EXIT_SECONDS + 10} s after it was told to stop", file=sys.stderr)
         return 1
-    if arguments.uninstall:
+    if uninstall:
         AGENT.unlink(missing_ok=True)
         print(f"removed {LABEL}; its files are still in {ROOT}")
         return 0
     uv = shutil.which("uv")
     if uv is None:
-        parser.error("uv is missing: brew install uv")
+        print("uv is missing: brew install uv", file=sys.stderr)
+        return 1
     for folder in (ROOT / "bin", ROOT / "logs", ROOT / "work"):
         folder.mkdir(parents=True, exist_ok=True)
     shutil.copy2(uv, ROOT / "bin" / "uv")
@@ -80,6 +102,18 @@ def main() -> int:
         return 1
     print(f"{LABEL} runs from {ROOT}, log {log}")
     return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--uninstall", action="store_true", help="stop the worker and remove its launchd agent")
+    arguments = parser.parse_args()
+    if sys.platform != "darwin":
+        parser.error("this runs on the Mac")
+    try:
+        return change(arguments.uninstall)
+    finally:
+        (ROOT / PAUSE).unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

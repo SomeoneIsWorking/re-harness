@@ -24,6 +24,7 @@ REPORT_S = 30
 CACHE = 2 * GB
 REFUSED = 97
 BROKEN = 98
+PAUSE = "pause"  # while this file is in the root, no job starts: install.py waits behind it for the running one
 
 
 class Log:
@@ -78,7 +79,7 @@ class Worker:
         while True:
             waiting = self._queue.waiting()
             condition = Condition.read(self._root)
-            reason = condition.holds()
+            reason = "an update waits to be installed" if (self._root / PAUSE).exists() else condition.holds()
             self._tell({"state": f"holding: {reason}" if reason else "ready", "waiting": len(waiting),
                         "free_gb": round(condition.free / GB, 1)})
             if reason or not waiting or not self._queue.claim(waiting[0]):
