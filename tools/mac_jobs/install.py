@@ -36,6 +36,15 @@ def ended(service: str) -> bool:
     return True
 
 
+def put_hidden(folder: Path) -> None:
+    """`hidden` (hidden/hidden.py), on a job's PATH, and the library it loads."""
+    subprocess.run(["/usr/bin/xcrun", "clang", "-dynamiclib", "-fobjc-arc", "-Wall", "-Werror", "-O1", "-arch", "arm64", "-arch",
+                    "x86_64", "-framework", "AppKit", "-framework", "AudioToolbox", "-framework", "CoreAudio",
+                    "-o", str(folder / "hidden-guard.dylib"), str(HERE / "hidden" / "guard.m")], check=True)
+    shutil.copy2(HERE / "hidden" / "hidden.py", folder / "hidden")
+    (folder / "hidden").chmod(0o755)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--uninstall", action="store_true", help="stop the worker and remove its launchd agent")
@@ -57,9 +66,10 @@ def main() -> int:
     for folder in (ROOT / "bin", ROOT / "logs", ROOT / "work"):
         folder.mkdir(parents=True, exist_ok=True)
     shutil.copy2(uv, ROOT / "bin" / "uv")
+    put_hidden(ROOT / "bin")
     shutil.copy2(HERE / "job.sb", ROOT / "job.sb")
     shutil.rmtree(ROOT / "mac_jobs", ignore_errors=True)
-    shutil.copytree(HERE, ROOT / "mac_jobs", ignore=shutil.ignore_patterns("tests", "__pycache__", "install.py"))
+    shutil.copytree(HERE, ROOT / "mac_jobs", ignore=shutil.ignore_patterns("tests", "hidden", "__pycache__", "install.py"))
     log = str(ROOT / "logs" / "worker.log")
     AGENT.write_bytes(plistlib.dumps({
         "Label": LABEL, "ProgramArguments": ["/usr/bin/python3", "-I", "-c", START], "RunAtLoad": True,

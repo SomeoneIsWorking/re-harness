@@ -61,7 +61,9 @@ class Sandbox:
         self._env = {
             "PATH": f"{root / 'bin'}:{tools['bin']}:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin",
             "SDKROOT": tools["sdk"], "CC": "clang", "CXX": "clang++", "LANG": "en_US.UTF-8",
-            "HOME": str(folder / "home"), "TMPDIR": f"{folder / 'tmp'}/", "XDG_CACHE_HOME": str(cache),
+            # The second is Cocoa's: NSHomeDirectory does not read HOME.
+            "HOME": str(folder / "home"), "CFFIXED_USER_HOME": str(folder / "home"),
+            "TMPDIR": f"{folder / 'tmp'}/", "XDG_CACHE_HOME": str(cache),
             "CCACHE_DIR": str(cache / "ccache"), "CCACHE_MAXSIZE": "1G",
             "UV_CACHE_DIR": str(cache / "uv"), "UV_PYTHON_INSTALL_DIR": str(cache / "uv-python"), "UV_NO_CONFIG": "1",
             "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0",

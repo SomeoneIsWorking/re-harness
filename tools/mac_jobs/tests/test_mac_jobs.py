@@ -12,6 +12,7 @@ import unittest
 from pathlib import Path
 
 import mac_job
+from mac_jobs.install import put_hidden
 from mac_jobs.machine import Condition
 from mac_jobs.processes import ProcessTree
 from mac_jobs.results import take
@@ -109,6 +110,36 @@ class ResultsTest(unittest.TestCase):
                 take(base, path, target / path, said.append)
             self.assertEqual([str(p.relative_to(target)) for p in target.rglob("*") if p.is_file()], ["dist/deep/app"])
             self.assertEqual(len(said), 6)
+
+
+SHOWS = """
+#import <AppKit/AppKit.h>
+int main(void) {
+  [NSApplication sharedApplication];
+  [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+  NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(-9000, -9000, 9, 9) styleMask:0
+                                                   backing:NSBackingStoreBuffered defer:NO];
+  [window makeKeyAndOrderFront:nil];
+  [NSApp activateIgnoringOtherApps:YES];
+  printf("visible %d active %d", window.visible, NSApp.active);
+  return 5;
+}
+"""
+
+
+class HiddenTest(unittest.TestCase):
+    def test_a_program_that_shuts_libraries_out_is_still_kept_from_the_user(self) -> None:
+        with tempfile.TemporaryDirectory() as scratch:
+            source, program = Path(scratch, "shows.m"), Path(scratch, "shows")
+            source.write_text(SHOWS)
+            subprocess.run(["/usr/bin/xcrun", "clang", "-fobjc-arc", "-framework", "AppKit", "-o", str(program), str(source)],
+                           check=True)
+            subprocess.run(["codesign", "-f", "-s", "-", "-o", "runtime", str(program)], check=True, capture_output=True)
+            put_hidden(Path(scratch))
+            run = subprocess.run([str(Path(scratch, "hidden")), str(program)], capture_output=True, text=True)
+            self.assertEqual((run.stdout, run.returncode), ("visible 0 active 0", 5))
+            self.assertIn("stopped makeKeyAndOrderFront:", run.stderr)
+            self.assertEqual(subprocess.run([str(Path(scratch, "hidden")), str(source)], capture_output=True).returncode, 97)
 
 
 class ProcessTreeTest(unittest.TestCase):

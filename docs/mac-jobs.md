@@ -18,7 +18,12 @@ command without a shell; what needs a shell goes in a script passed with `--inpu
 - What comes back is in the job's folder under `results/`: everything a step wrote to `{out}`, and each `--result`.
   Links are left out, so an `.app` comes back as a zip: `ditto -c -k --sequesterRsrc --keepParent <app> {out}/<name>.zip`.
 - A check may use local ports 18450 to 18469 for a game's control channel; no other local port is open.
-- Games run hidden and silent, started with their own flags for it.
+- Games run hidden and silent: every program that could open a window or play sound is started as `hidden <program or .app>
+  [arguments...]`, on a job's PATH, whatever flags of its own it has. It loads a library that keeps windows from being shown,
+  the focus, the pointer and the Dock alone and sound from starting, for the program and those it starts. The program still
+  draws, so its own captures work. `hidden` prints what it stopped, exits with the program's code, and with 97 when the
+  library cannot load. An `.app` is changed in place, so results never take that copy.
+- `HOME` is the job's own folder for Cocoa programs too (`CFFIXED_USER_HOME`).
 - Homebrew's libraries there need macOS 26, so a package for an older macOS builds its own (Benefactor does).
 - Homebrew's programs on the Mac can be used; a missing one is asked of the user's Mac session, never installed by a job.
 - .NET cannot check certificates in a job, since there is no keychain: NuGet packages come with `--input`. Its build helpers
@@ -45,6 +50,7 @@ Speeds and cycle counts are not comparable between runs, since the user works on
 | `worker.py` | taking a job, bringing its files, running it, sending results, clearing up |
 | `sandbox.py`, `job.sb` | one command inside the macOS sandbox and the limits on it |
 | `processes.py` | every process a job started, by PID |
+| `hidden/` | `hidden`: a program run where the user cannot see or hear it |
 | `machine.py` | the Mac's condition: power, heat, load, memory, disk |
 | `results.py` | taking results out without following links |
 | `queue.py` | the queue on Fedora over ssh |
