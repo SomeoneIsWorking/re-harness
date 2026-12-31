@@ -17,6 +17,8 @@ std::string Work::name() const {
         return "untimed";
     case Kind::Compute:
         return std::format("{}compute {:016x}", where, shader);
+    case Kind::Call:
+        return std::format("call {}", call);
     case Kind::Pass:
         break;
     }

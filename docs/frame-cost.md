@@ -52,6 +52,7 @@ present mode and how many images the game asked for and got. `settings` holds on
 | `untimed=1` | B's passes are not timed: the difference is the tool's own cost |
 | `order=1` | Each pass is named by its place in the frame too, so passes on like targets are told apart. For a game that records a frame's passes in order and presents it before it records the next |
 | `counts=1` | Vertices, triangles and shaded pixels of each pass are counted too |
+| `copies=1` | Copies, clears and barriers outside passes are timed by the name of their call, as `call CopyImage`; without it they are `between passes` |
 | `pictures=0` | The swapchain's images stay as the game asks for them; no pictures can be asked for |
 
 A file `picture` in the run's folder holding a name makes the layer save the game's next frame as `NAME.ppm`, whatever

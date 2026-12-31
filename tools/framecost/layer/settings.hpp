@@ -32,6 +32,8 @@ struct Settings {
     bool order{false};
     /// Shader counts of each pass too (`counts=1`); they switch off the driver's own culling.
     bool counts{false};
+    /// Copies, clears and barriers outside passes are timed by the name of their call (`copies=1`).
+    bool copies{false};
     /// Pictures can be asked for; the game's swapchain images are then made readable
     /// (`pictures=0` leaves them as the game wants them, which a tile-based chip may store
     /// smaller).

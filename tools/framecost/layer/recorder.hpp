@@ -14,6 +14,7 @@
 #include <fstream>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -37,7 +38,7 @@ struct Calls {
 
 /// What a stretch of work was. Two of them are the same work when every field is.
 struct Work {
-    enum class Kind : std::uint8_t { Between, Waiting, Pass, Compute, Untimed };
+    enum class Kind : std::uint8_t { Between, Waiting, Pass, Compute, Call, Untimed };
     Kind kind{Kind::Between};
     std::uint32_t width{0};
     std::uint32_t height{0};
@@ -46,6 +47,8 @@ struct Work {
     std::uint32_t format{0};
     bool depth{false};
     std::uint64_t shader{0};
+    /// The Vulkan call that does it, without "vkCmd".
+    std::string_view call{};
     /// Its place among its frame's, from 1, where the run tells works apart by it.
     std::uint32_t place{0};
 
@@ -82,6 +85,10 @@ class Recorder {
     void end(VkCommandBuffer commands);
     /// Work `work` starts and ends in `commands`, outside a render pass.
     void startWork(VkCommandBuffer commands, WorkId work);
+    /// Whether `commands` is inside a pass or another work.
+    [[nodiscard]] bool inWork(VkCommandBuffer commands) {
+        return of(commands).work != between;
+    }
     void endWork(VkCommandBuffer commands);
     /// startWork for a render pass, which gets its place in the frame if the run asks for it.
     void startPass(VkCommandBuffer commands, Work pass);

@@ -56,6 +56,8 @@ std::optional<Settings> Settings::forThisProgram() {
             read.order = value == "1";
         } else if (key == "counts") {
             read.counts = value == "1";
+        } else if (key == "copies") {
+            read.copies = value == "1";
         } else if (key == "pictures") {
             read.pictures = value == "1";
         } else if (key == "skip") {

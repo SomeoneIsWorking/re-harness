@@ -56,12 +56,36 @@
     X(GetSwapchainImagesKHR)                                                                       \
     X(QueuePresentKHR)
 
+// Work outside passes that `copies=1` times by its call.
+#define FRAME_COST_COPIES(X)                                                                      \
+    X(CopyBuffer)                                                                                 \
+    X(CopyBuffer2)                                                                                \
+    X(CopyImage)                                                                                  \
+    X(CopyImage2)                                                                                 \
+    X(CopyBufferToImage)                                                                          \
+    X(CopyBufferToImage2)                                                                         \
+    X(CopyImageToBuffer)                                                                          \
+    X(CopyImageToBuffer2)                                                                         \
+    X(BlitImage)                                                                                  \
+    X(BlitImage2)                                                                                 \
+    X(ResolveImage)                                                                               \
+    X(ResolveImage2)                                                                              \
+    X(ClearColorImage)                                                                            \
+    X(ClearDepthStencilImage)                                                                     \
+    X(FillBuffer)                                                                                 \
+    X(UpdateBuffer)                                                                               \
+    X(PipelineBarrier)                                                                            \
+    X(PipelineBarrier2)
+
 namespace frame_cost {
 namespace {
 
 struct Next {
 #define X(name) PFN_vk##name name{nullptr};
     FRAME_COST_CALLS(X)
+#undef X
+#define X(name) PFN_vkCmd##name name{nullptr};
+    FRAME_COST_COPIES(X)
 #undef X
 };
 
@@ -300,6 +324,29 @@ void VKAPI_CALL CmdDispatchIndirect(VkCommandBuffer commands, VkBuffer buffer,
         device.next.CmdDispatchIndirect(commands, buffer, offset);
     });
 }
+
+#define X(name) constexpr char name##Name[] = #name;
+FRAME_COST_COPIES(X)
+#undef X
+
+/// The layer's stand-in for the driver's call `Next::*call`, timed as work of its own.
+template <auto call, const char* name, typename Signature> struct Copying;
+
+template <auto call, const char* name, typename... Arguments>
+struct Copying<call, name, void(VKAPI_PTR*)(VkCommandBuffer, Arguments...)> {
+    static void VKAPI_CALL run(VkCommandBuffer commands, Arguments... arguments) {
+        Device& device = deviceOf(commands);
+        Recorder& recorder = *device.recorder;
+        const bool timed = device.settings.copies && !recorder.inWork(commands);
+        if (timed) {
+            recorder.startWork(commands, recorder.idOf({.kind = Work::Kind::Call, .call = name}));
+        }
+        (device.next.*call)(commands, arguments...);
+        if (timed) {
+            recorder.endWork(commands);
+        }
+    }
+};
 
 void VKAPI_CALL CmdDraw(VkCommandBuffer commands, std::uint32_t vertices, std::uint32_t instances,
                         std::uint32_t firstVertex, std::uint32_t firstInstance) {
@@ -732,6 +779,13 @@ VkResult VKAPI_CALL CreateDevice(VkPhysicalDevice physical, const VkDeviceCreate
     }
     FRAME_COST_CALLS(X)
 #undef X
+#define X(name)                                                                                    \
+    device->next.name = reinterpret_cast<PFN_vkCmd##name>(call("vkCmd" #name));                    \
+    if (device->next.name == nullptr) {                                                            \
+        device->next.name = reinterpret_cast<PFN_vkCmd##name>(call("vkCmd" #name "KHR"));          \
+    }
+    FRAME_COST_COPIES(X)
+#undef X
     PFN_vkVoidFunction resetPool = call("vkResetQueryPool");
     if (resetPool == nullptr) {
         resetPool = call("vkResetQueryPoolEXT");
@@ -784,6 +838,16 @@ PFN_vkVoidFunction ownCall(std::string_view name) {
         return reinterpret_cast<PFN_vkVoidFunction>(call);                                         \
     }
     FRAME_COST_CALLS(X)
+#undef X
+    if (!layer.settings->copies) {
+        return nullptr;
+    }
+#define X(call)                                                                                    \
+    if (name == "vkCmd" #call || name == "vkCmd" #call "KHR") {                                    \
+        return reinterpret_cast<PFN_vkVoidFunction>(                                               \
+            Copying<&Next::call, call##Name, PFN_vkCmd##call>::run);                             \
+    }
+    FRAME_COST_COPIES(X)
 #undef X
     return nullptr;
 }
