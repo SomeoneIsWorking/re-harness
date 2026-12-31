@@ -38,10 +38,15 @@ description: Android rules for any product, whatever the engine (native SDL, God
   SDL's Vulkan 2D renderer is made again on return and its textures are empty: on `SDL_EVENT_RENDER_DEVICE_RESET` make
   every `SDL_Texture` again.
 - A game Android has killed in the background resumes where the player left it (user, 2026-12-31), as if it had only been away.
-  - Android gives no notice of the kill, so everything needed is on disk before the call that reports the leave returns
-    (`SDL_EVENT_WILL_ENTER_BACKGROUND`, seen by the event watch), written to a new file and renamed over the old one.
-  - It is a slot of its own, never one of the player's saves. A port keeps the whole machine state where it has save states;
-    any other game keeps what puts the player back at the same place with the same things and progress.
+  - The aim is the exact moment. A port that runs the original program owns its memory, thread contexts and every system call
+    it makes, so it keeps the whole state as an emulator's save state does: stopped at a safe point, with files, pictures and
+    sounds written as what is needed to make them again. "The nearest place" is a stopgap, taken only after a try has shown
+    which part cannot be brought back, and that part is named to the user.
+  - Android gives no notice of the kill. What is small is on disk before the call that reports the leave returns
+    (`SDL_EVENT_WILL_ENTER_BACKGROUND`, seen by the event watch). A large state is made small first (only pages that changed,
+    nothing that can be read from the game's files again, compressed), and the rest is written right after leaving, under a
+    short foreground service that keeps the process running. Size alone is no reason to give up; measure it.
+  - Written to a new file and renamed over the old one, in a slot of its own, never one of the player's saves.
   - It holds the version that wrote it. One that cannot be read is dropped and the game starts as usual, saves untouched.
   - Quitting from the game's own menu clears it.
   - Check: leave with Home, `adb shell am kill <package>` (`force-stop` is another case), open it from the launcher.
