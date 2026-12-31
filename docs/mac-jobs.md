@@ -1,7 +1,7 @@
 # Jobs on the user's Mac
 
 The Mac (Apple silicon) runs two kinds of job for agents on Fedora: `check`, an ARM64 check of `avpe`, `xmen2`, `bl2`,
-`x86port`, `psxport` or a `psx-*` game, and `package`, a macOS app package of any project under SomeoneIsWorking. Agents use `tools/mac_job.py`
+`x86port`, `psxport`, `switchport` or a `psx-*` game, and `package`, a macOS app package of any project under SomeoneIsWorking. Agents use `tools/mac_job.py`
 (`--help` has examples). Nothing else runs there, and no agent gets a shell on it.
 
 ## Asking for a job
@@ -58,5 +58,8 @@ caches stay per kind and are dropped above 2 GB.
 
 The worker runs from its installed copy, so a push here changes nothing on the Mac until `tools/mac_jobs/install.py` is
 run there. A change to `job.sb` is proven by trying what it should refuse, in the sandbox, before it is installed.
+
+The projects a check runs for are `CHECK_PROJECTS` in `spec.py`. The user's Mac session adds another of the user's own
+projects when its agent asks, without asking the user (user, 2026-12-31); the sandbox and the limits stay as they are.
 
 Tests, on the Mac: `python3 -m unittest discover -s tools/mac_jobs/tests -t tools`.

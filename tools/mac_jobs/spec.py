@@ -15,7 +15,8 @@ CHECK = "check"
 PACKAGE = "package"
 CHECK_PROJECTS = (
     "avpe", "bl2", "psx-c12", "psx-crash", "psx-crash-bash", "psx-crash-team-racing", "psx-mega-man-x4", "psx-spider-man",
-    "psx-spyro", "psx-tekken-3", "psx-tomba", "psx-toy-story-2", "psx-vagrant-story", "psxport", "x86port", "xmen2",
+    "psx-spyro", "psx-tekken-3", "psx-tomba", "psx-toy-story-2", "psx-vagrant-story", "psxport", "switchport", "x86port",
+    "xmen2",
 )
 CHECK_PROGRAMS = ("bash", "cmake", "ctest", "ninja", "uv")
 UV_PYTHON = ["uv", "run", "--frozen", "python"]
