@@ -12,8 +12,6 @@ list of settings or test film. Every shot and every word answers "why would I wa
 
 Text that explains the controls does not belong in a trailer (user, 2026-12-31, about "Look at a monster to strike it").
 
-- Think of a film's trailer: no superhero film captions the hero throwing a shield with a line saying that the shield is thrown to
-  knock enemies down (the user's comparison). The shot shows it; a line that describes the shot is cut.
 - Name the thrill or the promise, not the input. The picture already shows what happens; the line says why it matters.
 
   | tutorial or label | trailer |
