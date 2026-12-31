@@ -34,7 +34,11 @@ class MemoryRule(unittest.TestCase):
         self.assertFalse(starts(3000, [job(3000, 100, ran=10)], 7000))
 
     def test_a_link_at_the_end_of_a_build_has_its_memory(self):
-        self.assertFalse(starts(2000, [job(4000, 300)], 7000))
+        self.assertFalse(starts(2000, [job(4000, 300, ran=200)], 7000))
+
+    def test_a_long_job_that_uses_little_keeps_nobody_waiting(self):
+        # The Ally on 2026-12-31: a release at its packing, 13 minutes in, kept four jobs waiting.
+        self.assertTrue(starts(3000, [job(3000, 115, ran=800), job(3000, 870, ran=370)], 5143))
 
     def test_swapped_memory_may_come_back(self):
         self.assertFalse(starts(3000, [job(3000, 3000, swapped=2000)], 5000))

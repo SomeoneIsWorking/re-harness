@@ -12,7 +12,7 @@
 Several jobs run at once. One starts when the cores it wants were idle over the last seconds, whoever uses the others;
 after a minute of waiting one idle core is enough. Its memory (--memory, by default 500 MB per job) has to be free too,
 beside what the running jobs may still take: in a job's first minute the rest of what it declared, later half of what it
-uses again, and in all enough for any one of them to reach all it declared. Nothing starts while programs stall for memory.
+uses again, and in its first five minutes enough for any one of them to reach all it declared. Nothing starts while programs stall for memory.
 When no other job runs, or after ten minutes of waiting, the machine's reserve is enough. A job that does not fit lets a later one that does go first. Among those that fit,
 projects alternate: the one whose last turn is oldest goes next, its own jobs in the order they came. An
 --alone job that has waited a minute lets no later job in before it for five minutes, then lets them in for ten, and so
@@ -84,6 +84,8 @@ RAMP_S = 20
 MEMORY_RAMP_S = 60
 # After that it is expected to stay below this many times what it uses.
 MEMORY_GROWTH = 1.5
+# For this long one of them may still reach all it declared. Later ones that do take from the swap.
+MEMORY_REACH_S = 300
 # All waiters share one measurement of the running jobs' memory for this long.
 MEMORY_CHECK_S = 5
 # Idle cores are measured over this time, so a pause between two compiles is not idleness.
@@ -177,15 +179,16 @@ def _memory_fits(job: Job, running: list[Job], machine: Machine, now: float) -> 
     ramping = [other for other in running if now - other.started < MEMORY_RAMP_S]
     if now - job.asked >= MEMORY_PATIENCE_S and not ramping:
         return True
-    return machine.available_mb >= free + _growth(running, ramping) + job.memory_mb
+    return machine.available_mb >= free + _growth(running, now) + job.memory_mb
 
 
-def _growth(running: list[Job], ramping: list[Job]) -> float:
-    """The memory in MB that `running` may still take, of which `ramping` have only begun."""
+def _growth(running: list[Job], now: float) -> float:
+    """The memory in MB that `running` may still take."""
     at_most = [job.growth_mb(job.memory_mb) for job in running]
-    likely = [most if job in ramping else job.growth_mb(min(job.memory_mb, job.used_mb * MEMORY_GROWTH))
+    likely = [most if now - job.started < MEMORY_RAMP_S else job.growth_mb(min(job.memory_mb, job.used_mb * MEMORY_GROWTH))
               for job, most in zip(running, at_most, strict=True)]
-    return max(sum(likely), *at_most)
+    reaching = [most for job, most in zip(running, at_most, strict=True) if now - job.started < MEMORY_REACH_S]
+    return max(sum(likely), *reaching, 0)
 
 
 def _cores_fit(job: Job, running: list[Job], machine: Machine, now: float) -> bool:
