@@ -11,9 +11,11 @@ import plistlib
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 LABEL = "local.mac-jobs"
+EXIT_SECONDS = 60
 ROOT = Path.home() / "mac-jobs"
 AGENT = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
 HERE = Path(__file__).resolve().parent
@@ -24,6 +26,16 @@ def launchctl(*words: str) -> int:
     return subprocess.run(["/bin/launchctl", *words], capture_output=True).returncode
 
 
+def ended(service: str) -> bool:
+    """bootout returns before the worker has ended, and launchd refuses a new one until then."""
+    end = time.monotonic() + EXIT_SECONDS + 10
+    while launchctl("print", service) == 0:
+        if time.monotonic() > end:
+            return False
+        time.sleep(1)
+    return True
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--uninstall", action="store_true", help="stop the worker and remove its launchd agent")
@@ -32,6 +44,9 @@ def main() -> int:
         parser.error("this runs on the Mac")
     domain = f"gui/{os.getuid()}"
     launchctl("bootout", f"{domain}/{LABEL}")
+    if not ended(f"{domain}/{LABEL}"):
+        print(f"{LABEL} is still running {EXIT_SECONDS + 10} s after it was told to stop", file=sys.stderr)
+        return 1
     if arguments.uninstall:
         AGENT.unlink(missing_ok=True)
         print(f"removed {LABEL}; its files are still in {ROOT}")
@@ -48,7 +63,7 @@ def main() -> int:
     log = str(ROOT / "logs" / "worker.log")
     AGENT.write_bytes(plistlib.dumps({
         "Label": LABEL, "ProgramArguments": ["/usr/bin/python3", "-I", "-c", START], "RunAtLoad": True,
-        "KeepAlive": True, "ThrottleInterval": 30, "ExitTimeOut": 60, "StandardOutPath": log, "StandardErrorPath": log,
+        "KeepAlive": True, "ThrottleInterval": 30, "ExitTimeOut": EXIT_SECONDS, "StandardOutPath": log, "StandardErrorPath": log,
     }))
     if launchctl("bootstrap", domain, str(AGENT)) != 0:
         print(f"launchd refused {AGENT}", file=sys.stderr)
