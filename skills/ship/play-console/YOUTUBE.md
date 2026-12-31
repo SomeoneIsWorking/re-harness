@@ -57,8 +57,4 @@ Tried once, 2026-12-29. When to answer and what a reply says is in `AGENTS.md`.
 
 ## Trailers
 
-A port's trailer has no music, and shows only what the port adds or changes (frame rate, wide picture, controls, new moves and
-options, loading), all of it: Spider-Man's left out the web zip. What the original game already had stays out: X-Men's showed too
-much of it (user, 2026-12-29).
-Listen to the final mix first: a take with the game's own music under the trailer's has to be cut again
-(`trailer_cut.py`, per-shot `sfx_db`; -60 silences a shot).
+What a trailer shows and says, and how it is cut: the `trailer` skill.

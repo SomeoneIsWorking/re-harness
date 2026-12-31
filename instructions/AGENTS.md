@@ -11,7 +11,7 @@ Domain rules live in skills; load the one for the work at hand:
   `safe-kill`, `weblua`, `go-public`;
 - this machine, the user's other devices, installs and shortcuts: `machines`; messaging other sessions or
   coordinating agents: `agent-team`;
-- shipping any product: `release`, `android`, `play-console`;
+- shipping any product: `release`, `android`, `play-console`; any trailer or showcase film: `trailer`;
 - reverse engineering: `decomp-split`, `re-frontier`, `ghidra-re`, `ue3-native-pass`;
 - game ports add `game-port-structure`, `dynamic-scan`, `replay-interpolation`, `port-release`,
   `first-run-setup`, `slant-stage`, `dynarec-port`, `dynarec-runtime` and `dynarec-overrides`.
