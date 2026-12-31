@@ -5,6 +5,8 @@ Run: uv run --no-project python -m unittest discover -s tools/tests
 import os
 import subprocess
 import sys
+import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -42,6 +44,24 @@ class MemoryRule(unittest.TestCase):
 
     def test_swapped_memory_may_come_back(self):
         self.assertFalse(starts(3000, [job(3000, 3000, swapped=2000)], 5000))
+
+
+class Peaks(unittest.TestCase):
+    def test_a_command_that_declares_too_much_is_known_the_next_time(self):
+        with tempfile.TemporaryDirectory() as folder:
+            peaks = queue.Peaks(Path(folder) / "peaks.json")
+            asked = job(4500)
+            self.assertEqual(peaks.expected(asked).memory_mb, 4500)
+            peaks.note(asked, 800)
+            peaks.note(asked, 1000)
+            self.assertEqual(peaks.expected(asked).memory_mb, 1250)
+
+    def test_a_run_leaves_what_it_took(self):
+        hold = [sys.executable, "-c", "import time; held = bytearray(b'x') * (300 << 20); time.sleep(12)"]
+        with tempfile.TemporaryDirectory() as folder:
+            asked = queue.Job("p", "hold", 1, 0, False, time.time())
+            self.assertEqual(queue.Turns(Path(folder)).run(asked, hold, None, None), 0)
+            self.assertIn(queue.Peaks(Path(folder) / "peaks.json").expected(asked).memory_mb, range(375, 450))
 
 
 class Measuring(unittest.TestCase):

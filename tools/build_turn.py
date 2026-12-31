@@ -10,7 +10,7 @@
     build_turn.py --list                              what runs, who waits, and what is free
 
 Several jobs run at once. One starts when the cores it wants were idle over the last seconds, whoever uses the others;
-after a minute of waiting one idle core is enough. Its memory (--memory, by default 500 MB per job) has to be free too,
+after a minute of waiting one idle core is enough. Its memory (--memory, by default 500 MB per job, or what the same command took in its last runs) has to be free too,
 beside what the running jobs may still take: in a job's first minute the rest of what it declared, later half of what it
 uses again, and in its first five minutes enough for any one of them to reach all it declared. Nothing starts while programs stall for memory.
 When no other job runs, or after ten minutes of waiting, the machine's reserve is enough. A job that does not fit lets a later one that does go first. Among those that fit,
@@ -54,6 +54,7 @@ import select
 import signal
 import subprocess
 import sys
+import threading
 import time
 from collections import deque
 from collections.abc import Mapping
@@ -86,6 +87,11 @@ MEMORY_RAMP_S = 60
 MEMORY_GROWTH = 1.5
 # For this long one of them may still reach all it declared. Later ones that do take from the swap.
 MEMORY_REACH_S = 300
+# What the same command took at most in its last runs, and this much more, counts instead of what it declares.
+PEAKS_KEPT = 5
+PEAK_MARGIN = 1.25
+PEAK_SAMPLE_S = 5
+COMMANDS_KEPT = 500
 # All waiters share one measurement of the running jobs' memory for this long.
 MEMORY_CHECK_S = 5
 # Idle cores are measured over this time, so a pause between two compiles is not idleness.
@@ -507,6 +513,60 @@ class SmartWarning:
         return self._warns
 
 
+class Peaks:
+    """The most memory each command took in its last good runs."""
+
+    def __init__(self, file: Path):
+        self._file = file
+
+    def expected(self, job: Job) -> Job:
+        if peaks := self._read().get(self._key(job)):
+            return replace(job, memory_mb=round(max(peaks) * PEAK_MARGIN))
+        return job
+
+    def note(self, job: Job, peak_mb: int) -> None:
+        with self._file.with_suffix(".lock").open("w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            known = self._read()
+            peaks = known.pop(self._key(job), [])
+            known[self._key(job)] = [*peaks, peak_mb][-PEAKS_KEPT:]
+            draft = self._file.with_suffix(".draft")
+            draft.write_text(json.dumps(dict(list(known.items())[-COMMANDS_KEPT:])))
+            draft.rename(self._file)
+
+    def _read(self) -> dict[str, list[int]]:
+        try:
+            return json.loads(self._file.read_text())
+        except FileNotFoundError:
+            return {}
+
+    @staticmethod
+    def _key(job: Job) -> str:
+        return f"{job.project} -j{job.jobs} {job.command}"
+
+
+class PeakWatch(threading.Thread):
+    """Measures one running job until `end`."""
+
+    def __init__(self, mark: str):
+        super().__init__(daemon=True)
+        self._mark = mark
+        self._over = threading.Event()
+        self._most = 0
+        self._looks = 0
+
+    def run(self) -> None:
+        while not self._over.wait(PEAK_SAMPLE_S):
+            self._most = max(self._most, ProcessTable().memory_mb(self._mark)[0])
+            self._looks += 1
+
+    def end(self) -> int:
+        """The most it took, 0 when it ended too soon to say."""
+        self._over.set()
+        self.join()
+        return self._most if self._looks > 1 else 0
+
+
 class Turns:
     """The jobs that wait and run, one file each. A job's processes hold a lock on its file, so a file no one has
     locked belongs to a job that died."""
@@ -514,6 +574,7 @@ class Turns:
     def __init__(self, folder: Path):
         self._folder = folder
         folder.mkdir(parents=True, exist_ok=True)
+        self._peaks = Peaks(folder / "peaks.json")
 
     def limits(self) -> Limits:
         file = self._folder / "machine.json"
@@ -560,6 +621,7 @@ class Turns:
         return {path.stem: path.stat().st_mtime for path in self._folder.glob("*.last")}
 
     def run(self, job: Job, command: list[str], patience: float | None, caller: Caller | None) -> int:
+        job = self._peaks.expected(job)
         path = self._folder / f"{time.time_ns()}-{os.getpid()}.waiting"
         # Locked under another name first, so no one takes it for a dead job's.
         draft = path.with_suffix(".draft")
@@ -577,7 +639,11 @@ class Turns:
                         return GAVE_UP
                     self._note_turn(job)
                 # The command holds the lock too, so it still counts when this process is killed.
+                watch = PeakWatch(path.stem)
+                watch.start()
                 code = run_pausing(command, mine.fileno(), path.stem, job, self.limits(), caller)
+                if (peak := watch.end()) and code == 0:
+                    self._peaks.note(job, peak)
             finally:
                 path.unlink(missing_ok=True)
         return code if code >= 0 else 128 - code
@@ -628,7 +694,7 @@ class Turns:
         running = [measured(job, tables[-1].memory_mb(path.stem)) for path, job in started.items()]
         working = [sum(table.working(path.stem) for table in tables) / len(tables) for path in started]
         return Survey(machine, Hold(limits.hold)(), SmartWarning(limits.smart)(), running, working,
-                      list(self.read("waiting").values()), self.last_turns(), asked)
+                      list(self.read("waiting").values()), self.last_turns(), asked and self._peaks.expected(asked))
 
     def show(self) -> None:
         now = self.survey()
