@@ -354,6 +354,8 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
   any other way); what it refuses is left to the user (user, 2026-12-31).
 - A game the player cannot play because of the bug at hand may be closed and restarted to test a
   fix or take data; waiting for idle protects a game that is being played.
+- A session stays free to answer the user: long work runs in the background or in a background subagent, and a question of
+  theirs is answered before the next step starts (user, 2026-12-31; `foreground_hook.py` refuses long foreground calls).
 - Keep subagents few: five running at once is too many. Split work into fewer, larger briefs, and
   have a subagent do its work itself, never start subagents of its own.
 - Agreed work runs to the end: build, test, commit, push and report the commit without asking for a

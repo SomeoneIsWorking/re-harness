@@ -28,6 +28,7 @@ TOOL_NAMES = (
     "cleanup-files",
     "codemap.py",
     "cpp_policy.py",
+    "foreground_hook.py",
     "frame_cost.py",
     "go_public.py",
     "hidden_run.py",
