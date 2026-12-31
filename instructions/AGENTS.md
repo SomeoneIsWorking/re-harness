@@ -247,6 +247,8 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
   AI use is disclosed once, in the README ("Built with AI assistance (Claude and other LLMs)."),
   and the first commit carries `Co-Authored-By: Claude <noreply@anthropic.com>`.
 - Every maintained repo has a GitHub `origin`; run the `go-public` audit before making one public.
+  Ports are public; games of the user's own making are private, and so is code they share (`godot-games`). Nothing that names
+  or describes them goes into a public repo: commit messages, branches and the Godot fork included (user, 2026-12-31).
   The user watches every repo they own, or GitHub sends no notice of its issues and PRs: right after
   creating one, run `gh api -X PUT repos/<owner>/<repo>/subscription -F subscribed=true` (the token
   needs the `notifications` scope).
