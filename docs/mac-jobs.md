@@ -19,6 +19,10 @@ command without a shell; what needs a shell goes in a script passed with `--inpu
 - Games run hidden and silent, started with their own flags for it.
 - Homebrew's libraries there need macOS 26, so a package for an older macOS builds its own (Benefactor does).
 - Homebrew's programs on the Mac can be used; a missing one is asked of the user's Mac session, never installed by a job.
+- .NET cannot check certificates in a job, since there is no keychain: NuGet packages come with `--input`. Its build helpers
+  and compiler server talk over unix sockets, which the sandbox closes, so a build waits for minutes unless it gets
+  `--env MSBUILDDISABLENODEREUSE=1` and `-p:UseSharedCompilation=false` (`switchport`, 2026-12-31).
+- A script gives its downloads a time limit of their own (`curl --max-time`): a hung one holds up every job behind it, up to the 2 hours.
 - Packages are signed ad hoc. The keys on the Mac are outside a job's reach.
 
 Exit codes of the Mac's own: 96 ended by a limit or cancelled, 97 refused, 98 the worker failed or restarted. The log
