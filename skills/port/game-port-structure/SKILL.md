@@ -141,6 +141,24 @@ the shipped binary does not depend on a machine-specific runtime path; preserve 
 build rule and fail by naming the missing shared checkout or glyph instead of substituting text or a
 private copy.
 
+### Button pictures
+
+Every port shows button pictures drawn by people, from freely licensed packs, by default (user, 2026-12-31):
+
+- **Default:** Kenney's Input Prompts (CC0), the sets `kenney-xbox`, `kenney-playstation` and `kenney-keyboard` of `port-assets`.
+- **More packs** may be added as further choices. Each comes in as a set of its own in `port-assets`, unchanged, with its licence
+  file, author and source: CC0 first (Xelu's Controller & Keyboard Prompts is one to look at), then licences that allow
+  use, change and redistribution with credit. No noncommercial, no-derivatives, unlicensed or AI-made pack, and none of unknown origin.
+  Read the licence at the author's own page, not at a mirror.
+- **The setting** "Button art" in the port's options names each choice by its author ("Kenney") and acts at once. The sets made
+  for the ports stay as the choice "Outlined", never the default for players; the user's own copies are set to it.
+- **What a pack lacks** (Nintendo, Steam Deck, touch, a key) is first looked for in the same pack, then in another one of the same
+  look, as a new set. Only a picture no pack has is drawn, in that pack's style, and marked as drawn here.
+- **Not touched:** a game's own button pictures where the user keeps them (Astro Bot), and art of a game's own style such as its HUD.
+- **Credit** the author in the setting, the README and the packages' licences, also where the licence asks for none.
+- A port takes this up with its next release that touches its menus or prompts; no release just for it. Sparks of Hope is the
+  example: `docs/button-pictures.md`, `src/button_look.h`, `tools/draw_buttons.py`.
+
 ## README and release-facing documentation
 
 A port is named for its title with ": Revamped" ("Little Fighter 2: Revamped"); its repository is
