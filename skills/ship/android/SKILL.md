@@ -37,3 +37,12 @@ description: Android rules for any product, whatever the engine (native SDL, God
   queue. The `ANativeWindow` is another after a return: whatever presents to it itself must let go and take the new one.
   SDL's Vulkan 2D renderer is made again on return and its textures are empty: on `SDL_EVENT_RENDER_DEVICE_RESET` make
   every `SDL_Texture` again.
+- A game Android has killed in the background resumes where the player left it (user, 2026-12-31), as if it had only been away.
+  - Android gives no notice of the kill, so everything needed is on disk before the call that reports the leave returns
+    (`SDL_EVENT_WILL_ENTER_BACKGROUND`, seen by the event watch), written to a new file and renamed over the old one.
+  - It is a slot of its own, never one of the player's saves. A port keeps the whole machine state where it has save states;
+    any other game keeps what puts the player back at the same place with the same things and progress.
+  - It holds the version that wrote it. One that cannot be read is dropped and the game starts as usual, saves untouched.
+  - Quitting from the game's own menu clears it.
+  - Check: leave with Home, `adb shell am kill <package>` (`force-stop` is another case), open it from the launcher.
+- Sound stops at once on leaving, what is already in the device's buffer included, and comes back on return.
