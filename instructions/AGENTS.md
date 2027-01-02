@@ -73,6 +73,9 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 - Our records come before Claude's memory. A rule, decision or project fact goes into these
   instructions, a skill or the project's records; Claude's memory is never its only home.
 - Build the design as recorded, every element of it; never drop parts or substitute a simpler one.
+- No fake features (user, 2027-01-02): what was asked for is built for real, never an imitation that passes for it, such as
+  a new character that is another one's moves and voice under a different model. Where only a part or an imitation looks
+  possible, say so before building it and let the user decide; it is never built, released or recorded as the feature.
 - After a compaction, check the user's messages against the docs for anything missing.
 - These instructions and the skills are the only home of a rule. A repo's `AGENTS.md` holds that
   repo's facts (layout, commands, pins, its focused tests) and links to a rule instead of restating
