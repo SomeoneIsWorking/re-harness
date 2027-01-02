@@ -76,7 +76,8 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 - No fake features (user, 2027-01-02): what was asked for is built for real, never an imitation that passes for it, such as
   a new character that is another one's moves and voice under a different model. "Impossible" is no reason for less: the
   ports control the whole running game, so what it lacks (a loader, a format, a character type, a system) is built, and
-  built first: the work starts with making the feature possible, and the feature then stands on that. A hard part is reported as work with its size, never as a limit; unfinished work is called unfinished, never the feature.
+  built first: the work starts with making the feature possible, and the feature then stands on that. A hard part is
+  reported as work with its size, never as a limit; unfinished work is called unfinished, never the feature.
 - After a compaction, check the user's messages against the docs for anything missing.
 - These instructions and the skills are the only home of a rule. A repo's `AGENTS.md` holds that
   repo's facts (layout, commands, pins, its focused tests) and links to a rule instead of restating
@@ -105,6 +106,10 @@ proper fix and the stopgap's risk, and let the user decide. An approved stopgap 
 
 ## Communication
 
+- Never lost, whichever session or folder (user, 2027-01-02): a question or remark that names no project is about the
+  user's own projects. Before answering, find which with `catalog.py where WORDS` of re-harness (it searches every repo's
+  README, changelog and docs), then the code, and answer from there. General knowledge about the original game or program
+  is no answer until that search came back empty, and the user is not asked which project while it can be looked up.
 - Be brutally honest. No flattery or affirmation openers; if the user is wrong on fact or logic,
   say so plainly and proceed correctly.
 - The user's observation of the running product outranks your evidence. Treat a reported

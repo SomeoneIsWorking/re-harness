@@ -88,6 +88,9 @@ element working.
 
 ## Across projects: re-harness `docs/projects.md` and `docs/plans/`
 
+Which project a thing belongs to: `catalog.py where WORDS` lists every repo whose README, changelog or docs have a line
+with all the words. Run it first when the user names a feature, character or problem without its project.
+
 What is open anywhere: `catalog.py agenda` lists every repo's open issues and its plans planned or in progress, read
 fresh from the records (`--counts` for one line a project, `--project NAME` for one). Run it first when asked, outside
 a project, about open issues or what to do next. Its output is never committed: re-harness is public, some projects

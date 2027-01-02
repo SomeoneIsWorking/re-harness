@@ -393,14 +393,52 @@ AGENDA_STATUSES = {"issues": ("open", "investigating"), "plans": ("in-progress",
 AGENDA_SKIP = {".git", "node_modules", "build", "scratch", "thirdparty", "vendor", "external", "env-assets"}
 
 
-def repos_with_records(root):
-    """Every repo of its own under root with docs/issues or docs/plans; submodules and worktrees have a .git file."""
+def own_repos(root):
+    """Every repo of its own under root, at any depth; submodules and worktrees have a .git file."""
     for top, dirs, _ in os.walk(root):
         dirs[:] = sorted(d for d in dirs if d not in AGENDA_SKIP and not os.path.isfile(os.path.join(top, d, ".git")))
         if os.path.isdir(os.path.join(top, ".git")):
-            if any(os.path.isdir(os.path.join(top, "docs", kind)) for kind in AGENDA_STATUSES):
-                yield top
+            yield top
             dirs.clear()
+
+
+def repos_with_records(root):
+    """The repos under root with docs/issues or docs/plans."""
+    return (top for top in own_repos(root)
+            if any(os.path.isdir(os.path.join(top, "docs", kind)) for kind in AGENDA_STATUSES))
+
+
+def project_docs(top):
+    """A repo's README, changelog and every Markdown file below docs/."""
+    for name in ("README.md", "CHANGELOG.md"):
+        if os.path.isfile(os.path.join(top, name)):
+            yield os.path.join(top, name)
+    for folder, dirs, names in os.walk(os.path.join(top, "docs")):
+        dirs[:] = sorted(d for d in dirs if d not in AGENDA_SKIP)
+        yield from (os.path.join(folder, n) for n in sorted(names) if n.endswith(".md"))
+
+
+def lines_about(top, words):
+    """The (file, line number, text) of a repo's docs that hold every word, in any case."""
+    out = []
+    for path in project_docs(top):
+        with open(path, encoding="utf-8", errors="replace") as f:
+            out += [(os.path.relpath(path, top), i, line.strip()) for i, line in enumerate(f, 1)
+                    if all(w in line.lower() for w in words)]
+    return out
+
+
+def cmd_where(args):
+    root = os.path.abspath(os.path.expanduser(args.root))
+    words = [w.lower() for w in args.words]
+    found = [(os.path.relpath(top, root), lines) for top in own_repos(root) if (lines := lines_about(top, words))]
+    if not found:
+        sys.exit(f"no project's docs under {root} have a line with {' '.join(args.words)!r}; try fewer words or the code")
+    found.sort(key=lambda f: -len(f[1]))
+    for name, lines in found:
+        print(f"{name}: {len(lines)} lines")
+        for path, number, text in lines[:args.limit]:
+            print(f"  {path}:{number}: {text[:200]}")
 
 
 def shelving(top):
@@ -527,6 +565,13 @@ def main(argv=None):
     g.add_argument("--project", help="only projects whose path holds this")
     g.add_argument("--counts", action="store_true", help="one line a project")
     g.set_defaults(func=cmd_agenda)
+
+    w = sub.add_parser("where", help="which project a thing belongs to: every repo under the root whose README, "
+                       "changelog or docs have a line with all the words, most lines first; prints, writes nothing")
+    w.add_argument("words", nargs="+")
+    w.add_argument("--root", default="~/repo", help="folder of repos, searched at any depth (default ~/repo)")
+    w.add_argument("--limit", type=int, default=5, help="lines shown a project (default 5)")
+    w.set_defaults(func=cmd_where)
 
     args = p.parse_args(argv)
     if getattr(args, "cmd", None) == "overview" and not args.root:
