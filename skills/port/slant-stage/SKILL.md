@@ -67,6 +67,6 @@ For a game whose title screen is a scene and not a painting (Spyro, Crash); one 
 `psxport`: `runtime/psx/host/picker_*`, `panel_art.*`, `runtime/psx/present/art_scene.*`, and each title's
 `GameRuntime::panelArt` (psx-tomba `game/core/assets/title_art.cpp`, psx-spyro `game/core/wad_wordmark.cpp`). Live scenes: `picker_panels.*` and
 `GameRuntime::panelScene`, `panelSceneShowing`, `panelSceneButtons`; psxport `docs/title-host.md` and plan 0253.
-The design record is psxport `docs/plans/static-title-picker.md`. Zelda 3D (`3ds/z3d-mods`) does not use
+The design record is psxport `docs/plans/static-title-picker.md`. Zelda 3D (`zelda3d-revamped`) does not use
 this format: the user gave it a picker of its own on 2026-12-22, a 3D item from the player's files for each
 game, the selected one turning in colour, the other still and grey. It applies to that app only.
